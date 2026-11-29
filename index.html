@@ -998,11 +998,26 @@
       progres("jauge-creer", 48, brC ? "Commune créée — préparation de l'import du brouillon" : "Commune créée — publication à suivre", 52);
       msg("msg-commune", "Commune « " + j.nom + " » créée (préfixe " + j.prefixe + ")." + (alSaisi ? "" : " Alertes envoyées à " + $("alertes").value + " (pas d'adresse des services techniques)."), "ok");
       var r = $("resultat-commune"); r.innerHTML = "";
-      var liens = document.createElement("div"); liens.className = "liens";
-      [["Classeur de la commune", j.liens.classeur], ["Dossier Drive", j.liens.dossier], ["Dépôt GitHub", j.liens.depot], ["Site de la commune", j.liens.site]].forEach(function (l) {
-        var ligne = document.createElement("div"); ligne.style.cssText = "display:flex;gap:8px;align-items:center";
-        var a = document.createElement("a"); a.href = l[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = l[0] + " — " + l[1]; a.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere";
-        ligne.appendChild(a); ligne.appendChild(boutonCopier(l[1])); liens.appendChild(ligne);
+      var liens = document.createElement("div"); liens.className = "liens-crees";
+      liens.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0";
+      var titreL = document.createElement("h3"); titreL.textContent = "✓ " + j.nom + " est créée : ses accès";
+      titreL.style.cssText = "margin:14px 0 4px;font-size:17px;color:var(--vert)";
+      r.appendChild(titreL);
+      var siteL = j.liens.site ? String(j.liens.site).replace(/\/?$/, "/") : "";
+      [["📊", "Classeur de la commune", "Paramètres, points, agents", j.liens.classeur], ["📁", "Dossier Drive", "Classeur et photos", j.liens.dossier], ["💾", "Dépôt GitHub", "Code du site (moteur)", j.liens.depot], ["🌐", "Appli de tournée", "Pour les agents (photos des points)", j.liens.site], ["⛅", "Météo de la commune", "Page publique de l'état des points", siteL ? siteL + "meteo/" : ""]].forEach(function (l) {
+        if (!l[3]) return;
+        var ligne = document.createElement("div");
+        ligne.style.cssText = "min-width:0;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--trait);border-radius:12px;background:#fff";
+        var ic = document.createElement("span"); ic.textContent = l[0]; ic.style.cssText = "font-size:22px;flex:none;width:28px;text-align:center";
+        var tx = document.createElement("div"); tx.style.cssText = "flex:1;min-width:0";
+        var t1 = document.createElement("b"); t1.textContent = l[1]; t1.style.cssText = "display:block;font-size:15px;color:var(--encre)";
+        var t2 = document.createElement("span"); t2.textContent = l[2] + " · " + String(l[3]).replace(/^https?:\/\//, "");
+        t2.title = l[3]; t2.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+        tx.appendChild(t1); tx.appendChild(t2);
+        var ouvrir = document.createElement("a"); ouvrir.href = l[3]; ouvrir.target = "_blank"; ouvrir.rel = "noopener"; ouvrir.textContent = "Ouvrir";
+        ouvrir.style.cssText = "flex:none;padding:7px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:13px;font-weight:700;text-decoration:none";
+        ligne.appendChild(ic); ligne.appendChild(tx); ligne.appendChild(ouvrir); ligne.appendChild(boutonCopier(l[3]));
+        liens.appendChild(ligne);
       });
       r.appendChild(liens);
       if (j.dns) afficherDns(r, j.dns);
