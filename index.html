@@ -160,7 +160,7 @@
       <p class="petit">Les champs viennent du modèle de classeur. Les champs orangés sont à remplir ; les autres ont une valeur par défaut modifiable.
       À la validation : dossiers Drive, copie du classeur modèle, ligne dans l'onglet Communes, dépôt GitHub, site et première diffusion du moteur.</p>
       <form id="form-commune"><div id="champs">Chargement du modèle…</div>
-        <label for="alertes"><b>E-mails des alertes</b> — séparés par des virgules ; laissé vide, les alertes vous sont envoyées</label>
+        <label for="alertes"><b>E-mails des alertes</b> — séparés par des virgules ; proposé d'office (mairie trouvée, sinon adresse par défaut)</label>
         <input id="alertes" type="text" inputmode="email" placeholder="services.techniques@mairie-xxx.fr">
         <label style="display:flex;gap:8px;align-items:center;margin:12px 0 0;font-weight:400"><input type="checkbox" id="creer-osm" checked style="width:20px;height:20px;flex:none;margin:0"> Intégrer les points de collecte connus d'OpenStreetMap (ajoutés d'office au brouillon, ou proposés à cocher après une création directe)</label>
         <details class="grp-edit" id="creer-points" open>
@@ -1040,9 +1040,9 @@
     var brC = BROUILLON_ID ? brouillonDe("brouillon:" + BROUILLON_ID) : null;
     progres("jauge-creer", 3, "Création de la commune : dossiers, classeur, dépôt GitHub (environ une minute)", brC ? 45 : 92);
     if (BROUILLON_ID) msg("msg-commune", "Création de la commune à partir du brouillon (dossiers, classeur, dépôt GitHub)… comptez une minute, puis l'import des points et des agents.");
-    /* Sans adresse des services techniques, les alertes vont à l'administrateur (e-mail de l'émetteur, sinon le compte PAV). */
+    /* Sans adresse saisie, les alertes vont à l'adresse par défaut (réglage alertes_defaut, onglet Factures › Émetteur ; pav.collecte@gmail.com). */
     var alSaisi = $("alertes").value.trim();
-    var avant = alSaisi ? Promise.resolve(alSaisi) : (window.PAV && PAV.emailAdmin ? PAV.emailAdmin() : Promise.resolve(""));
+    var avant = alSaisi ? Promise.resolve(alSaisi) : (window.PAV && PAV.alertesDefaut ? PAV.alertesDefaut() : Promise.resolve("pav.collecte@gmail.com"));
     avant.then(function (alertes) {
       if (!alSaisi && alertes) $("alertes").value = alertes;
       return api("creer", { params: params, alertes: alertes, logo: LOGO, provisoire: !!($("provisoire") && $("provisoire").checked) });
@@ -1205,6 +1205,19 @@
     cad.addEventListener("click", function (ev) { ev.preventDefault(); inp.readOnly = !inp.readOnly; inp.classList.toggle("technique", inp.readOnly); cad.textContent = inp.readOnly ? "🔒 Modifier" : "🔓 Verrouiller"; if (!inp.readOnly) inp.focus(); });
     lab.appendChild(cad);
   }
+  /* Création : e-mail des alertes proposé d'office s'il est vide — l'adresse de la mairie trouvée dans
+     l'annuaire, sinon l'adresse par défaut (réglage alertes_defaut, pav.collecte@gmail.com). Modifiable. */
+  function proposerAlertes() {
+    var a = $("alertes"); if (!a || a.value.trim()) return;
+    var note = $("alertes-note");
+    if (!note) { note = document.createElement("p"); note.id = "alertes-note"; note.className = "petit"; note.style.margin = "4px 0 0"; a.parentNode.insertBefore(note, a.nextSibling); }
+    var em = $("p-commune.email"), loc = em ? String(em.value || "").trim() : "";
+    if (loc && !/^À REMPLIR/i.test(loc) && /@/.test(loc)) { a.value = loc; note.textContent = "Adresse de la mairie trouvée et proposée — remplacez-la par celle des services techniques si vous l'avez."; return; }
+    (window.PAV && PAV.alertesDefaut ? PAV.alertesDefaut() : Promise.resolve("pav.collecte@gmail.com")).then(function (d) {
+      if (a.value.trim() || !d) return;
+      a.value = d; note.textContent = "Aucune adresse locale trouvée : " + d + " proposée (réglage alertes_defaut, onglet Factures › Émetteur).";
+    });
+  }
   function infosMairie(insee, champ) {
     var set = function (k, v) { var e = champ(k); v = String(v || "").trim(); if (e && v) { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); return true; } return false; };
     var lire = function (v) { try { return typeof v === "string" ? JSON.parse(v) : (v || []); } catch (e) { return []; } };
@@ -1313,7 +1326,7 @@
       res.textContent = "✓ " + c.nom + " (" + c.codeDepartement + ") — INSEE " + c.code + (cps.length ? " — code postal " + cps[0] + (cps.length > 1 ? " (autres : " + cps.slice(1).join(", ") + ")" : "") : "") + "." + (BROUILLON_ID ? " Pensez à enregistrer le brouillon." : "");
       if (champ("commune.maire") || champ("commune.telephone")) {
         var base = res.textContent; res.textContent = base + " Recherche des infos de la mairie…";
-        infosMairie(c.code, champ).then(function (f) { res.textContent = base + (f.length ? " Mairie : " + f.join(", ") + " trouvé(s) — à vérifier." : " Infos de la mairie introuvables : à saisir à la main."); });
+        infosMairie(c.code, champ).then(function (f) { if (pf === "p-") proposerAlertes(); res.textContent = base + (f.length ? " Mairie : " + f.join(", ") + " trouvé(s) — à vérifier." : " Infos de la mairie introuvables : à saisir à la main."); });
       }
     }
     function chercher() {
@@ -3146,7 +3159,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=93" defer></script>
+<script src="gestion.js?v=94" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */
