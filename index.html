@@ -641,7 +641,46 @@
         w.document.close(); setTimeout(function () { try { w.print(); } catch (er) {} }, 600);
       }).catch(function (er) { delete QR_MOD[site]; try { w.document.body.textContent = "QR indisponible (" + (er && er.message || "site injoignable") + "). Utilisez « Copier tous les messages »."; } catch (x) {} });
     });
-    bar.appendChild(t); bar.appendChild(imp); bar.appendChild(tout); box.appendChild(bar);
+    /* Envoi par e-mail du PDF des QR à un ou plusieurs contacts de la commune (onglet Clients). */
+    var mail = document.createElement("button"); mail.type = "button"; mail.className = "second"; mail.textContent = "📧 Envoyer le PDF par mail";
+    mail.style.cssText = "padding:6px 12px;font-size:13px";
+    var pan = document.createElement("div");
+    pan.style.cssText = "display:none;flex-basis:100%;margin-top:6px;padding:10px 12px;background:#fff;border:1px solid var(--trait);border-radius:9px";
+    var esc = function (v) { return String(v || "").replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); };
+    mail.addEventListener("click", function () {
+      var ouvert = pan.style.display === "none"; pan.style.display = ouvert ? "block" : "none"; mail.classList.toggle("actif", ouvert);
+      if (!ouvert || pan.dataset.pret) return; pan.dataset.pret = "1";
+      var c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
+      pan.innerHTML = '<p class="petit" style="margin:0">Chargement des contacts…</p>';
+      (window.PAV && PAV.contactsCommune ? PAV.contactsCommune(com) : Promise.resolve([])).catch(function () { return []; }).then(function (cts) {
+        var h = '<b style="display:block;margin-bottom:6px;color:var(--encre)">Envoyer le PDF des ' + actifs.length + ' QR d\'accès à :</b>';
+        if (cts.length) h += cts.map(function (k, i) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-weight:400;color:var(--encre)"><input type="checkbox" class="qm-ct" value="' + esc(k.email) + '"' + (i === 0 ? " checked" : "") + ' style="width:18px;height:18px;flex:none;margin:0"><span><b>' + esc(k.nom || k.email) + '</b>' + (k.fonction ? " — " + esc(k.fonction) : "") + ' <span class="petit">' + esc(k.email) + '</span></span></label>'; }).join("");
+        else h += '<p class="petit" style="margin:0">Aucun contact avec e-mail pour cette commune (onglet Clients) : saisissez une adresse ci-dessous.</p>';
+        h += '<label class="petit" style="margin-top:8px">Autre(s) adresse(s), séparées par des virgules</label><input type="text" class="qm-autre" inputmode="email" placeholder="prenom.nom@mairie-xxx.fr">'
+          + '<label class="petit">Objet</label><input type="text" class="qm-objet">'
+          + '<label class="petit">Message</label><textarea class="qm-msg" rows="7" style="width:100%;box-sizing:border-box"></textarea>'
+          + '<button type="button" class="principal qm-go">📧 Envoyer le PDF</button><div class="msg qm-etat"></div>';
+        pan.innerHTML = h;
+        pan.querySelector(".qm-objet").value = "Accès des agents à l'appli Collecte — " + nomC;
+        pan.querySelector(".qm-msg").value = "Bonjour,\n\nVous trouverez ci-joint les QR codes d'accès à l'application Collecte pour les " + actifs.length + " agents de " + nomC + ". Chaque agent scanne son QR avec l'appareil photo de son téléphone : l'appli s'ouvre avec son code déjà enregistré.\n\nCes accès sont personnels : merci de remettre à chaque agent sa fiche en main propre.\n\nBien cordialement,";
+        pan.querySelector(".qm-go").addEventListener("click", function () {
+          var bt = this, etat = pan.querySelector(".qm-etat");
+          var dire = function (s, g) { etat.className = "msg " + (g || "info"); etat.textContent = s; };
+          var dest = Array.prototype.map.call(pan.querySelectorAll(".qm-ct:checked"), function (x) { return x.value; })
+            .concat(pan.querySelector(".qm-autre").value.split(/[,;\s]+/).filter(Boolean));
+          if (!dest.length) { dire("Choisissez au moins un destinataire.", "ko"); return; }
+          if (dest.length > 6) { dire("6 destinataires au plus.", "ko"); return; }
+          if (!siteCommune(com)) { dire("Adresse du site de la commune inconnue.", "ko"); return; }
+          if (!confirm("Envoyer le PDF des " + actifs.length + " QR d'accès de " + nomC + " à " + dest.join(", ") + " ?")) return;
+          bt.disabled = true;
+          var ags = actifs.map(function (a) { return { nom: a.nom, code: a.code, lien: messageAcces(a, com).lien }; });
+          PAV.envoyerQR({ commune: com, nomCommune: nomC, agents: ags, a: dest.join(", "), objet: pan.querySelector(".qm-objet").value, message: pan.querySelector(".qm-msg").value, etape: function (s) { dire(s); } })
+            .then(function (r) { dire("📤 PDF envoyé à " + dest.join(", ") + " depuis " + (r.compte || "Gmail") + ". Le récapitulatif arrive sur ce compte.", "ok"); bt.disabled = false; })
+            .catch(function (er) { dire("Envoi impossible : " + er.message, "ko"); bt.disabled = false; });
+        });
+      });
+    });
+    bar.appendChild(t); bar.appendChild(imp); bar.appendChild(mail); bar.appendChild(tout); bar.appendChild(pan); box.appendChild(bar);
   }
   function boutonCopier(texte, libelle) {
     var b = document.createElement("button"); b.type = "button"; b.className = "second";
@@ -1884,7 +1923,7 @@
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
         var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
         var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px" + (inactif ? ";opacity:.55" : "");
-        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — inactif" : "") + (ag.admin ? " — administrateur terrain" : "");
+        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "") + (ag.admin ? " — administrateur terrain" : "");
         b.style.cssText = "display:block;color:var(--encre);font-size:14px";
         var s = document.createElement("span"); s.textContent = ag.code; s.style.cssText = "font:14px ui-monospace, Menlo, monospace;user-select:all";
         t.appendChild(b); t.appendChild(s);
@@ -1899,13 +1938,33 @@
             msg("msg-agents", "Code " + ag.code + " supprimé.", "ok"); listerAgents();
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); x.disabled = false; });
         });
-        l.appendChild(t); l.appendChild(boutonCopier(ag.code, "Copier code")); l.appendChild(boutonQR(ag.code, ag.nom, com)); if (!inactif) l.appendChild(boutonLancer(ag.code, com)); if (!inactif) l.appendChild(boutonPartager(ag, com)); l.appendChild(m); l.appendChild(x);
+        t.style.flexBasis = "100%";
+        /* Boutons rangés en deux groupes : accès de l'agent à gauche, gestion à droite. */
+        var g1 = document.createElement("div"); g1.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center";
+        var g2 = document.createElement("div"); g2.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto";
+        if (!inactif) g1.appendChild(boutonLancer(ag.code, com));
+        if (!inactif) g1.appendChild(boutonPartager(ag, com));
+        g1.appendChild(boutonQR(ag.code, ag.nom, com)); g1.appendChild(boutonCopier(ag.code, "Copier code"));
+        /* Suspendre : bloque l'agent sans effacer son code (colonne actif de Releveurs). */
+        var su = document.createElement("button"); su.type = "button"; su.className = "second";
+        su.textContent = inactif ? "▶ Réactiver" : "⏸ Suspendre";
+        su.title = inactif ? "Rétablit l'accès de l'agent, avec le même code" : "Bloque momentanément l'agent sans effacer son code";
+        su.style.cssText = "padding:6px 10px;font-size:13px" + (inactif ? ";color:var(--vert);font-weight:700" : "");
+        su.addEventListener("click", function () {
+          if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Il ne pourra plus envoyer de photos, mais son code reste le même : il suffira de le réactiver.")) return;
+          su.disabled = true;
+          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin }).then(function () {
+            msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok"); listerAgents();
+          }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
+        });
+        g2.appendChild(su); g2.appendChild(m); g2.appendChild(x);
+        l.appendChild(t); l.appendChild(g1); l.appendChild(g2);
         bloc.appendChild(l);
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";
         ed.innerHTML = '<label><b>Nom</b></label><input type="text" class="ag-nom">'
-          + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-actif" style="width:20px;height:20px;flex:none"> Agent actif (décochez pour bloquer son accès sans le supprimer)</label>'
+          + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-actif" style="width:20px;height:20px;flex:none"> Agent actif (décochez pour le suspendre : son code est conservé)</label>'
           + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-code" style="width:20px;height:20px;flex:none"> Générer un nouveau code (l’ancien ne fonctionnera plus)</label>'
           + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-admin" style="width:20px;height:20px;flex:none"> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
@@ -3159,7 +3218,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=94" defer></script>
+<script src="gestion.js?v=95" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */
