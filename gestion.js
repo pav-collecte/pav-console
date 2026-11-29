@@ -61,6 +61,49 @@
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
       .then(function () { return gReglage("alertes_defaut") || "pav.collecte@gmail.com"; }).catch(function () { return "pav.collecte@gmail.com"; });
   };
+  /* Contacts de la commune ayant un e-mail (onglet Clients), pour l'envoi des QR d'accès. */
+  PAV.contactsCommune = function (com) {
+    return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
+      .then(function () { return (G.Contacts || []).filter(function (c) { return c.commune === com && /@/.test(String(c.email || "")); }); });
+  };
+  /* PDF des QR d'accès des agents (un cadre par agent), archivé sur Drive puis envoyé par e-mail
+     depuis le compte de la console ; n8n adresse ensuite le récapitulatif de l'envoi à ce compte. */
+  PAV.envoyerQR = function (o) {
+    var etape = o.etape || function () {};
+    var jour = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
+    var horo = jour.getFullYear() + z(jour.getMonth() + 1) + z(jour.getDate()) + "-" + z(jour.getHours()) + z(jour.getMinutes());
+    var numero = "QR-" + o.commune + "-" + horo, fichier = "QR-acces-" + o.commune + "-" + horo + ".pdf";
+    var cellule = function (a) {
+      return { stack: [
+        { text: a.nom || "Agent", bold: true, fontSize: 14, alignment: "center", margin: [0, 2, 0, 6] },
+        { columns: [{ width: "*", text: "" }, { width: "auto", qr: a.lien, fit: 125 }, { width: "*", text: "" }] },
+        { text: ["Code : ", { text: a.code, bold: true }], alignment: "center", fontSize: 12, margin: [0, 6, 0, 4] },
+        { ol: ["Scanner ce QR avec l'appareil photo du téléphone.", "Ajouter l'appli à l'écran d'accueil.", "Autoriser la localisation et l'appareil photo."], fontSize: 9, color: "#444" },
+        { text: "Accès personnel — à remettre en main propre.", italics: true, fontSize: 8, color: "#777", alignment: "center", margin: [0, 4, 0, 0] }
+      ], margin: [6, 6, 6, 6] };
+    };
+    var lignes = [];
+    for (var i = 0; i < o.agents.length; i += 2) lignes.push([cellule(o.agents[i]), o.agents[i + 1] ? cellule(o.agents[i + 1]) : { text: "" }]);
+    var def = { pageSize: "A4", pageMargins: [28, 32, 28, 32], defaultStyle: { fontSize: 10 },
+      content: [
+        { text: "Accès à l'appli Collecte — " + (o.nomCommune || o.commune), fontSize: 17, bold: true, margin: [0, 0, 0, 4] },
+        { text: o.agents.length + " agent(s) actif(s) — chaque QR ouvre l'appli avec le code de l'agent déjà enregistré. Édité le " + jour.toLocaleDateString("fr-FR") + ".", fontSize: 9, color: "#555", margin: [0, 0, 0, 10] },
+        { table: { widths: ["*", "*"], dontBreakRows: true, body: lignes }, layout: { hLineColor: function () { return "#BBBBBB"; }, vLineColor: function () { return "#BBBBBB"; }, hLineStyle: function () { return { dash: { length: 3 } }; }, vLineStyle: function () { return { dash: { length: 3 } }; } } }
+      ] };
+    var dossier;
+    etape("Préparation du PDF…");
+    return garDossier().then(function (id) { dossier = id; return garCharger(); }).then(function (pm) {
+      return new Promise(function (ok, ko) { try { pm.createPdf(def).getBase64(ok); } catch (e) { ko(e); } });
+    }).then(function (b64) {
+      etape("Archivage du PDF sur Drive…");
+      return api("archiver", { type: "qr", numero: numero, fichier: fichier, dossier: dossier, pdf: b64 });
+    }).then(function (j) {
+      if (!j.lien) throw new Error("Archivage : lien Drive manquant.");
+      etape("Envoi du message…");
+      return api("envoyer-mail", { type: "qr", numero: numero, a: o.a, cc: o.cc || "", objet: o.objet, message: o.message, pdf_drive: j.lien, fichier: fichier, expediteur: emet("raison_sociale") })
+        .then(function (m) { return { compte: m.compte, lien: j.lien, fichier: fichier }; });
+    });
+  };
   PAV.apresCreation = function (com, p) {
     var t = function (v) { v = String(v || "").trim(); return /^À REMPLIR/i.test(v) ? "" : v; };
     return api("gestion", { op: "lire" }).then(function (j) {
