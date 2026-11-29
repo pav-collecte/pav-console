@@ -727,10 +727,26 @@
         var tape = prompt("Suppression DÉFINITIVE de « " + nom + " » : dossiers Drive (classeur, photos) à la corbeille Google, récupérables 30 jours ; site coupé ; dépôt GitHub archivé ; commune retirée de la liste.\n\nRetapez le nom exact de la commune pour confirmer :");
         if (!tape) return;
         x.disabled = true; msg("msg-corbeille", "Suppression de " + nom + " en cours…");
+        /* Jauge dans le cadre de la commune : étapes indicatives, le serveur répond à la fin (10 à 30 s). */
+        var jg = document.createElement("div"); jg.style.cssText = "flex-basis:100%;margin-top:10px";
+        jg.innerHTML = '<div class="jg-txt" style="font-size:14px;font-weight:700;margin-bottom:6px;color:var(--encre)">Vérifications…</div>'
+          + '<div style="height:14px;border-radius:7px;background:var(--trait);overflow:hidden"><div class="jg-bar" style="height:100%;width:4%;background:var(--ko);transition:width 1.2s ease"></div></div>';
+        l.appendChild(jg);
+        var jgEtapes = [[12, "Vérifications…"], [35, "Dossiers Drive vers la corbeille Google…"], [55, "Site coupé…"], [75, "Dépôt GitHub renommé et archivé…"], [92, "Commune retirée de la liste…"]], jgK = 0;
+        var jgPas = function () { if (jgK < jgEtapes.length) { jg.querySelector(".jg-bar").style.width = jgEtapes[jgK][0] + "%"; jg.querySelector(".jg-txt").textContent = jgEtapes[jgK][1]; jgK++; } };
+        jgPas(); var jgTic = setInterval(jgPas, 2500);
+        Array.prototype.forEach.call(l.querySelectorAll("button"), function (bt) { bt.disabled = true; });
         api("commune-supprimer", code ? { commune: c.commune, confirmation: tape, immediat: true, codeConfirmation: code } : { commune: c.commune, confirmation: tape }).then(function (j) {
-          msg("msg-corbeille", nom + " est supprimée : " + (j.dossierCommune ? "dossier Drive « " + j.nomDossier + " »" : j.drive + " élément(s) Drive") + " à la corbeille Google (30 jours pour récupérer), dépôt " + j.depot + " archivé.", "ok");
-          return rafraichirCommunes();
-        }).catch(function (er) { msg("msg-corbeille", er.message, "ko"); x.disabled = false; });
+          clearInterval(jgTic); jg.querySelector(".jg-bar").style.width = "100%"; jg.querySelector(".jg-bar").style.background = "var(--ok)"; jg.querySelector(".jg-txt").textContent = "✓ Suppression terminée";
+          msg("msg-corbeille", "✓ " + nom + " est supprimée : " + (j.dossierCommune ? "dossier Drive « " + j.nomDossier + " »" : j.drive + " élément(s) Drive") + " à la corbeille Google (30 jours pour récupérer), dépôt " + j.depot + " archivé.", "ok");
+          try { $("msg-corbeille").scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+          return new Promise(function (ok) { setTimeout(ok, 2500); }).then(rafraichirCommunes);
+        }).catch(function (er) {
+          clearInterval(jgTic); jg.remove();
+          Array.prototype.forEach.call(l.querySelectorAll("button"), function (bt) { bt.disabled = false; });
+          if (!possible) { var bd = Array.prototype.filter.call(l.querySelectorAll("button"), function (bt) { return bt.textContent.indexOf("dès le") >= 0; })[0]; if (bd) bd.disabled = true; }
+          msg("msg-corbeille", er.message, "ko"); x.disabled = false;
+        });
       }
       x.addEventListener("click", function () { supprimer(x, ""); });
       // Suppression immédiate, sans attendre 7 jours : le code de connexion à la console est redemandé.
