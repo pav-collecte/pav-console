@@ -56,6 +56,11 @@
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
       .then(function () { return emet("email") || gCompte(); }).catch(function () { return "pav.collecte@gmail.com"; });
   };
+  /* E-mail des alertes proposé par défaut à la création d'une commune (réglage alertes_defaut). */
+  PAV.alertesDefaut = function () {
+    return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
+      .then(function () { return gReglage("alertes_defaut") || "pav.collecte@gmail.com"; }).catch(function () { return "pav.collecte@gmail.com"; });
+  };
   PAV.apresCreation = function (com, p) {
     var t = function (v) { v = String(v || "").trim(); return /^À REMPLIR/i.test(v) ? "" : v; };
     return api("gestion", { op: "lire" }).then(function (j) {
@@ -304,7 +309,8 @@
   var G_REGLAGES = [["habitants_par_point", "300", "Réglage : habitants par point de collecte, pour estimer les points d'une commune non relevée"],
     ["carte_centre", "Albon", "Réglage : commune au centre de la carte des prospects"],
     ["carte_rayon_km", "20", "Réglage : rayon par défaut de la carte (km)"],
-    ["rappel_echeance_jours", "30", "Réglage : rappel avant une échéance (facture, devis, anniversaire de contrat), en jours ; 0 = pas de rappel"], ["drive_compte", "pav.collecte@gmail.com", "Compte Google des PDF archivés sur Drive et de Gmail (les liens ☁️ Drive s'ouvrent avec ce compte)"]];
+    ["rappel_echeance_jours", "30", "Réglage : rappel avant une échéance (facture, devis, anniversaire de contrat), en jours ; 0 = pas de rappel"], ["drive_compte", "pav.collecte@gmail.com", "Compte Google des PDF archivés sur Drive et de Gmail (les liens ☁️ Drive s'ouvrent avec ce compte)"],
+    ["alertes_defaut", "pav.collecte@gmail.com", "Réglage : e-mail des alertes proposé à la création d'une commune quand aucune adresse locale de la mairie n'est trouvée"]];
   function gReglage(cle) {
     var l = ((G && G.Emetteur) || []).filter(function (p) { return p.cle === cle; })[0], d = G_REGLAGES.filter(function (r) { return r[0] === cle; })[0];
     var v = l && l.valeur && !/^À REMPLIR/i.test(l.valeur) ? l.valeur : "";
