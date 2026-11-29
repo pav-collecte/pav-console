@@ -212,15 +212,17 @@
       <div class="msg" id="msg-domaine"></div>
       <div id="resultat-domaine"></div>
     </div>
-    <div class="carte">
-      <h2>Mettre la commune à la corbeille</h2>
-      <p class="petit">Suppression logique de la commune choisie ci-dessus : elle n'est plus publiée et les agents ne peuvent plus envoyer de photos. Rien n'est effacé, elle se restaure depuis la corbeille. La suppression définitive (dossiers Drive, dépôt GitHub) n'est possible que 7 jours plus tard.</p>
-      <button class="second" type="button" id="commune-suspendre" style="width:100%;color:var(--ko)">Mettre à la corbeille</button>
-      <div class="msg" id="msg-suspendre"></div>
-    </div>
   </section>
 
   <section id="corbeille">
+    <div class="carte">
+      <h2>Mettre une commune à la corbeille</h2>
+      <p class="petit">Suppression logique : la commune n'est plus publiée et ses agents ne peuvent plus envoyer de photos. Rien n'est effacé, elle se restaure depuis le cadre de la corbeille ci-dessous. La suppression définitive (dossiers Drive, dépôt GitHub) est possible 7 jours plus tard, ou tout de suite avec « Supprimer maintenant » et le code de connexion.</p>
+      <label for="commune-suppr"><b>Commune à mettre à la corbeille</b></label>
+      <select id="commune-suppr" class="choix-commune"></select>
+      <button class="second" type="button" id="commune-suspendre" style="width:100%;color:var(--ko)">Mettre à la corbeille</button>
+      <div class="msg" id="msg-suspendre"></div>
+    </div>
     <div class="carte" id="carte-corbeille">
       <h2>Supprimer une commune — corbeille</h2>
       <p class="petit">Communes mises à la corbeille : elles ne sont plus publiées et leurs agents ne peuvent plus envoyer de photos. <b>Chaque commune a son propre cadre rouge : les boutons d'un cadre n'agissent que sur la commune écrite en haut de ce cadre.</b></p>
@@ -673,7 +675,7 @@
       var avant = sel.value;
       sel.innerHTML = "";
       /* Modifier et Domaine : aucune commune choisie d'office, pour éviter toute action sur la mauvaise commune. */
-      var libre = sel.id === "commune-edit" || sel.id === "commune-domaine";
+      var libre = sel.id === "commune-edit" || sel.id === "commune-domaine" || sel.id === "commune-suppr";
       if (libre) { var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "— Choisir une commune —"; sel.appendChild(o0); }
       liste.forEach(function (c) {
         var o = document.createElement("option");
@@ -694,7 +696,7 @@
         COMMUNE = sel.value;
         try { localStorage.setItem("pav-console-commune", sel.value); } catch (e) {}
         /* Une seule commune active pour toute la console : les autres menus suivent. */
-        Array.prototype.forEach.call(document.querySelectorAll(".choix-commune"), function (s) { if (s !== sel && s.id !== "commune-edit" && s.id !== "commune-domaine") s.value = COMMUNE; });
+        Array.prototype.forEach.call(document.querySelectorAll(".choix-commune"), function (s) { if (s !== sel && s.id !== "commune-edit" && s.id !== "commune-domaine" && s.id !== "commune-suppr") s.value = COMMUNE; });
       };
     });
   }
@@ -773,17 +775,18 @@
   }
   function majSuspendre() {
     var b = $("commune-suspendre"); if (!b) return;
-    var com = $("commune-edit").value, c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
+    var com = $("commune-suppr").value, c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
     b.disabled = !c;
-    b.textContent = c ? "Mettre « " + (c.nom || c.commune) + " » à la corbeille" : "Mettre à la corbeille (choisissez d'abord une commune en haut)";
+    b.textContent = c ? "Mettre « " + (c.nom || c.commune) + " » à la corbeille" : "Mettre à la corbeille (choisissez d'abord une commune)";
   }
+  $("commune-suppr").addEventListener("change", majSuspendre);
   $("commune-suspendre").addEventListener("click", function () {
-    var com = $("commune-edit").value, c = LISTE_COMMUNES.filter(function (x) { return x.commune === com; })[0], bt = this;
+    var com = $("commune-suppr").value, c = LISTE_COMMUNES.filter(function (x) { return x.commune === com; })[0], bt = this;
     if (!c) return;
     if (!confirm("Mettre « " + (c.nom || c.commune) + " » à la corbeille ?\nElle ne sera plus publiée et les agents ne pourront plus envoyer de photos. Rien n'est effacé : vous pourrez la restaurer.")) return;
     bt.disabled = true;
     api("commune-suspendre", { commune: com }).then(function () {
-      msg("msg-suspendre", (c.nom || c.commune) + " est dans la corbeille (onglet Supprimer).", "ok"); return rafraichirCommunes();
+      msg("msg-suspendre", (c.nom || c.commune) + " est dans la corbeille (cadre rouge ci-dessous).", "ok"); return rafraichirCommunes();
     }).catch(function (er) { msg("msg-suspendre", er.message, "ko"); }).then(function () { majSuspendre(); });
   });
   function rafraichirCommunes() { return api("communes").then(function (j) { remplirCommunes(j.communes); }); }
