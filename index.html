@@ -143,6 +143,7 @@
     <button data-onglet="points">Points</button>
     <button data-onglet="agents">Agents</button>
     <button data-onglet="bac">Bac-Score</button>
+    <button data-onglet="corbeille">Corbeille <span id="nb-corbeille"></span></button>
   </nav>
 </header>
 
@@ -217,11 +218,15 @@
       <button class="second" type="button" id="commune-suspendre" style="width:100%;color:var(--ko)">Mettre à la corbeille</button>
       <div class="msg" id="msg-suspendre"></div>
     </div>
-    <div class="carte" id="carte-corbeille" hidden>
+  </section>
+
+  <section id="corbeille">
+    <div class="carte" id="carte-corbeille">
       <h2>Corbeille</h2>
-      <p class="petit">Communes suspendues. « Supprimer définitivement » met leurs dossiers Drive (classeur, photos) à la corbeille Google, récupérables 30 jours, coupe le site, archive le dépôt GitHub, puis retire la commune de la liste.</p>
-      <div id="liste-corbeille" class="petit"></div>
+      <p class="petit">Communes mises à la corbeille : elles ne sont plus publiées et leurs agents ne peuvent plus envoyer de photos. <b>Chaque commune a son propre cadre rouge : les boutons d'un cadre n'agissent que sur la commune écrite en haut de ce cadre.</b></p>
+      <p class="petit">« Restaurer » la remet en service. « Supprimer définitivement » met ses dossiers Drive (classeur, photos) à la corbeille Google, récupérables 30 jours, coupe le site, archive le dépôt GitHub, puis retire la commune de la liste.</p>
       <div class="msg" id="msg-corbeille"></div>
+      <div id="liste-corbeille"></div>
     </div>
   </section>
 
@@ -660,16 +665,20 @@
       dessinerCorbeille();
     }
     LISTE_COMMUNES = liste;
+    setTimeout(majSuspendre, 0);
     if (BROUILLONS && BROUILLONS.length && $("liste-brouillons")) dessinerBrouillons();
     var dernier = "";
     try { dernier = localStorage.getItem("pav-console-commune") || ""; } catch (e) {}
     Array.prototype.forEach.call(document.querySelectorAll(".choix-commune"), function (sel) {
       var avant = sel.value;
       sel.innerHTML = "";
+      /* Modifier et Domaine : aucune commune choisie d'office, pour éviter toute action sur la mauvaise commune. */
+      var libre = sel.id === "commune-edit" || sel.id === "commune-domaine";
+      if (libre) { var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "— Choisir une commune —"; sel.appendChild(o0); }
       liste.forEach(function (c) {
         var o = document.createElement("option");
         o.value = c.commune; o.textContent = c.nom || c.commune;
-        if (c.commune === (avant || COMMUNE || dernier)) o.selected = true;
+        if (c.commune === (libre ? avant : (avant || COMMUNE || dernier))) o.selected = true;
         sel.appendChild(o);
       });
       if ((sel.id === "commune-point" || sel.id === "commune-agent") && BROUILLONS.length) {
@@ -685,18 +694,20 @@
         COMMUNE = sel.value;
         try { localStorage.setItem("pav-console-commune", sel.value); } catch (e) {}
         /* Une seule commune active pour toute la console : les autres menus suivent. */
-        Array.prototype.forEach.call(document.querySelectorAll(".choix-commune"), function (s) { if (s !== sel) s.value = COMMUNE; });
+        Array.prototype.forEach.call(document.querySelectorAll(".choix-commune"), function (s) { if (s !== sel && s.id !== "commune-edit" && s.id !== "commune-domaine") s.value = COMMUNE; });
       };
     });
   }
   function dessinerCorbeille() {
     var box = $("liste-corbeille"); if (!box) return;
-    box.innerHTML = ""; $("carte-corbeille").hidden = !CORBEILLE.length;
+    box.innerHTML = ""; $("carte-corbeille").hidden = false;
+    if ($("nb-corbeille")) $("nb-corbeille").textContent = CORBEILLE.length ? "(" + CORBEILLE.length + ")" : "";
+    if (!CORBEILLE.length) box.innerHTML = '<p class="petit" style="margin-top:10px">La corbeille est vide.</p>';
     CORBEILLE.forEach(function (c) {
       var d = Date.parse(c.suspenduLe), jours = isFinite(d) ? (Date.now() - d) / 86400000 : 0, possible = jours >= 7;
-      var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--trait)";
-      var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:160px";
-      var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;color:var(--encre);font-size:14px";
+      var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 16px;margin:14px 0;border:2px solid var(--ko);border-radius:12px;background:rgba(200,60,40,.05)";
+      var t = document.createElement("div"); t.style.cssText = "flex-basis:100%;padding-bottom:10px;margin-bottom:2px;border-bottom:1px solid var(--trait)";
+      var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;color:var(--encre);font-size:19px;margin-bottom:2px";
       var s = document.createElement("span");
       s.textContent = "dans la corbeille depuis le " + (isFinite(d) ? new Date(d).toLocaleDateString("fr-FR") : "?")
         + (possible ? "" : " — suppression définitive possible à partir du " + new Date(d + 7 * 86400000).toLocaleDateString("fr-FR"));
@@ -744,14 +755,20 @@
       l.appendChild(r); l.appendChild(x); if (m) { l.appendChild(m); l.appendChild(zone); } box.appendChild(l);
     });
   }
+  function majSuspendre() {
+    var b = $("commune-suspendre"); if (!b) return;
+    var com = $("commune-edit").value, c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
+    b.disabled = !c;
+    b.textContent = c ? "Mettre « " + (c.nom || c.commune) + " » à la corbeille" : "Mettre à la corbeille (choisissez d'abord une commune en haut)";
+  }
   $("commune-suspendre").addEventListener("click", function () {
     var com = $("commune-edit").value, c = LISTE_COMMUNES.filter(function (x) { return x.commune === com; })[0], bt = this;
     if (!c) return;
     if (!confirm("Mettre « " + (c.nom || c.commune) + " » à la corbeille ?\nElle ne sera plus publiée et les agents ne pourront plus envoyer de photos. Rien n'est effacé : vous pourrez la restaurer.")) return;
     bt.disabled = true;
     api("commune-suspendre", { commune: com }).then(function () {
-      msg("msg-suspendre", (c.nom || c.commune) + " est dans la corbeille (en bas de cet onglet).", "ok"); return rafraichirCommunes();
-    }).catch(function (er) { msg("msg-suspendre", er.message, "ko"); }).then(function () { bt.disabled = false; });
+      msg("msg-suspendre", (c.nom || c.commune) + " est dans la corbeille (onglet Corbeille).", "ok"); return rafraichirCommunes();
+    }).catch(function (er) { msg("msg-suspendre", er.message, "ko"); }).then(function () { majSuspendre(); });
   });
   function rafraichirCommunes() { return api("communes").then(function (j) { remplirCommunes(j.communes); }); }
 
@@ -1398,7 +1415,8 @@
   var LOGO_EDIT = null, PREFIXE_INIT = "", COMMUNE_EDIT = "";
   function chargerCommune() {
     var box = $("champs-edit"); box.innerHTML = "";
-    COMMUNE_EDIT = $("commune-edit").value;
+    COMMUNE_EDIT = $("commune-edit").value; majSuspendre();
+    if (!COMMUNE_EDIT) { box.innerHTML = '<p class="petit" style="margin-top:12px">Choisissez une commune dans la liste ci-dessus.</p>'; cacher("msg-edit"); return; }
     msg("msg-edit", "Chargement…");
     api("lire-commune", { commune: COMMUNE_EDIT }).then(function (j) {
       cacher("msg-edit"); LOGO_EDIT = null; PREFIXE_INIT = "";
@@ -3054,6 +3072,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
     points: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M9.6 8.3h4.8M10.2 8.3l.4 4.4h2.8l.4-4.4M11.2 7.2h1.6"/>',
     agents: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.8 14.6c2.3.1 4 1.6 4.6 4.4"/>',
     bac: '<path d="M6 8h12M10 8V6h4v2M7.5 8l1 12h7l1-12"/><path d="M10.5 12v5M13.5 12v5"/>',
+    corbeille: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     clients: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9.5" cy="10" r="2"/><path d="M6.5 16c.5-1.6 1.7-2.5 3-2.5s2.5.9 3 2.5M15 9.5h2.5M15 13h2.5"/>',
     carte: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
     agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
