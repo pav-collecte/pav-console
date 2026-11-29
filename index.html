@@ -672,6 +672,7 @@
           + '<label class="petit">Objet</label><input type="text" class="qm-objet">'
           + '<label class="petit">Message</label><textarea class="qm-msg" rows="7" style="width:100%;box-sizing:border-box"></textarea>'
           + '<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-weight:400;color:var(--encre)"><input type="checkbox" class="qm-mdp" style="width:18px;height:18px;flex:none;margin:0"> 🔒 Protéger le PDF par un mot de passe (à communiquer séparément)</label>'
+          + '<div class="qm-mdp-z" style="display:none;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0 26px"><input type="text" class="qm-mdp-v" autocomplete="off" spellcheck="false" aria-label="Mot de passe du PDF" style="margin:0;max-width:220px;font:15px ui-monospace,Menlo,monospace"><button type="button" class="second qm-mdp-n" style="margin-top:0;padding:6px 10px;font-size:13px">🔄 Autre</button><span class="petit">modifiable (6 caractères au moins) — à donner au destinataire par téléphone ou SMS</span></div>'
           + '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="second qm-apercu" style="margin-top:0;flex:1">👁 Aperçu du PDF</button><button type="button" class="principal qm-go" style="margin-top:0;flex:2">📧 Envoyer le PDF</button></div><div class="msg qm-etat"></div><div class="qm-mdp-r"></div>';
         pan.innerHTML = h;
         pan.querySelector(".qm-objet").value = "Accès des agents à l'appli Collecte — " + nomC;
@@ -679,35 +680,39 @@
         /* Mot de passe : coché d'office selon le réglage qr_mot_de_passe ; le message le mentionne. */
         var LIGNE_MDP = "\n\nLe document est protégé par un mot de passe que nous vous communiquerons séparément.";
         var cbm = pan.querySelector(".qm-mdp"), zm = pan.querySelector(".qm-msg");
-        var majMsg = function () { var m = zm.value.split(LIGNE_MDP).join(""); if (cbm.checked) { var k = m.lastIndexOf("\n\nBien cordialement"); m = k >= 0 ? m.slice(0, k) + LIGNE_MDP + m.slice(k) : m + LIGNE_MDP; } zm.value = m; };
+        var zmp = pan.querySelector(".qm-mdp-z"), vmp = pan.querySelector(".qm-mdp-v");
+        vmp.value = PAV.motDePasse ? PAV.motDePasse() : "";
+        pan.querySelector(".qm-mdp-n").addEventListener("click", function () { vmp.value = PAV.motDePasse(); vmp.focus(); });
+        var majMsg = function () { zmp.style.display = cbm.checked ? "flex" : "none"; var m = zm.value.split(LIGNE_MDP).join(""); if (cbm.checked) { var k = m.lastIndexOf("\n\nBien cordialement"); m = k >= 0 ? m.slice(0, k) + LIGNE_MDP + m.slice(k) : m + LIGNE_MDP; } zm.value = m; };
         cbm.addEventListener("change", majMsg);
         (PAV.qrReglages ? PAV.qrReglages() : Promise.resolve({ motDePasse: true })).then(function (rg) { cbm.checked = !!rg.motDePasse; majMsg(); });
         var agentsPdf = function () { return actifs.map(function (a) { return { nom: a.nom, code: a.code, lien: messageAcces(a, com).lien }; }); };
         pan.querySelector(".qm-apercu").addEventListener("click", function () {
           var bt = this, etat = pan.querySelector(".qm-etat"), w = window.open("", "_blank");
-          if (!w) { etat.className = "msg ko"; etat.textContent = "Autorisez l'ouverture de fenêtre pour voir l'aperçu."; return; }
+          if (!w) { etat.className = "msg qm-etat ko"; etat.textContent = "Autorisez l'ouverture de fenêtre pour voir l'aperçu."; return; }
           w.document.write("<!doctype html><meta charset=utf-8><title>Aperçu — QR " + nomC + "</title><p style='font:16px system-ui;padding:20px'>Préparation de l'aperçu…</p>");
           bt.disabled = true;
           PAV.envoyerQR({ apercu: true, commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: false })
             .then(function (r) {
               var bin = atob(r.apercu), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
               w.location.href = URL.createObjectURL(new Blob([u8], { type: "application/pdf" }));
-              etat.className = "msg info"; etat.textContent = "Aperçu ouvert dans un nouvel onglet (sans mot de passe, rien n'est envoyé).";
-            }).catch(function (er) { try { w.close(); } catch (e) {} etat.className = "msg ko"; etat.textContent = "Aperçu impossible : " + er.message; })
+              etat.className = "msg qm-etat info"; etat.textContent = "Aperçu ouvert dans un nouvel onglet (sans mot de passe, rien n'est envoyé).";
+            }).catch(function (er) { try { w.close(); } catch (e) {} etat.className = "msg qm-etat ko"; etat.textContent = "Aperçu impossible : " + er.message; })
             .then(function () { bt.disabled = false; });
         });
         pan.querySelector(".qm-go").addEventListener("click", function () {
           var bt = this, etat = pan.querySelector(".qm-etat");
-          var dire = function (s, g) { etat.className = "msg " + (g || "info"); etat.textContent = s; };
+          var dire = function (s, g) { etat.className = "msg qm-etat " + (g || "info"); etat.textContent = s; };
           var dest = Array.prototype.map.call(pan.querySelectorAll(".qm-ct:checked"), function (x) { return x.value; })
             .concat(pan.querySelector(".qm-autre").value.split(/[,;\s]+/).filter(Boolean));
           if (!dest.length) { dire("Choisissez au moins un destinataire.", "ko"); return; }
           if (dest.length > 6) { dire("6 destinataires au plus.", "ko"); return; }
           if (!siteCommune(com)) { dire("Adresse du site de la commune inconnue.", "ko"); return; }
+          if (cbm.checked && vmp.value.trim().length < 6) { dire("Mot de passe trop court (6 caractères au moins).", "ko"); vmp.focus(); return; }
           if (!confirm("Envoyer le PDF des " + actifs.length + " QR d'accès de " + nomC + " à " + dest.join(", ") + " ?")) return;
           bt.disabled = true;
           var zr = pan.querySelector(".qm-mdp-r"); zr.innerHTML = "";
-          PAV.envoyerQR({ commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: cbm.checked, a: dest.join(", "), objet: pan.querySelector(".qm-objet").value, message: zm.value, etape: function (s) { dire(s); } })
+          PAV.envoyerQR({ commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: cbm.checked, motDePasseValeur: vmp.value.trim(), a: dest.join(", "), objet: pan.querySelector(".qm-objet").value, message: zm.value, etape: function (s) { dire(s); } })
             .then(function (r) {
               dire("📤 PDF envoyé à " + dest.join(", ") + " depuis " + (r.compte || "Gmail") + ". Le récapitulatif arrive sur ce compte" + (r.motDePasse ? ", avec le mot de passe." : "."), "ok"); bt.disabled = false;
               if (r.motDePasse) {
@@ -3259,7 +3264,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=96" defer></script>
+<script src="gestion.js?v=97" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */
