@@ -518,6 +518,7 @@
     var l0 = (LISTE_COMMUNES || []).slice().sort(function (a, b) { return String(a.nom || a.commune).localeCompare(String(b.nom || b.commune), "fr"); });
     if (!l0.length) { box.innerHTML = '<p class="petit">Aucune commune.</p>'; return; }
     var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;margin-top:10px";
+    if (CODE_COLLECTE) { var okc = document.createElement("p"); okc.className = "petit"; okc.style.cssText = "color:var(--vert);font-weight:700"; okc.textContent = "🔑 Les boutons Collecte ouvrent l'appli connectée avec le code administrateur commun (••••" + CODE_COLLECTE.slice(-2) + ")."; box.appendChild(okc); }
     if (!CODE_COLLECTE) { var avert = document.createElement("p"); avert.className = "petit"; avert.innerHTML = "Code administrateur commun absent : ajoutez la ligne <b>collecte.codeAdmin</b> (ADMIN…, 10 caractères au moins) dans l'onglet Admin du classeur commun pour que « Collecte » ouvre l'appli déjà connectée."; box.appendChild(avert); }
     l0.forEach(function (c) {
       var site = siteCommune(c.commune);
@@ -527,7 +528,7 @@
       var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
       var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
       tx.appendChild(n); tx.appendChild(s); ligne.appendChild(tx);
-      [["📱 Collecte", site ? site + "/" + (CODE_COLLECTE ? "?code=" + encodeURIComponent(CODE_COLLECTE) : "") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
+      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? site + "/" + (CODE_COLLECTE ? "?code=" + encodeURIComponent(CODE_COLLECTE) : "") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
         if (!b[1]) { ligne.appendChild(document.createElement("span")); return; }
         var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
         a.style.cssText = "display:block;min-width:104px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
@@ -1055,7 +1056,7 @@
       titreL.style.cssText = "margin:14px 0 4px;font-size:17px;color:var(--vert)";
       r.appendChild(titreL);
       var siteL = j.liens.site ? String(j.liens.site).replace(/\/?$/, "/") : "";
-      [["📊", "Classeur de la commune", "Paramètres, points, agents", j.liens.classeur], ["📁", "Dossier Drive", "Classeur et photos", j.liens.dossier], ["💾", "Dépôt GitHub", "Code du site (moteur)", j.liens.depot], ["🌐", "Appli de tournée", "Pour les agents (photos des points)", j.liens.site], ["⛅", "Météo de la commune", "Page publique de l'état des points", siteL ? siteL + "meteo/" : ""]].forEach(function (l) {
+      [["📊", "Classeur de la commune", "Paramètres, points, agents", j.liens.classeur], ["📁", "Dossier Drive", "Classeur et photos", j.liens.dossier], ["💾", "Dépôt GitHub", "Code du site (moteur)", j.liens.depot], ["🌐", "Appli de tournée", CODE_COLLECTE ? "Ouverte avec le code administrateur commun" : "Pour les agents (photos des points)", j.liens.site && CODE_COLLECTE ? siteL + "?code=" + encodeURIComponent(CODE_COLLECTE) : j.liens.site], ["⛅", "Météo de la commune", "Page publique de l'état des points", siteL ? siteL + "meteo/" : ""]].forEach(function (l) {
         if (!l[3]) return;
         var ligne = document.createElement("div");
         ligne.style.cssText = "min-width:0;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--trait);border-radius:12px;background:#fff";
