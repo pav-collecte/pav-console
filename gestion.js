@@ -117,7 +117,7 @@
     };
     var lignes = [];
     for (var i = 0; i < o.agents.length; i += 2) lignes.push({ columns: [cellule(o.agents[i]), o.agents[i + 1] ? cellule(o.agents[i + 1]) : { text: "" }], columnGap: 14, margin: [0, 0, 0, 12] });
-    var mdp = o.motDePasse ? PAV.motDePasse() : "";
+    var mdp = o.motDePasse ? (String(o.motDePasseValeur || "").trim() || PAV.motDePasse()) : "";
     var dossier, logo;
     etape("Préparation du PDF…");
     return Promise.all([garDossier(), garCharger(), o.site ? fetch(o.site + "/config.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }) : Promise.resolve({})])
