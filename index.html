@@ -140,10 +140,10 @@
   <nav>
     <button data-onglet="commune" class="actif">Créer</button>
     <button data-onglet="modifier">Modifier</button>
+    <button data-onglet="corbeille">Supprimer <span id="nb-corbeille"></span></button>
     <button data-onglet="points">Points</button>
     <button data-onglet="agents">Agents</button>
     <button data-onglet="bac">Bac-Score</button>
-    <button data-onglet="corbeille">Corbeille <span id="nb-corbeille"></span></button>
   </nav>
 </header>
 
@@ -222,7 +222,7 @@
 
   <section id="corbeille">
     <div class="carte" id="carte-corbeille">
-      <h2>Corbeille</h2>
+      <h2>Supprimer une commune — corbeille</h2>
       <p class="petit">Communes mises à la corbeille : elles ne sont plus publiées et leurs agents ne peuvent plus envoyer de photos. <b>Chaque commune a son propre cadre rouge : les boutons d'un cadre n'agissent que sur la commune écrite en haut de ce cadre.</b></p>
       <p class="petit">« Restaurer » la remet en service. « Supprimer définitivement » met ses dossiers Drive (classeur, photos) à la corbeille Google, récupérables 30 jours, coupe le site, archive le dépôt GitHub, puis retire la commune de la liste.</p>
       <div class="msg" id="msg-corbeille"></div>
@@ -783,7 +783,7 @@
     if (!confirm("Mettre « " + (c.nom || c.commune) + " » à la corbeille ?\nElle ne sera plus publiée et les agents ne pourront plus envoyer de photos. Rien n'est effacé : vous pourrez la restaurer.")) return;
     bt.disabled = true;
     api("commune-suspendre", { commune: com }).then(function () {
-      msg("msg-suspendre", (c.nom || c.commune) + " est dans la corbeille (onglet Corbeille).", "ok"); return rafraichirCommunes();
+      msg("msg-suspendre", (c.nom || c.commune) + " est dans la corbeille (onglet Supprimer).", "ok"); return rafraichirCommunes();
     }).catch(function (er) { msg("msg-suspendre", er.message, "ko"); }).then(function () { majSuspendre(); });
   });
   function rafraichirCommunes() { return api("communes").then(function (j) { remplirCommunes(j.communes); }); }
