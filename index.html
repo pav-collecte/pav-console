@@ -141,6 +141,7 @@
     <button data-onglet="commune" class="actif">Créer</button>
     <button data-onglet="modifier">Modifier</button>
     <button data-onglet="corbeille">Supprimer <span id="nb-corbeille"></span></button>
+    <button data-onglet="acces">Accès</button>
     <button data-onglet="points">Points</button>
     <button data-onglet="agents">Agents</button>
     <button data-onglet="bac">Bac-Score</button>
@@ -229,6 +230,14 @@
       <p class="petit">« Restaurer » la remet en service. « Supprimer définitivement » met ses dossiers Drive (classeur, photos) à la corbeille Google, récupérables 30 jours, coupe le site, archive le dépôt GitHub, puis retire la commune de la liste.</p>
       <div class="msg" id="msg-corbeille"></div>
       <div id="liste-corbeille"></div>
+    </div>
+  </section>
+
+  <section id="acces">
+    <div class="carte">
+      <h2>Accès aux communes</h2>
+      <p class="petit">Pour chaque commune : « Collecte » ouvre l'appli de tournée des agents, « Météo » ouvre la page publique de l'état des points. Chaque lien s'ouvre dans un nouvel onglet.</p>
+      <div id="liste-acces"></div>
     </div>
   </section>
 
@@ -501,11 +510,49 @@
   /* QR code d'accès d'un agent : ouvre l'appli de la commune avec son code déjà
      enregistré (l'appli lit ?code=…, le garde, puis l'efface de l'adresse).
      Le dessin vient du qr.js publié sur le site de la commune. */
+  /* Onglet Accès : une ligne par commune active, boutons Collecte et Météo. */
+  function dessinerAcces() {
+    var box = $("liste-acces"); if (!box) return;
+    box.innerHTML = "";
+    var l0 = (LISTE_COMMUNES || []).slice().sort(function (a, b) { return String(a.nom || a.commune).localeCompare(String(b.nom || b.commune), "fr"); });
+    if (!l0.length) { box.innerHTML = '<p class="petit">Aucune commune.</p>'; return; }
+    var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px";
+    l0.forEach(function (c) {
+      var site = siteCommune(c.commune);
+      var ligne = document.createElement("div");
+      ligne.style.cssText = "min-width:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--trait);border-radius:12px;background:#fff";
+      var tx = document.createElement("div"); tx.style.cssText = "flex:1;min-width:140px";
+      var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
+      var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+      tx.appendChild(n); tx.appendChild(s); ligne.appendChild(tx);
+      [["📱 Collecte", site ? site + "/" : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
+        if (!b[1]) return;
+        var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
+        a.style.cssText = "flex:none;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
+        ligne.appendChild(a);
+      });
+      grille.appendChild(ligne);
+    });
+    box.appendChild(grille);
+  }
   function siteCommune(com) {
     var c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
     return c && c.site ? String(c.site).replace(/\/+$/, "") : "";
   }
   var QR_MOD = {};
+  /* Ouvre directement l'appli Collecte de la commune, connectée avec ce code (même lien que le QR code). */
+  function boutonLancer(code, com) {
+    var bt = document.createElement("button"); bt.type = "button"; bt.className = "second"; bt.textContent = "▶ Lancer Collecte";
+    bt.title = "Ouvre l'appli Collecte de la commune dans un nouvel onglet, connectée avec ce code (comme le QR code)";
+    bt.style.cssText = "padding:6px 10px;font-size:13px;flex:none;font-weight:700";
+    bt.addEventListener("click", function (e) {
+      e.preventDefault();
+      var site = siteCommune(com);
+      if (!site) { msg("msg-agents", "Adresse du site de la commune inconnue (onglet Communes, colonne site).", "ko"); return; }
+      window.open(site + "/?code=" + encodeURIComponent(code), "_blank", "noopener");
+    });
+    return bt;
+  }
   function boutonQR(code, nom, com) {
     var bt = document.createElement("button"); bt.type = "button"; bt.className = "second"; bt.textContent = "QR";
     bt.title = "QR code d'accès : ouvre l'appli avec ce code";
@@ -667,7 +714,7 @@
       dessinerCorbeille();
     }
     LISTE_COMMUNES = liste;
-    setTimeout(majSuspendre, 0);
+    setTimeout(majSuspendre, 0); setTimeout(dessinerAcces, 0);
     if (BROUILLONS && BROUILLONS.length && $("liste-brouillons")) dessinerBrouillons();
     var dernier = "";
     try { dernier = localStorage.getItem("pav-console-commune") || ""; } catch (e) {}
@@ -1834,7 +1881,7 @@
             msg("msg-agents", "Code " + ag.code + " supprimé.", "ok"); listerAgents();
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); x.disabled = false; });
         });
-        l.appendChild(t); l.appendChild(boutonCopier(ag.code)); l.appendChild(boutonQR(ag.code, ag.nom, com)); if (!inactif) l.appendChild(boutonPartager(ag, com)); l.appendChild(m); l.appendChild(x);
+        l.appendChild(t); l.appendChild(boutonCopier(ag.code, "Copier code")); l.appendChild(boutonQR(ag.code, ag.nom, com)); if (!inactif) l.appendChild(boutonLancer(ag.code, com)); if (!inactif) l.appendChild(boutonPartager(ag, com)); l.appendChild(m); l.appendChild(x);
         bloc.appendChild(l);
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
@@ -3106,6 +3153,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
     points: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M9.6 8.3h4.8M10.2 8.3l.4 4.4h2.8l.4-4.4M11.2 7.2h1.6"/>',
     agents: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.8 14.6c2.3.1 4 1.6 4.6 4.4"/>',
     bac: '<path d="M6 8h12M10 8V6h4v2M7.5 8l1 12h7l1-12"/><path d="M10.5 12v5M13.5 12v5"/>',
+    acces: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     corbeille: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     clients: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9.5" cy="10" r="2"/><path d="M6.5 16c.5-1.6 1.7-2.5 3-2.5s2.5.9 3 2.5M15 9.5h2.5M15 13h2.5"/>',
     carte: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
