@@ -236,7 +236,7 @@
   <section id="acces">
     <div class="carte">
       <h2>Accès aux communes</h2>
-      <p class="petit">Pour chaque commune : « Collecte » ouvre l'appli de tournée des agents, « Météo » ouvre la page publique de l'état des points. Chaque lien s'ouvre dans un nouvel onglet.</p>
+      <p class="petit">Pour chaque commune : « Collecte » ouvre l'appli de tournée, déjà connectée avec le code administrateur commun, « Météo » ouvre la page publique de l'état des points. Chaque lien s'ouvre dans un nouvel onglet.</p>
       <div id="liste-acces"></div>
     </div>
   </section>
@@ -511,24 +511,27 @@
      enregistré (l'appli lit ?code=…, le garde, puis l'efface de l'adresse).
      Le dessin vient du qr.js publié sur le site de la commune. */
   /* Onglet Accès : une ligne par commune active, boutons Collecte et Météo. */
+  var CODE_COLLECTE = "";
   function dessinerAcces() {
     var box = $("liste-acces"); if (!box) return;
     box.innerHTML = "";
     var l0 = (LISTE_COMMUNES || []).slice().sort(function (a, b) { return String(a.nom || a.commune).localeCompare(String(b.nom || b.commune), "fr"); });
     if (!l0.length) { box.innerHTML = '<p class="petit">Aucune commune.</p>'; return; }
-    var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px";
+    var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;margin-top:10px";
+    if (!CODE_COLLECTE) { var avert = document.createElement("p"); avert.className = "petit"; avert.innerHTML = "Code administrateur commun absent : ajoutez la ligne <b>collecte.codeAdmin</b> (ADMIN…, 10 caractères au moins) dans l'onglet Admin du classeur commun pour que « Collecte » ouvre l'appli déjà connectée."; box.appendChild(avert); }
     l0.forEach(function (c) {
       var site = siteCommune(c.commune);
       var ligne = document.createElement("div");
-      ligne.style.cssText = "min-width:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--trait);border-radius:12px;background:#fff";
-      var tx = document.createElement("div"); tx.style.cssText = "flex:1;min-width:140px";
+      ligne.style.cssText = "display:contents";
+      var tx = document.createElement("div"); tx.style.cssText = "min-width:0;padding:8px 0 8px 2px;border-bottom:1px solid var(--trait)";
       var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
       var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
       tx.appendChild(n); tx.appendChild(s); ligne.appendChild(tx);
-      [["📱 Collecte", site ? site + "/" : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
-        if (!b[1]) return;
+      [["📱 Collecte", site ? site + "/" + (CODE_COLLECTE ? "?code=" + encodeURIComponent(CODE_COLLECTE) : "") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
+        if (!b[1]) { ligne.appendChild(document.createElement("span")); return; }
         var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
-        a.style.cssText = "flex:none;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
+        a.style.cssText = "display:block;min-width:104px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
+        if (b[0].indexOf("Collecte") >= 0 && CODE_COLLECTE) a.title = "Ouvre l'appli connectée avec le code administrateur commun";
         ligne.appendChild(a);
       });
       grille.appendChild(ligne);
@@ -659,6 +662,7 @@
           try { j = JSON.parse(t); } catch (e) {}
           if (!r.ok || !j) throw new Error(r.status >= 500 ? "Échec côté serveur : voir l'exécution dans n8n." : "Réponse inattendue du serveur (" + r.status + ").");
           if (!j.ok) throw new Error(String(j.motif || "Refusé.").replace(/\s*\[line \d+\]/gi, ""));
+          if (action === "communes") CODE_COLLECTE = String(j.codeCollecte || "");
           return j;
         });
       });
