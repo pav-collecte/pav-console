@@ -672,7 +672,7 @@
           + '<label class="petit">Objet</label><input type="text" class="qm-objet">'
           + '<label class="petit">Message</label><textarea class="qm-msg" rows="7" style="width:100%;box-sizing:border-box"></textarea>'
           + '<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-weight:400;color:var(--encre)"><input type="checkbox" class="qm-mdp" checked style="width:18px;height:18px;flex:none;margin:0"> 🔒 Protéger le PDF par un mot de passe (à communiquer séparément)</label>'
-          + '<div class="qm-mdp-z" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0 26px"><input type="text" class="qm-mdp-v" autocomplete="off" spellcheck="false" aria-label="Mot de passe du PDF" style="margin:0;max-width:220px;font:15px ui-monospace,Menlo,monospace"><button type="button" class="second qm-mdp-n" style="margin-top:0;padding:6px 10px;font-size:13px">🔄 Autre</button><span class="petit">modifiable (6 caractères au moins) — à donner au destinataire par téléphone ou SMS</span></div>'
+          + '<div class="qm-mdp-z" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0 26px"><input type="text" class="qm-mdp-v" autocomplete="off" spellcheck="false" aria-label="Mot de passe du PDF" style="margin:0;max-width:220px;font:15px ui-monospace,Menlo,monospace"><button type="button" class="second qm-mdp-c" data-l="📋 Copier" style="margin-top:0;padding:6px 10px;font-size:13px">📋 Copier</button><button type="button" class="second qm-mdp-n" style="margin-top:0;padding:6px 10px;font-size:13px">🔄 Autre</button><span class="petit">modifiable (6 caractères au moins) — à donner au destinataire par téléphone ou SMS</span></div>'
           + '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="second qm-apercu" style="margin-top:0;flex:1">👁 Aperçu du PDF</button><button type="button" class="principal qm-go" style="margin-top:0;flex:2">📧 Envoyer le PDF</button></div><div class="msg qm-etat"></div><div class="qm-mdp-r"></div>';
         pan.innerHTML = h;
         pan.querySelector(".qm-objet").value = "Accès des agents à l'appli Collecte — " + nomC;
@@ -683,6 +683,7 @@
         var zmp = pan.querySelector(".qm-mdp-z"), vmp = pan.querySelector(".qm-mdp-v");
         vmp.value = PAV.motDePasse ? PAV.motDePasse() : "";
         pan.querySelector(".qm-mdp-n").addEventListener("click", function () { vmp.value = PAV.motDePasse(); vmp.focus(); });
+        pan.querySelector(".qm-mdp-c").addEventListener("click", function (e) { e.preventDefault(); copier(vmp.value.trim(), this); });
         var majMsg = function () { zmp.style.display = cbm.checked ? "flex" : "none"; var m = zm.value.split(LIGNE_MDP).join(""); if (cbm.checked) { var k = m.lastIndexOf("\n\nBien cordialement"); m = k >= 0 ? m.slice(0, k) + LIGNE_MDP + m.slice(k) : m + LIGNE_MDP; } zm.value = m; };
         cbm.addEventListener("change", majMsg);
         (PAV.qrReglages ? PAV.qrReglages() : Promise.resolve({ motDePasse: true })).then(function (rg) { cbm.checked = !!rg.motDePasse; majMsg(); });
