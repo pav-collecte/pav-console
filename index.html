@@ -710,17 +710,38 @@
       });
       var x = document.createElement("button"); x.type = "button"; x.className = "second"; x.textContent = "Supprimer définitivement";
       x.style.cssText = "padding:6px 10px;font-size:13px;color:var(--ko)"; x.disabled = !possible;
-      x.addEventListener("click", function () {
+      if (!possible) { x.textContent = "Supprimer définitivement (dès le " + new Date(d + 7 * 86400000).toLocaleDateString("fr-FR") + ")"; x.title = "Bloqué 7 jours après la mise à la corbeille. « Supprimer maintenant » permet de passer outre avec le code de connexion."; }
+      function supprimer(x, code) {
         var nom = c.nom || c.commune;
         var tape = prompt("Suppression DÉFINITIVE de « " + nom + " » : dossiers Drive (classeur, photos) à la corbeille Google, récupérables 30 jours ; site coupé ; dépôt GitHub archivé ; commune retirée de la liste.\n\nRetapez le nom exact de la commune pour confirmer :");
         if (!tape) return;
         x.disabled = true; msg("msg-corbeille", "Suppression de " + nom + " en cours…");
-        api("commune-supprimer", { commune: c.commune, confirmation: tape }).then(function (j) {
+        api("commune-supprimer", code ? { commune: c.commune, confirmation: tape, immediat: true, codeConfirmation: code } : { commune: c.commune, confirmation: tape }).then(function (j) {
           msg("msg-corbeille", nom + " est supprimée : " + (j.dossierCommune ? "dossier Drive « " + j.nomDossier + " »" : j.drive + " élément(s) Drive") + " à la corbeille Google (30 jours pour récupérer), dépôt " + j.depot + " archivé.", "ok");
           return rafraichirCommunes();
         }).catch(function (er) { msg("msg-corbeille", er.message, "ko"); x.disabled = false; });
-      });
-      l.appendChild(r); l.appendChild(x); box.appendChild(l);
+      }
+      x.addEventListener("click", function () { supprimer(x, ""); });
+      // Suppression immédiate, sans attendre 7 jours : le code de connexion à la console est redemandé.
+      var zone = null, m = null;
+      if (!possible) {
+        m = document.createElement("button"); m.type = "button"; m.className = "second"; m.textContent = "Supprimer maintenant";
+        m.style.cssText = "padding:6px 10px;font-size:13px;color:var(--ko)";
+        zone = document.createElement("div"); zone.hidden = true; zone.style.cssText = "flex-basis:100%;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px";
+        var mdp = document.createElement("input"); mdp.type = "password"; mdp.autocomplete = "current-password"; mdp.placeholder = "Code de connexion à la console";
+        mdp.style.cssText = "flex:1;min-width:180px;margin:0";
+        var go = document.createElement("button"); go.type = "button"; go.className = "second"; go.textContent = "Confirmer la suppression";
+        go.style.cssText = "padding:6px 10px;font-size:13px;color:var(--ko);margin-top:0";
+        zone.appendChild(mdp); zone.appendChild(go);
+        m.addEventListener("click", function () { zone.hidden = !zone.hidden; zone.style.display = zone.hidden ? "none" : "flex"; if (!zone.hidden) mdp.focus(); });
+        go.addEventListener("click", function () {
+          var code = mdp.value.trim(); mdp.value = "";
+          if (!code) { msg("msg-corbeille", "Tapez le code de connexion à la console pour supprimer maintenant.", "ko"); return; }
+          supprimer(go, code);
+        });
+        mdp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") go.click(); });
+      }
+      l.appendChild(r); l.appendChild(x); if (m) { l.appendChild(m); l.appendChild(zone); } box.appendChild(l);
     });
   }
   $("commune-suspendre").addEventListener("click", function () {
