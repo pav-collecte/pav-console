@@ -66,43 +66,101 @@
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
       .then(function () { return (G.Contacts || []).filter(function (c) { return c.commune === com && /@/.test(String(c.email || "")); }); });
   };
-  /* PDF des QR d'accès des agents (un cadre par agent), archivé sur Drive puis envoyé par e-mail
-     depuis le compte de la console ; n8n adresse ensuite le récapitulatif de l'envoi à ce compte. */
+  /* PDF des QR d'accès des agents, mis en page : logo de la commune, mention paramétrable (CONFIDENTIEL…),
+     une fiche par agent, coordonnées de la société en pied de page ; protégé par mot de passe si demandé.
+     Archivé sur Drive puis envoyé par e-mail depuis le compte de la console ; n8n adresse ensuite
+     le récapitulatif de l'envoi (avec le mot de passe) à ce compte. */
+  PAV.qrReglages = function () {
+    return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
+      .then(function () { return { motDePasse: !/^(non|0|false)$/i.test(String(gReglage("qr_mot_de_passe") || "oui").trim()) }; })
+      .catch(function () { return { motDePasse: true }; });
+  };
+  PAV.motDePasse = function () {
+    var c = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789", a = new Uint32Array(10), s = "";
+    try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 1e9); }
+    for (var k = 0; k < a.length; k++) s += c[a[k] % c.length];
+    return s;
+  };
+  function qrLogo(site, conf) {
+    if (!site) return Promise.resolve(null);
+    var nom = (conf && conf.logo) || "logo.png";
+    return fetch(site + "/" + nom, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) return null;
+      var type = (r.headers.get("content-type") || "").toLowerCase();
+      if (/svg/.test(type) || /\.svg$/i.test(nom)) return r.text().then(function (s) { return { svg: s }; });
+      if (!/png|jpe?g/.test(type)) return null;
+      return r.blob().then(function (b) { return new Promise(function (ok) { var f = new FileReader(); f.onload = function () { ok({ image: f.result }); }; f.onerror = function () { ok(null); }; f.readAsDataURL(b); }); });
+    }).catch(function () { return null; });
+  }
   PAV.envoyerQR = function (o) {
     var etape = o.etape || function () {};
     var jour = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
     var horo = jour.getFullYear() + z(jour.getMonth() + 1) + z(jour.getDate()) + "-" + z(jour.getHours()) + z(jour.getMinutes());
     var numero = "QR-" + o.commune + "-" + horo, fichier = "QR-acces-" + o.commune + "-" + horo + ".pdf";
+    var VERT = "#1F3A2E", GRIS = "#666666", ROUGE = "#B3261E";
+    var mentionTete = String(gReglage("qr_mention_entete") || "").trim();
+    var mentionPied = String(gReglage("qr_mention_pied") || "").trim();
+    var nomC = o.nomCommune || o.commune;
+    var societe = emet("raison_sociale") || "PAV Collecte";
+    var adr = [emet("adresse"), [emet("code_postal"), emet("ville")].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    var coord = [societe + (emet("forme_juridique") ? " " + emet("forme_juridique") : ""), adr, emet("telephone") ? "Tél. " + emet("telephone") : "", emet("email"), emet("siret") ? "SIRET " + emet("siret") : ""].filter(Boolean).join("  ·  ");
     var cellule = function (a) {
-      return { stack: [
-        { text: a.nom || "Agent", bold: true, fontSize: 14, alignment: "center", margin: [0, 2, 0, 6] },
-        { columns: [{ width: "*", text: "" }, { width: "auto", qr: a.lien, fit: 125 }, { width: "*", text: "" }] },
-        { text: ["Code : ", { text: a.code, bold: true }], alignment: "center", fontSize: 12, margin: [0, 6, 0, 4] },
-        { ol: ["Scanner ce QR avec l'appareil photo du téléphone.", "Ajouter l'appli à l'écran d'accueil.", "Autoriser la localisation et l'appareil photo."], fontSize: 9, color: "#444" },
-        { text: "Accès personnel — à remettre en main propre.", italics: true, fontSize: 8, color: "#777", alignment: "center", margin: [0, 4, 0, 0] }
-      ], margin: [6, 6, 6, 6] };
+      return { unbreakable: true, margin: [4, 4, 4, 4], table: { widths: ["*"], body: [[{ stack: [
+        { text: a.nom || "Agent", bold: true, fontSize: 14, color: VERT, alignment: "center", margin: [0, 2, 0, 1] },
+        { text: nomC, fontSize: 8, color: GRIS, alignment: "center", margin: [0, 0, 0, 8] },
+        { columns: [{ width: "*", text: "" }, { width: "auto", qr: a.lien, fit: 118, foreground: "#111111" }, { width: "*", text: "" }] },
+        { table: { widths: ["*"], body: [[{ text: [{ text: "Code d'accès  ", fontSize: 8, color: GRIS }, { text: a.code, bold: true, fontSize: 13, characterSpacing: 1 }], alignment: "center", margin: [0, 3, 0, 3] }]] },
+          layout: { hLineColor: function () { return "#CFCFCF"; }, vLineColor: function () { return "#CFCFCF"; } }, margin: [18, 10, 18, 8] },
+        { ol: ["Scanner le QR avec l'appareil photo du téléphone.", "Ajouter l'appli à l'écran d'accueil.", "Autoriser la localisation et l'appareil photo."], fontSize: 8.5, color: "#333333", margin: [6, 0, 4, 4] }
+      ], margin: [10, 10, 10, 8] }]] },
+        layout: { hLineColor: function () { return "#9AA79F"; }, vLineColor: function () { return "#9AA79F"; }, hLineStyle: function () { return { dash: { length: 4, space: 3 } }; }, vLineStyle: function () { return { dash: { length: 4, space: 3 } }; } } };
     };
     var lignes = [];
-    for (var i = 0; i < o.agents.length; i += 2) lignes.push([cellule(o.agents[i]), o.agents[i + 1] ? cellule(o.agents[i + 1]) : { text: "" }]);
-    var def = { pageSize: "A4", pageMargins: [28, 32, 28, 32], defaultStyle: { fontSize: 10 },
-      content: [
-        { text: "Accès à l'appli Collecte — " + (o.nomCommune || o.commune), fontSize: 17, bold: true, margin: [0, 0, 0, 4] },
-        { text: o.agents.length + " agent(s) actif(s) — chaque QR ouvre l'appli avec le code de l'agent déjà enregistré. Édité le " + jour.toLocaleDateString("fr-FR") + ".", fontSize: 9, color: "#555", margin: [0, 0, 0, 10] },
-        { table: { widths: ["*", "*"], dontBreakRows: true, body: lignes }, layout: { hLineColor: function () { return "#BBBBBB"; }, vLineColor: function () { return "#BBBBBB"; }, hLineStyle: function () { return { dash: { length: 3 } }; }, vLineStyle: function () { return { dash: { length: 3 } }; } } }
-      ] };
-    var dossier;
+    for (var i = 0; i < o.agents.length; i += 2) lignes.push({ columns: [cellule(o.agents[i]), o.agents[i + 1] ? cellule(o.agents[i + 1]) : { text: "" }], columnGap: 14, margin: [0, 0, 0, 12] });
+    var mdp = o.motDePasse ? PAV.motDePasse() : "";
+    var dossier, logo;
     etape("Préparation du PDF…");
-    return garDossier().then(function (id) { dossier = id; return garCharger(); }).then(function (pm) {
-      return new Promise(function (ok, ko) { try { pm.createPdf(def).getBase64(ok); } catch (e) { ko(e); } });
-    }).then(function (b64) {
-      etape("Archivage du PDF sur Drive…");
-      return api("archiver", { type: "qr", numero: numero, fichier: fichier, dossier: dossier, pdf: b64 });
-    }).then(function (j) {
-      if (!j.lien) throw new Error("Archivage : lien Drive manquant.");
-      etape("Envoi du message…");
-      return api("envoyer-mail", { type: "qr", numero: numero, a: o.a, cc: o.cc || "", objet: o.objet, message: o.message, pdf_drive: j.lien, fichier: fichier, expediteur: emet("raison_sociale") })
-        .then(function (m) { return { compte: m.compte, lien: j.lien, fichier: fichier }; });
-    });
+    return Promise.all([garDossier(), garCharger(), o.site ? fetch(o.site + "/config.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }) : Promise.resolve({})])
+      .then(function (r) { dossier = r[0]; return qrLogo(o.site, r[2]).then(function (l) { logo = l; return r[1]; }); })
+      .then(function (pm) {
+        var vis = logo ? Object.assign({ fit: [54, 54] }, logo) : { text: "" };
+        var tete = { columns: [
+          { width: 62, stack: [vis] },
+          { width: "*", stack: [
+            { text: "Accès à l'application Collecte", fontSize: 18, bold: true, color: VERT },
+            { text: nomC + " — " + o.agents.length + " agent(s) actif(s)", fontSize: 11, color: "#333333", margin: [0, 2, 0, 0] },
+            { text: "Édité le " + jour.toLocaleDateString("fr-FR") + " par " + societe, fontSize: 8, color: GRIS, margin: [0, 2, 0, 0] }
+          ] },
+          mentionTete ? { width: "auto", table: { body: [[{ text: mentionTete.toUpperCase(), bold: true, fontSize: 10, color: ROUGE, margin: [6, 3, 6, 3] }]] }, layout: { hLineColor: function () { return ROUGE; }, vLineColor: function () { return ROUGE; } } } : { width: "auto", text: "" }
+        ], columnGap: 12, margin: [0, 0, 0, 10] };
+        var intro = { text: "Chaque agent scanne son QR code avec l'appareil photo de son téléphone : l'application Collecte s'ouvre avec son code d'accès déjà enregistré. Découpez les fiches et remettez-les en main propre." + (mdp ? " Ce document est protégé par un mot de passe communiqué séparément." : ""), fontSize: 9.5, color: "#333333", margin: [0, 0, 0, 12] };
+        var trait = { canvas: [{ type: "line", x1: 0, y1: 0, x2: 511, y2: 0, lineWidth: 1.2, lineColor: VERT }], margin: [0, 0, 0, 10] };
+        var def = { pageSize: "A4", pageMargins: [42, 40, 42, 64],
+          info: { title: "Accès Collecte — " + nomC, author: societe, subject: "QR codes d'accès des agents" },
+          defaultStyle: { fontSize: 10, color: "#1d2420" },
+          content: [tete, trait, intro].concat(lignes),
+          footer: function (p, n) {
+            return { margin: [42, 10, 42, 0], stack: [
+              { canvas: [{ type: "line", x1: 0, y1: 0, x2: 511, y2: 0, lineWidth: 0.5, lineColor: "#BBBBBB" }] },
+              mentionPied ? { text: mentionPied, fontSize: 7.5, italics: true, color: ROUGE, margin: [0, 4, 0, 0] } : { text: "" },
+              { columns: [{ text: coord, fontSize: 7, color: "#777777" }, { text: p + " / " + n, fontSize: 7, color: "#777777", alignment: "right", width: 40 }], margin: [0, 3, 0, 0] }
+            ] };
+          } };
+        if (mdp) { def.userPassword = mdp; def.ownerPassword = PAV.motDePasse() + PAV.motDePasse(); def.permissions = { printing: "highResolution", modifying: false, copying: false, annotating: false, fillingForms: false, contentAccessibility: true, documentAssembly: false }; }
+        return new Promise(function (ok, ko) { try { pm.createPdf(def).getBase64(ok); } catch (e) { ko(e); } });
+      }).then(function (b64) {
+        /* Aperçu : le PDF est rendu à la console, sans archivage ni envoi. */
+        if (o.apercu) return { apercu: b64, motDePasse: mdp };
+        etape("Archivage du PDF sur Drive…");
+        return api("archiver", { type: "qr", numero: numero, fichier: fichier, dossier: dossier, pdf: b64 });
+      }).then(function (j) {
+        if (j && j.apercu) return j;
+        if (!j.lien) throw new Error("Archivage : lien Drive manquant.");
+        etape("Envoi du message…");
+        return api("envoyer-mail", { type: "qr", numero: numero, a: o.a, cc: o.cc || "", objet: o.objet, message: o.message, pdf_drive: j.lien, fichier: fichier, expediteur: emet("raison_sociale"),
+          noteRecap: mdp ? "Mot de passe du PDF : " + mdp + " (à communiquer au destinataire par un autre moyen : téléphone, SMS)." : "PDF non protégé par mot de passe." })
+          .then(function (m) { return { compte: m.compte, lien: j.lien, fichier: fichier, motDePasse: mdp }; });
+      });
   };
   PAV.apresCreation = function (com, p) {
     var t = function (v) { v = String(v || "").trim(); return /^À REMPLIR/i.test(v) ? "" : v; };
@@ -353,7 +411,10 @@
     ["carte_centre", "Albon", "Réglage : commune au centre de la carte des prospects"],
     ["carte_rayon_km", "20", "Réglage : rayon par défaut de la carte (km)"],
     ["rappel_echeance_jours", "30", "Réglage : rappel avant une échéance (facture, devis, anniversaire de contrat), en jours ; 0 = pas de rappel"], ["drive_compte", "pav.collecte@gmail.com", "Compte Google des PDF archivés sur Drive et de Gmail (les liens ☁️ Drive s'ouvrent avec ce compte)"],
-    ["alertes_defaut", "pav.collecte@gmail.com", "Réglage : e-mail des alertes proposé à la création d'une commune quand aucune adresse locale de la mairie n'est trouvée"]];
+    ["alertes_defaut", "pav.collecte@gmail.com", "Réglage : e-mail des alertes proposé à la création d'une commune quand aucune adresse locale de la mairie n'est trouvée"],
+    ["qr_mention_entete", "Confidentiel", "Réglage : mention encadrée en tête du PDF des QR d'accès (vide = aucune)"],
+    ["qr_mention_pied", "Codes d'accès personnels — à remettre à chaque agent, à ne pas diffuser ni photocopier.", "Réglage : mention en bas de chaque page du PDF des QR d'accès (vide = aucune)"],
+    ["qr_mot_de_passe", "oui", "Réglage : PDF des QR d'accès protégé par mot de passe par défaut (oui / non)"]];
   function gReglage(cle) {
     var l = ((G && G.Emetteur) || []).filter(function (p) { return p.cle === cle; })[0], d = G_REGLAGES.filter(function (r) { return r[0] === cle; })[0];
     var v = l && l.valeur && !/^À REMPLIR/i.test(l.valeur) ? l.valeur : "";
