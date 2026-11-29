@@ -511,19 +511,31 @@
      enregistré (l'appli lit ?code=…, le garde, puis l'efface de l'adresse).
      Le dessin vient du qr.js publié sur le site de la commune. */
   /* Onglet Accès : une ligne par commune active, boutons Collecte et Météo. */
-  var CODE_COLLECTE = "";
+  var CODE_COLLECTE = "", ACCES_FILTRE = "";
   function dessinerAcces() {
     var box = $("liste-acces"); if (!box) return;
     box.innerHTML = "";
     var l0 = (LISTE_COMMUNES || []).slice().sort(function (a, b) { return String(a.nom || a.commune).localeCompare(String(b.nom || b.commune), "fr"); });
     if (!l0.length) { box.innerHTML = '<p class="petit">Aucune commune.</p>'; return; }
+    /* Recherche : filtre les communes par nom ou adresse, sans accents ni majuscules. */
+    var sans = function (s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+    var rech = document.createElement("input"); rech.type = "search"; rech.placeholder = "🔎 Rechercher une commune…"; rech.value = ACCES_FILTRE;
+    rech.setAttribute("aria-label", "Rechercher une commune"); rech.style.cssText = "margin:4px 0 2px";
+    var aucun = document.createElement("p"); aucun.className = "petit"; aucun.textContent = "Aucune commune ne correspond."; aucun.style.display = "none";
+    box.appendChild(rech);
     var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;margin-top:10px";
+    var filtrer = function () {
+      ACCES_FILTRE = rech.value; var q = sans(rech.value.trim()), vus = 0;
+      Array.prototype.forEach.call(grille.children, function (lg) { var ok = !q || sans(lg.dataset.cle).indexOf(q) >= 0; lg.style.display = ok ? "contents" : "none"; if (ok) vus++; });
+      aucun.style.display = vus ? "none" : "block";
+    };
+    rech.addEventListener("input", filtrer);
     if (CODE_COLLECTE) { var okc = document.createElement("p"); okc.className = "petit"; okc.style.cssText = "color:var(--vert);font-weight:700"; okc.textContent = "🔑 Les boutons Collecte ouvrent l'appli connectée avec le code administrateur commun (••••" + CODE_COLLECTE.slice(-2) + ")."; box.appendChild(okc); }
     if (!CODE_COLLECTE) { var avert = document.createElement("p"); avert.className = "petit"; avert.innerHTML = "Code administrateur commun absent : ajoutez la ligne <b>collecte.codeAdmin</b> (ADMIN…, 10 caractères au moins) dans l'onglet Admin du classeur commun pour que « Collecte » ouvre l'appli déjà connectée."; box.appendChild(avert); }
     l0.forEach(function (c) {
       var site = siteCommune(c.commune);
       var ligne = document.createElement("div");
-      ligne.style.cssText = "display:contents";
+      ligne.style.cssText = "display:contents"; ligne.dataset.cle = (c.nom || "") + " " + c.commune + " " + (site || "");
       var tx = document.createElement("div"); tx.style.cssText = "min-width:0;padding:8px 0 8px 2px;border-bottom:1px solid var(--trait)";
       var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
       var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
@@ -537,7 +549,7 @@
       });
       grille.appendChild(ligne);
     });
-    box.appendChild(grille);
+    box.appendChild(grille); box.appendChild(aucun); filtrer();
   }
   function siteCommune(com) {
     var c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
