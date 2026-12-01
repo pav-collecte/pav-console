@@ -664,7 +664,7 @@
     + '<p class="petit" id="ga-rappel-aide" hidden style="margin-top:0;padding:8px 10px;background:#F7F5EF;border-radius:8px">Nombre de jours avant une échéance où Google Agenda vous prévient : paiement d\'une facture, fin de validité d\'un devis, anniversaire d\'un contrat. Exemple : 7 = un rappel une semaine avant. À régler une fois.</p>'
     + '<p class="petit" id="ga-info" hidden style="color:var(--accent)"></p>'
     + '<div style="display:flex;align-items:center;gap:8px"><button class="second" type="button" id="ga-prec" aria-label="Mois précédent">‹</button><b id="ga-mois" style="flex:1;text-align:center"></b><button class="second" type="button" id="ga-suiv" aria-label="Mois suivant">›</button></div>'
-    + '<div id="ga-grille" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px"></div>'
+    + '<div id="ga-grille" class="ga-grille" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:8px"></div>'
     + '<div id="ga-filtre" class="ga-filtre" role="group" aria-label="Filtrer par type"></div>'
     + '<div id="ga-retard" style="margin-top:12px"></div>'
     + '<div id="ga-liste" class="petit" style="margin-top:12px"></div>'
@@ -935,13 +935,13 @@
   }
   function ligneEv(x) {
     var cols = '<span class="ga-pt" style="background:' + x.couleur + '"></span><b class="ga-dt">' + gDateFR(x.date).slice(0, 5) + '</b><span class="ga-hr">' + gEsc(x.heure || "") + '</span>';
-    if (x.rdv) return '<div class="ga-l ga-t-' + x.type + '" data-ga-rdv="' + gEsc(x.rdv) + '" data-ga-date="' + gEsc(x.date) + '">' + cols
+    if (x.rdv) return '<div class="ga-l ga-t-' + x.type + '" style="--c:' + x.couleur + '" data-ga-rdv="' + gEsc(x.rdv) + '" data-ga-date="' + gEsc(x.date) + '">' + cols
       + '<span class="ga-tx">' + gEsc(x.titre) + (x.nomCommune ? ' <i>· ' + gEsc(x.nomCommune) + '</i>' : '')
       + (x.lien ? ' <span class="ga-lien">🔗 ' + gEsc(/^echange:/.test(x.lien) ? "échange" : x.lien.split(":").slice(1).join(":")) + '</span>' : '')
       + (x.note ? '<small>' + gEsc(String(x.note).slice(0, 220)) + '</small>' : '') + '</span>'
       + '<span class="ga-bt">' + (x.fait ? '' : '<button type="button" class="ga-del ga-ok" data-gr-fait="' + gEsc(x.rdv) + '" title="Marquer comme réalisé" aria-label="Marquer comme réalisé">✓</button>')
       + '<button type="button" class="ga-del" data-gr-suppr="' + gEsc(x.rdv) + '" title="Supprimer l\'événement" aria-label="Supprimer l\'événement">🗑</button></span></div>';
-    return '<div class="ga-l ga-t-' + x.type + '" data-ga-com="' + gEsc(x.commune) + '" data-ga-date="' + gEsc(x.date) + '"' + (x.ech ? ' data-ga-ech="' + gEsc(x.ech) + '"' : '') + (x.doc ? ' data-ga-doc="' + gEsc(x.doc[0]) + '" data-ga-num="' + gEsc(x.doc[1]) + '"' : '') + (x.retard ? ' style="color:var(--ko)"' : '') + '>' + cols
+    return '<div class="ga-l ga-t-' + x.type + '" style="--c:' + x.couleur + (x.retard ? ';color:var(--ko)' : '') + '" data-ga-com="' + gEsc(x.commune) + '" data-ga-date="' + gEsc(x.date) + '"' + (x.ech ? ' data-ga-ech="' + gEsc(x.ech) + '"' : '') + (x.doc ? ' data-ga-doc="' + gEsc(x.doc[0]) + '" data-ga-num="' + gEsc(x.doc[1]) + '"' : '') + '>' + cols
       + '<span class="ga-tx">' + gEsc(x.titre) + (x.nomCommune ? ' <i>· ' + gEsc(x.nomCommune) + '</i>' : '')
       + (x.passe ? '' : ' <a href="' + gEsc(lienGoogle(x)) + '" target="_blank" rel="noopener" data-gcal="1" style="white-space:nowrap;font-size:12px">+ Google Agenda</a>') + '</span>'
       + (x.type === "action" && x.id ? '<button type="button" class="ga-del ga-ok" data-ga-fait="' + gEsc(x.id) + '" title="Marquer l\'action comme réalisée" aria-label="Marquer l\'action comme réalisée">✓</button>'
@@ -1014,17 +1014,19 @@
     var an = GA_MOIS.getFullYear(), mo = GA_MOIS.getMonth();
     $("ga-mois").textContent = GA_MOIS.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
     var premier = new Date(an, mo, 1), decal = (premier.getDay() + 6) % 7, nbj = new Date(an, mo + 1, 0).getDate();
-    var h = ["L", "M", "M", "J", "V", "S", "D"].map(function (j) { return '<div class="petit" style="text-align:center;font-weight:700">' + j + '</div>'; }).join("");
-    for (var i = 0; i < decal; i++) h += '<div></div>';
+    var h = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map(function (j) { return '<div class="ga-jt7">' + j + '</div>'; }).join("");
+    for (var i = 0; i < decal; i++) h += '<div class="ga-hors"></div>';
     for (var j = 1; j <= nbj; j++) {
       var d = an + "-" + String(mo + 1).padStart(2, "0") + "-" + String(j).padStart(2, "0");
       var duJour = ev.filter(function (x) { return x.date === d; });
       var estAuj = d === auj, estSel = d === GA_SEL;
       h += '<div data-ga-jour="' + d + '" class="ga-j' + (estAuj ? ' ga-auj' : '') + (estSel ? ' ga-sel' : '') + '"' + (estAuj ? ' title="Aujourd\'hui"' : '') + '>'
         + '<div class="ga-jn">' + j + '</div>'
-        + '<div class="ga-pts">' + duJour.slice(0, duJour.length > 4 ? 3 : 4).map(function (x) { return '<span title="' + gEsc(x.titre) + '" style="background:' + x.couleur + '"></span>'; }).join("")
-        + (duJour.length > 4 ? '<b>+' + (duJour.length - 3) + '</b>' : '') + '</div></div>';
+        /* Même rendu que l'appli Agenda mairie : une étiquette par événement (heure + titre), barre de couleur à gauche. */
+        + '<div class="ga-evs">' + duJour.slice(0, duJour.length > 3 ? 2 : 3).map(function (x) { return '<span class="ga-ev" title="' + gEsc(x.titre) + '" style="--c:' + x.couleur + '">' + (x.heure ? '<b>' + gEsc(x.heure) + '</b>' : '') + gEsc(x.titre) + '</span>'; }).join("")
+        + (duJour.length > 3 ? '<span class="ga-evp">+' + (duJour.length - 2) + '</span>' : '') + '</div></div>';
     }
+    for (var k = (decal + nbj) % 7; k && k < 7; k++) h += '<div class="ga-hors"></div>'; // fin de la dernière semaine
     $("ga-grille").innerHTML = h;
     var retards = ev.filter(function (x) { return x.retard; });
     $("ga-retard").innerHTML = retards.length ? '<b style="color:var(--ko)">En retard (' + retards.length + ')</b><div class="petit">' + retards.map(ligneEv).join("") + '</div>' : "";
@@ -2071,6 +2073,22 @@
     + ".ga-l:hover{background:#FAF8F3}.ga-pt{width:9px;height:9px;border-radius:50%;align-self:center}.ga-dt{font-variant-numeric:tabular-nums}.ga-hr{color:var(--vert);font-weight:700;font-variant-numeric:tabular-nums}"
     + ".ga-tx i{font-style:normal;color:var(--doux)}.ga-tx small{display:block;color:var(--doux);font-size:13px;white-space:pre-wrap;margin-top:2px}"
     + ".ga-del{border:0;background:transparent;font-size:18px;width:40px;height:36px;border-radius:8px;cursor:pointer;opacity:.6;align-self:center}.ga-del:hover{background:#FDECEA;opacity:1}.ga-ok{color:#2E7D4F;font-weight:700;opacity:.85}"
+    /* Onglet Agenda : pleine largeur (comme l'appli Agenda mairie), le reste de la console garde sa colonne de 640 px. */
+    + "main:has(> section#agenda.actif){max-width:1180px}"
+    /* Lignes d'événements : carte blanche, barre de couleur à gauche (comme l'appli Agenda mairie). */
+    + "#agenda .ga-l[class*=ga-t-]{background:#fff;border:1px solid var(--trait);border-left:4px solid var(--c);margin:5px 0}"
+    + "#agenda .ga-l[class*=ga-t-]:hover{background:color-mix(in srgb,var(--c) 7%,#fff);filter:none}"
+    + ".ga-grille{gap:1px!important;background:var(--trait);border:1px solid var(--trait);border-radius:12px;overflow:hidden}"
+    + ".ga-grille>.ga-jt7{background:#F3F5F2;text-align:center;padding:6px 0;font:600 12px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--doux)}"
+    + ".ga-grille>.ga-hors{background:#F3F5F2}"
+    + ".ga-grille>.ga-j{border:0!important;border-radius:0!important;min-height:96px!important;padding:4px!important;display:flex;flex-direction:column;gap:2px;min-width:0}"
+    + ".ga-grille>.ga-j:hover{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--vert) 45%,transparent)}"
+    + ".ga-grille>.ga-auj{background:#fff!important}.ga-grille>.ga-auj .ga-jn{background:#E8B000;color:#241B00!important;font-weight:700;border-radius:999px;padding:0 6px;align-self:flex-start}"
+    + ".ga-grille>.ga-sel{box-shadow:inset 0 0 0 2px var(--accent)!important}"
+    + ".ga-evs{display:flex;flex-direction:column;gap:2px;min-width:0}"
+    + ".ga-ev{display:block;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,#fff);border-radius:5px;padding:1px 5px;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1A1F1C}"
+    + ".ga-ev b{font:600 11px ui-monospace,monospace;margin-right:3px}.ga-evp{font-size:11px;color:var(--doux);padding-left:4px}"
+    + "@media(max-width:640px){.ga-grille>.ga-j{min-height:58px!important}.ga-ev{font-size:0;height:6px;padding:0;border-left:0;background:var(--c);border-radius:3px}.ga-ev b{display:none}}"
     + ".ga-j{min-height:48px;padding:3px 4px;border-radius:8px;border:1px solid var(--trait);background:#fff;cursor:pointer;box-sizing:border-box}"
     + ".ga-j:hover{border-color:var(--accent)}.ga-jn{font-size:13px;color:var(--doux)}"
     + ".ga-auj{background:var(--vert);border-color:var(--vert)}.ga-auj .ga-jn{color:#fff;font-weight:800}"
