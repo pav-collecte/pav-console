@@ -508,7 +508,7 @@
     try { navigator.clipboard.writeText(texte).then(fini, repli); } catch (e) { repli(); }
   }
   /* QR code d'accès d'un agent : ouvre l'appli de la commune avec son code déjà
-     enregistré (l'appli lit ?code=…, le garde, puis l'efface de l'adresse).
+     enregistré (l'appli lit #code=… ou ?code=…, le garde, puis l'efface de l'adresse).
      Le dessin vient du qr.js publié sur le site de la commune. */
   /* Onglet Accès : une ligne par commune active, boutons Collecte et Météo. */
   var CODE_COLLECTE = "", ACCES_FILTRE = "";
@@ -540,7 +540,7 @@
       var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
       var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
       tx.appendChild(n); tx.appendChild(s); ligne.appendChild(tx);
-      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? site + "/" + (CODE_COLLECTE ? "?code=" + encodeURIComponent(CODE_COLLECTE) : "") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
+      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? (CODE_COLLECTE ? lienCode(site, CODE_COLLECTE) : site + "/") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
         if (!b[1]) { ligne.appendChild(document.createElement("span")); return; }
         var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
         a.style.cssText = "display:block;min-width:104px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
@@ -550,6 +550,22 @@
       grille.appendChild(ligne);
     });
     box.appendChild(grille); box.appendChild(aucun); filtrer();
+  }
+  /* Lien d'accès agent. Le code passe après « # » (jamais envoyé au serveur qui
+     héberge le site) quand le moteur de la commune sait le lire ; sinon, ou tant
+     que ce n'est pas vérifié, ancien format « ?code= » qui marche partout.
+     Les QR déjà imprimés en « ?code= » restent valables. */
+  var FRAGMENT = {};
+  function testerFragment(site) {
+    if (!site || FRAGMENT[site] !== undefined) return;
+    FRAGMENT[site] = false;
+    fetch(site + "/index.html").then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (t) { if (t.indexOf('name="pav-code-fragment"') >= 0) { FRAGMENT[site] = true; dessinerAcces(); } })
+      .catch(function () {});
+  }
+  function lienCode(site, code) {
+    testerFragment(site);
+    return site + "/" + (FRAGMENT[site] ? "#code=" : "?code=") + encodeURIComponent(code);
   }
   function siteCommune(com) {
     var c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
@@ -565,7 +581,7 @@
       e.preventDefault();
       var site = siteCommune(com);
       if (!site) { msg("msg-agents", "Adresse du site de la commune inconnue (onglet Communes, colonne site).", "ko"); return; }
-      window.open(site + "/?code=" + encodeURIComponent(code), "_blank", "noopener");
+      window.open(lienCode(site, code), "_blank", "noopener");
     });
     return bt;
   }
@@ -581,7 +597,7 @@
       panneau.style.cssText = "flex-basis:100%;width:100%;text-align:center;padding:10px 0";
       var ligne = bt.parentNode; ligne.parentNode.insertBefore(panneau, ligne.nextSibling);
       if (!site) { panneau.textContent = "Adresse du site de la commune inconnue (onglet Communes, colonne site)."; return; }
-      var lien = site + "/?code=" + encodeURIComponent(code);
+      var lien = lienCode(site, code);
       var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code d'accès de " + (nom || code));
       svg.style.cssText = "display:block;width:100%;max-width:220px;height:auto;margin:0 auto;background:#fff;padding:10px;border-radius:10px;border:1px solid var(--trait)";
@@ -596,7 +612,7 @@
   /* Message prêt à envoyer à un agent : lien personnel (le code est dedans) + mode d'emploi. */
   function messageAcces(ag, com) {
     var site = siteCommune(com), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
-    var nomC = c ? (c.nom || c.commune) : com, lien = site + "/?code=" + encodeURIComponent(ag.code);
+    var nomC = c ? (c.nom || c.commune) : com, lien = lienCode(site, ag.code);
     return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'application de tournée des points de collecte de " + nomC + " :\n" + lien
       + "\n\n1. Ouvre ce lien sur ton téléphone : ton code est déjà enregistré.\n2. Ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n3. Autorise la localisation et l'appareil photo quand l'appli le demande.\n\nTon code, si l'appli te le redemande (sur iPhone, l'appli posée sur l'écran d'accueil ne reprend pas toujours celui du lien) : " + ag.code
       + "\n\nCe lien est personnel : ne le transfère pas." };
@@ -805,6 +821,7 @@
       dessinerCorbeille();
     }
     LISTE_COMMUNES = liste;
+    liste.forEach(function (c) { testerFragment(siteCommune(c.commune)); });
     setTimeout(majSuspendre, 0); setTimeout(dessinerAcces, 0);
     if (BROUILLONS && BROUILLONS.length && $("liste-brouillons")) dessinerBrouillons();
     var dernier = "";
@@ -1142,7 +1159,7 @@
       titreL.style.cssText = "margin:14px 0 4px;font-size:17px;color:var(--vert)";
       r.appendChild(titreL);
       var siteL = j.liens.site ? String(j.liens.site).replace(/\/?$/, "/") : "";
-      [["📊", "Classeur de la commune", "Paramètres, points, agents", j.liens.classeur], ["📁", "Dossier Drive", "Classeur et photos", j.liens.dossier], ["💾", "Dépôt GitHub", "Code du site (moteur)", j.liens.depot], ["🌐", "Appli de tournée", CODE_COLLECTE ? "Ouverte avec le code administrateur commun" : "Pour les agents (photos des points)", j.liens.site && CODE_COLLECTE ? siteL + "?code=" + encodeURIComponent(CODE_COLLECTE) : j.liens.site], ["⛅", "Météo de la commune", "Page publique de l'état des points", siteL ? siteL + "meteo/" : ""]].forEach(function (l) {
+      [["📊", "Classeur de la commune", "Paramètres, points, agents", j.liens.classeur], ["📁", "Dossier Drive", "Classeur et photos", j.liens.dossier], ["💾", "Dépôt GitHub", "Code du site (moteur)", j.liens.depot], ["🌐", "Appli de tournée", CODE_COLLECTE ? "Ouverte avec le code administrateur commun" : "Pour les agents (photos des points)", j.liens.site && CODE_COLLECTE ? lienCode(siteL.replace(/\/+$/, ""), CODE_COLLECTE) : j.liens.site], ["⛅", "Météo de la commune", "Page publique de l'état des points", siteL ? siteL + "meteo/" : ""]].forEach(function (l) {
         if (!l[3]) return;
         var ligne = document.createElement("div");
         ligne.style.cssText = "min-width:0;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--trait);border-radius:12px;background:#fff";
