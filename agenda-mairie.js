@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   if (!window.PAV) return;
-  var $ = PAV.$, api = PAV.api;
+  var $ = PAV.$, api = PAV.apiAgenda || PAV.api;
   var nav = document.querySelector("nav"), main = document.querySelector("main");
   if (!nav || !main) return;
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
@@ -78,7 +78,7 @@
       AG = { defauts: j.defauts || {}, communes: j.communes || [], derniere: j.derniere_version || "" };
       return AG;
     }).catch(function (er) {
-      AG = { t: Date.now(), indisponible: /inconnu|unknown|not found|404|action/i.test(er.message || "") ? "Le serveur n8n ne gère pas encore l'agenda (actions agenda-* à ajouter au workflow pav-console-api)." : er.message, communes: [], defauts: {} };
+      AG = { t: Date.now(), indisponible: /inconnu|unknown|not found|404|action|inattendue/i.test(er.message || "") ? "Le serveur n8n ne gère pas encore l'agenda : importez et activez le workflow « PAV — agenda mairie »." : er.message, communes: [], defauts: {} };
       AG_CHARGE = null; return AG;
     }).then(function (r) { if (PAV.redessinerAcces) PAV.redessinerAcces(); return r; });
     return AG_CHARGE;

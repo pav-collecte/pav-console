@@ -764,9 +764,9 @@
   function msg(id, texte, genre) { var m = $(id); m.className = "msg " + (genre || "info"); m.textContent = texte; }
   function cacher(id) { $(id).className = "msg"; $(id).textContent = ""; }
 
-  function api(action, donnees) {
+  function api(action, donnees, adresse) {
     var corps = Object.assign({ action: action, codeAdmin: CODE }, donnees || {});
-    return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
+    return fetch(adresse || API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
       .then(function (r) {
         return r.text().then(function (t) {
           var j = null;
@@ -815,6 +815,8 @@
   PAV.communes = function () { return LISTE_COMMUNES || []; };
   PAV.codeCollecte = function () { return CODE_COLLECTE || ""; };
   PAV.redessinerAcces = function () { dessinerAcces(); };
+  /* Agenda mairie : actions agenda-* servies par le workflow n8n « PAV — agenda mairie » (webhook pav-agenda-admin), même code administrateur. */
+  PAV.apiAgenda = function (action, donnees) { return api(action, donnees, String(API).replace(/pav-console-api\/?$/, "pav-agenda-admin")); };
 
   /* — onglets — */
   Array.prototype.forEach.call(document.querySelectorAll("nav button"), function (b) {
@@ -3339,7 +3341,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
 <script src="gestion.js?v=98" defer></script>
-<script src="agenda-mairie.js?v=3" defer></script>
+<script src="agenda-mairie.js?v=4" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */
