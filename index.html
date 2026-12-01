@@ -2135,7 +2135,7 @@
           + '<label ' + CK + '><input type="checkbox" class="ag-admin" ' + IN + '> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
           + SEC("📅 Agenda")
           + '<label ' + CK + '><input type="checkbox" class="ag-ag-acces" ' + IN + '> Accès à l’agenda de la mairie</label>'
-          + '<label ' + CK + ' class="ag-ag-admin-l"><input type="checkbox" class="ag-ag-admin" ' + IN + '> Administrateur de l’agenda : peut supprimer les étiquettes (autres droits à venir)</label>'
+          + '<label ' + CK + ' class="ag-ag-admin-l"><input type="checkbox" class="ag-ag-admin" ' + IN + '> Administrateur de l’agenda : gère les salles (ajout, modification, suppression) et peut supprimer les étiquettes</label>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
