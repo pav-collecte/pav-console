@@ -523,7 +523,7 @@
     rech.setAttribute("aria-label", "Rechercher une commune"); rech.style.cssText = "margin:4px 0 2px";
     var aucun = document.createElement("p"); aucun.className = "petit"; aucun.textContent = "Aucune commune ne correspond."; aucun.style.display = "none";
     box.appendChild(rech);
-    var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;margin-top:10px";
+    var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px 10px;align-items:center;margin-top:10px";
     var filtrer = function () {
       ACCES_FILTRE = rech.value; var q = sans(rech.value.trim()), vus = 0;
       Array.prototype.forEach.call(grille.children, function (lg) { var ok = !q || sans(lg.dataset.cle).indexOf(q) >= 0; lg.style.display = ok ? "contents" : "none"; if (ok) vus++; });
@@ -540,8 +540,14 @@
       var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
       var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
       tx.appendChild(n); tx.appendChild(s); ligne.appendChild(tx);
-      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? (CODE_COLLECTE ? lienCode(site, CODE_COLLECTE) : site + "/") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""]].forEach(function (b) {
-        if (!b[1]) { ligne.appendChild(document.createElement("span")); return; }
+      /* Agenda mairie (agenda-mairie.js) : lien connecté si l'agenda de la commune est déployé ; null = pas encore chargé. */
+      var lAg = window.PAV && PAV.agendaLien ? PAV.agendaLien(c.commune) : "";
+      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? (CODE_COLLECTE ? lienCode(site, CODE_COLLECTE) : site + "/") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""], [CODE_COLLECTE ? "📅 Agenda 🔑" : "📅 Agenda", lAg || ""]].forEach(function (b, ib) {
+        if (!b[1]) {
+          var vide = document.createElement("span");
+          if (ib === 2) { vide.textContent = "📅 —"; vide.title = lAg === null ? "Chargement…" : (PAV.agendaIndisponible && PAV.agendaIndisponible()) || "Agenda pas encore déployé pour cette commune (onglet Agenda mairie)"; vide.style.cssText = "opacity:.4;font-size:13px;text-align:center"; }
+          ligne.appendChild(vide); return;
+        }
         var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
         a.style.cssText = "display:block;min-width:104px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
         if (b[0].indexOf("Collecte") >= 0 && CODE_COLLECTE) a.title = "Ouvre l'appli connectée avec le code administrateur commun";
@@ -803,6 +809,10 @@
 
   /* Fonctions de la console utilisées par gestion.js (onglets Clients et Factures). */
   window.PAV = { $: $, api: api, msg: msg, cacher: cacher };
+  /* Pour agenda-mairie.js : liste des communes, code administrateur commun, onglet Accès. */
+  PAV.communes = function () { return LISTE_COMMUNES || []; };
+  PAV.codeCollecte = function () { return CODE_COLLECTE || ""; };
+  PAV.redessinerAcces = function () { dessinerAcces(); };
 
   /* — onglets — */
   Array.prototype.forEach.call(document.querySelectorAll("nav button"), function (b) {
@@ -2016,7 +2026,7 @@
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
         var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
         var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px" + (inactif ? ";opacity:.55" : "");
-        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "") + (ag.admin ? " — administrateur terrain" : "");
+        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "") + (ag.admin ? " — administrateur terrain" : "") + (ag.agenda === "admin" ? " — 📅 agenda (admin)" : ag.agenda === "oui" ? " — 📅 agenda" : "");
         b.style.cssText = "display:block;color:var(--encre);font-size:14px";
         var s = document.createElement("span"); s.textContent = ag.code; s.style.cssText = "font:14px ui-monospace, Menlo, monospace;user-select:all";
         t.appendChild(b); t.appendChild(s);
@@ -2046,7 +2056,7 @@
         su.addEventListener("click", function () {
           if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Il ne pourra plus envoyer de photos, mais son code reste le même : il suffira de le réactiver.")) return;
           su.disabled = true;
-          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin }).then(function () {
+          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non" }).then(function () {
             msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok"); listerAgents();
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
         });
@@ -2060,9 +2070,11 @@
           + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-actif" style="width:20px;height:20px;flex:none"> Agent actif (décochez pour le suspendre : son code est conservé)</label>'
           + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-code" style="width:20px;height:20px;flex:none"> Générer un nouveau code (l’ancien ne fonctionnera plus)</label>'
           + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-admin" style="width:20px;height:20px;flex:none"> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
+          + '<label><b>📅 Agenda mairie</b></label><select class="ag-agenda"><option value="non">Pas d’accès à l’agenda</option><option value="oui">Accès à l’agenda</option><option value="admin">Accès, administrateur de l’agenda (étiquettes, réglages)</option></select>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
+        ed.querySelector(".ag-agenda").value = /^(oui|admin)$/.test(ag.agenda || "") ? ag.agenda : "non";
         m.addEventListener("click", function () {
           var ouvert = ed.style.display === "none";
           ed.style.display = ouvert ? "block" : "none";
@@ -2075,12 +2087,16 @@
           bt.disabled = true;
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
-            actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked
+            actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
+            agenda: ed.querySelector(".ag-agenda").value
           }).then(function (r) {
+            var agv = ed.querySelector(".ag-agenda").value;
+            /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
+            var agNote = r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "";
+            listerAgents(); // avant le message : la liste efface le message en se rechargeant
             msg("msg-agents", neuf
-              ? "Nouveau code pour " + r.nom + " : " + r.code + " (l’ancien ne fonctionne plus)."
-              : "Agent " + r.nom + " mis à jour" + (r.actif === "non" ? " : inactif" : "") + (r.admin ? " — administrateur terrain (il doit rouvrir l’appli)." : "."), "ok");
-            listerAgents();
+              ? "Nouveau code pour " + r.nom + " : " + r.code + " (l’ancien ne fonctionne plus)." + agNote
+              : "Agent " + r.nom + " mis à jour" + (r.actif === "non" ? " : inactif" : "") + (r.admin ? " — administrateur terrain (il doit rouvrir l’appli)." : ".") + agNote, agNote ? "ko" : "ok");
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); bt.disabled = false; });
         });
         bloc.appendChild(ed); box.appendChild(bloc);
@@ -3312,6 +3328,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
 <script src="gestion.js?v=98" defer></script>
+<script src="agenda-mairie.js?v=1" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */
@@ -3328,6 +3345,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
     clients: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9.5" cy="10" r="2"/><path d="M6.5 16c.5-1.6 1.7-2.5 3-2.5s2.5.9 3 2.5M15 9.5h2.5M15 13h2.5"/>',
     carte: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
     agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    agmairie: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M3 9.5h14M7 3v4M13 3v4"/><circle cx="18.5" cy="15.5" r="2"/><path d="M15 21c.4-1.8 1.8-2.8 3.5-2.8s3.1 1 3.5 2.8"/>',
     tarifs: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
     factu: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
     avis: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'
