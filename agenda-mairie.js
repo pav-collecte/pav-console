@@ -80,7 +80,7 @@
     }).catch(function (er) {
       AG = { t: Date.now(), indisponible: /inconnu|unknown|not found|404|action|inattendue/i.test(er.message || "") ? "Le serveur n8n ne gère pas encore l'agenda : importez et activez le workflow « PAV — agenda mairie »." : er.message, communes: [], defauts: {} };
       AG_CHARGE = null; return AG;
-    }).then(function (r) { if (PAV.redessinerAcces) PAV.redessinerAcces(); return r; });
+    }).then(function (r) { if (PAV.redessinerAcces) PAV.redessinerAcces(); if (PAV.redessinerAgents) PAV.redessinerAgents(); return r; });
     return AG_CHARGE;
   }
   function agendaDe(com) { return (AG && AG.communes || []).filter(function (x) { return x.commune === com; })[0] || null; }
@@ -91,6 +91,12 @@
     var a = agendaDe(com); if (!a || a.actif === "non" || !a.site) return "";
     var code = PAV.codeCollecte ? PAV.codeCollecte() : "";
     return String(a.site).replace(/\/+$/, "") + "/" + (code ? "#code=" + encodeURIComponent(code) : "");
+  };
+  /* Pour l'onglet Agents : adresse de l'agenda de la commune (sans code), "" si non déployé, null si pas encore chargé. */
+  PAV.agendaSite = function (com) {
+    if (!AG || (AG.indisponible && !AG_CHARGE && Date.now() - (AG.t || 0) > 30000)) { charger(false); if (!AG) return null; }
+    var a = agendaDe(com); if (!a || a.actif === "non" || !a.site) return "";
+    return String(a.site).replace(/\/+$/, "");
   };
   PAV.agendaIndisponible = function () { return AG && AG.indisponible ? AG.indisponible : ""; };
   function communes() {
