@@ -1909,8 +1909,13 @@
         l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--trait)";
         var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px";
         var b = document.createElement("b"); b.textContent = pt.code + " — " + pt.nom; b.style.cssText = "display:block;color:var(--encre);font-size:14px";
-        var s = document.createElement("span"); s.textContent = pt.flux.join(", ") + (pt.actif === "a_verifier" ? " — à vérifier sur le terrain" : (pt.actif && pt.actif !== "oui" ? " (inactif)" : ""));
-        t.appendChild(b); t.appendChild(s);
+        var s = document.createElement("span"); s.textContent = pt.flux.join(", ");
+        /* État du point, toujours écrit : en service, à vérifier sur le terrain, ou retiré. */
+        var etat = pt.actif === "a_verifier" ? ["À vérifier sur le terrain", "#8A5A00", "#FFF4DF"]
+          : (pt.actif && pt.actif !== "oui" && pt.actif !== true ? ["Retiré (inactif)", "#6B6B6B", "#EFEFEF"] : ["En service", "#1F6B3A", "#E3F3E8"]);
+        var eb = document.createElement("span"); eb.textContent = etat[0];
+        eb.style.cssText = "display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:" + etat[1] + ";background:" + etat[2];
+        t.appendChild(b); t.appendChild(s); t.appendChild(eb);
         var carte = document.createElement("a"); carte.textContent = "carte"; carte.href = "#"; carte.addEventListener("click", function (ev) { ev.preventDefault(); window.ouvrirCarte(pt.lat, pt.lon, pt.code + " — " + pt.nom); });
         var x = document.createElement("button"); x.type = "button"; x.className = "second"; x.textContent = "Supprimer";
         x.style.cssText = "padding:6px 10px;font-size:13px;color:var(--ko)";
@@ -1921,6 +1926,30 @@
             if (EDIT_POINT && EDIT_POINT.code === pt.code) modeNouveau();
             msg(mid, "Point " + pt.code + " supprimé.", "ok"); relister();
           }).catch(function (er) { msg(mid, er.message, "ko"); x.disabled = false; });
+        });
+        /* Remettre « à vérifier » un point en service : il sort de la tournée et de la météo
+           jusqu'à ce qu'un administrateur terrain le revalide sur place (appli de tournée).
+           Sert aussi à tester la validation sur le terrain. Code, nom, position et
+           conteneurs sont gardés ; les relevés déjà faits restent dans le classeur. */
+        var dv = document.createElement("button"); dv.type = "button"; dv.className = "second";
+        dv.textContent = "Remettre à vérifier"; dv.hidden = pt.actif !== "oui" && pt.actif !== true;
+        dv.style.cssText = "padding:6px 10px;font-size:13px";
+        dv.addEventListener("click", function () {
+          if (!confirm("Remettre " + pt.code + " (" + pt.nom + ") « à vérifier » ?\n\nIl sort de la tournée et de la météo jusqu'à ce qu'un administrateur terrain le revalide sur place depuis l'appli de collecte. Son code, son nom, sa position, ses conteneurs et ses relevés sont gardés.")) return;
+          dv.disabled = true;
+          msg(mid, "Point " + pt.code + " : passage « à vérifier »…");
+          api("modifier-point", {
+            commune: com, code: pt.code, nom: pt.nom, lat: pt.lat, lon: pt.lon,
+            unites: pt.unites || {}, actif: "a_verifier"
+          }).then(function (j) {
+            if (j.actif && j.actif !== "a_verifier") throw new Error("Le serveur n'a pas pris en compte « à vérifier » (état renvoyé : " + j.actif + ").");
+            msg(mid, "Point " + pt.code + " remis « à vérifier ». Publication sur l'appli…", "ok"); relister();
+            return publierMaintenant(com).then(function () {
+              msg(mid, "Point " + pt.code + " remis « à vérifier » et publié : l'appli de collecte le propose à la vérification d'ici une à deux minutes.", "ok");
+            }, function () {
+              msg(mid, "Point " + pt.code + " remis « à vérifier ». L'appli suivra à la prochaine publication (15 min au plus).", "ok");
+            });
+          }).catch(function (er) { msg(mid, er.message, "ko"); dv.disabled = false; });
         });
         /* Retirer de la tournée (actif = non) / réactiver : le point garde son code et son historique. */
         var inactif = pt.actif && pt.actif !== "oui" && pt.actif !== "a_verifier";
@@ -1945,7 +1974,7 @@
           var nb = document.querySelector('nav button[data-onglet="points"]'); if (nb) nb.click();
           setTimeout(function () { modeEdition(pt, com, null, null); }, 50);
         });
-        l.appendChild(t); l.appendChild(carte); l.appendChild(boutonCopier(String(pt.lat).replace(",", ".") + ", " + String(pt.lon).replace(",", "."), "Copier GPS")); l.appendChild(m); l.appendChild(rt); l.appendChild(x); box.appendChild(l);
+        l.appendChild(t); l.appendChild(carte); l.appendChild(boutonCopier(String(pt.lat).replace(",", ".") + ", " + String(pt.lon).replace(",", "."), "Copier GPS")); l.appendChild(m); l.appendChild(dv); l.appendChild(rt); l.appendChild(x); box.appendChild(l);
       });
       if (ext && ext.fini) ext.fini(j.points.length);
     }).catch(function (er) { box.textContent = ""; msg(mid, er.message, "ko"); });
