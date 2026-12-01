@@ -96,7 +96,8 @@
     var etape = o.etape || function () {};
     var jour = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
     var horo = jour.getFullYear() + z(jour.getMonth() + 1) + z(jour.getDate()) + "-" + z(jour.getHours()) + z(jour.getMinutes());
-    var numero = "QR-" + o.commune + "-" + horo, fichier = "QR-acces-" + o.commune + "-" + horo + ".pdf";
+    var ag = o.module === "agenda", mo = ag ? "agenda-" : "";
+    var numero = "QR-" + mo + o.commune + "-" + horo, fichier = "QR-acces-" + mo + o.commune + "-" + horo + ".pdf";
     var VERT = "#1F3A2E", GRIS = "#666666", ROUGE = "#B3261E";
     var mentionTete = String(gReglage("qr_mention_entete") || "").trim();
     var mentionPied = String(gReglage("qr_mention_pied") || "").trim();
@@ -111,7 +112,7 @@
         { columns: [{ width: "*", text: "" }, { width: "auto", qr: a.lien, fit: 118, foreground: "#111111" }, { width: "*", text: "" }] },
         { table: { widths: ["*"], body: [[{ text: [{ text: "Code d'accès  ", fontSize: 8, color: GRIS }, { text: a.code, bold: true, fontSize: 13, characterSpacing: 1 }], alignment: "center", margin: [0, 3, 0, 3] }]] },
           layout: { hLineColor: function () { return "#CFCFCF"; }, vLineColor: function () { return "#CFCFCF"; } }, margin: [18, 10, 18, 8] },
-        { ol: ["Scanner le QR avec l'appareil photo du téléphone.", "Ajouter l'appli à l'écran d'accueil.", "Autoriser la localisation et l'appareil photo."], fontSize: 8.5, color: "#333333", margin: [6, 0, 4, 4] }
+        { ol: ag ? ["Scanner le QR avec l'appareil photo du téléphone.", "Ajouter l'agenda à l'écran d'accueil.", "Sur ordinateur : ouvrir le lien reçu ou saisir le code."] : ["Scanner le QR avec l'appareil photo du téléphone.", "Ajouter l'appli à l'écran d'accueil.", "Autoriser la localisation et l'appareil photo."], fontSize: 8.5, color: "#333333", margin: [6, 0, 4, 4] }
       ], margin: [10, 10, 10, 8] }]] },
         layout: { hLineColor: function () { return "#9AA79F"; }, vLineColor: function () { return "#9AA79F"; }, hLineStyle: function () { return { dash: { length: 4, space: 3 } }; }, vLineStyle: function () { return { dash: { length: 4, space: 3 } }; } } };
     };
@@ -127,16 +128,16 @@
         var tete = { columns: [
           { width: 62, stack: [vis] },
           { width: "*", stack: [
-            { text: "Accès à l'application Collecte", fontSize: 18, bold: true, color: VERT },
-            { text: nomC + " — " + o.agents.length + " agent(s) actif(s)", fontSize: 11, color: "#333333", margin: [0, 2, 0, 0] },
+            { text: ag ? "Accès à l'agenda de la mairie" : "Accès à l'application Collecte", fontSize: 18, bold: true, color: VERT },
+            { text: nomC + " — " + o.agents.length + (ag ? " accès personnel(s)" : " agent(s) actif(s)"), fontSize: 11, color: "#333333", margin: [0, 2, 0, 0] },
             { text: "Édité le " + jour.toLocaleDateString("fr-FR") + " par " + societe, fontSize: 8, color: GRIS, margin: [0, 2, 0, 0] }
           ] },
           mentionTete ? { width: "auto", table: { body: [[{ text: mentionTete.toUpperCase(), bold: true, fontSize: 10, color: ROUGE, margin: [6, 3, 6, 3] }]] }, layout: { hLineColor: function () { return ROUGE; }, vLineColor: function () { return ROUGE; } } } : { width: "auto", text: "" }
         ], columnGap: 12, margin: [0, 0, 0, 10] };
-        var intro = { text: "Chaque agent scanne son QR code avec l'appareil photo de son téléphone : l'application Collecte s'ouvre avec son code d'accès déjà enregistré. Découpez les fiches et remettez-les en main propre." + (mdp ? " Ce document est protégé par un mot de passe communiqué séparément." : ""), fontSize: 9.5, color: "#333333", margin: [0, 0, 0, 12] };
+        var intro = { text: (ag ? "Chaque personne scanne son QR code avec l'appareil photo de son téléphone : l'agenda de la mairie s'ouvre avec son code d'accès déjà enregistré." : "Chaque agent scanne son QR code avec l'appareil photo de son téléphone : l'application Collecte s'ouvre avec son code d'accès déjà enregistré.") + " Découpez les fiches et remettez-les en main propre." + (mdp ? " Ce document est protégé par un mot de passe communiqué séparément." : ""), fontSize: 9.5, color: "#333333", margin: [0, 0, 0, 12] };
         var trait = { canvas: [{ type: "line", x1: 0, y1: 0, x2: 511, y2: 0, lineWidth: 1.2, lineColor: VERT }], margin: [0, 0, 0, 10] };
         var def = { pageSize: "A4", pageMargins: [42, 40, 42, 64],
-          info: { title: "Accès Collecte — " + nomC, author: societe, subject: "QR codes d'accès des agents" },
+          info: { title: (ag ? "Accès Agenda — " : "Accès Collecte — ") + nomC, author: societe, subject: "QR codes d'accès des agents" },
           defaultStyle: { fontSize: 10, color: "#1d2420" },
           content: [tete, trait, intro].concat(lignes),
           footer: function (p, n) {

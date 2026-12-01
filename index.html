@@ -652,32 +652,39 @@
     return b;
   }
   /* Tous les agents d'un coup : une page à imprimer (un QR par agent) et la liste des messages. */
-  function outilsAcces(box, agents, com) {
-    var actifs = agents.filter(function (a) { return !a.actif || a.actif === "oui"; });
+  /* Textes des envois groupés, par module. */
+  var TXT_MODULE = {
+    collecte: { titre: "♻️ Collecte PAV", appli: "l'appli Collecte", qui: ["agent actif", "agents actifs"], etapes: ["Scanner ce QR avec l'appareil photo du téléphone.", "Ajouter l'appli à l'écran d'accueil.", "Autoriser localisation et appareil photo."], impression: "Application de tournée" },
+    agenda: { titre: "📅 Agenda", appli: "l'agenda de la mairie", qui: ["personne ayant accès à l'agenda", "personnes ayant accès à l'agenda"], etapes: ["Scanner ce QR avec l'appareil photo du téléphone.", "Ajouter l'agenda à l'écran d'accueil.", "Sur ordinateur : ouvrir le lien reçu ou saisir le code."], impression: "Agenda de la mairie" }
+  };
+  function outilsAcces(box, agents, com, mod) {
+    mod = mod || "collecte"; var TX = TXT_MODULE[mod];
+    var actifs = agents.filter(function (a) { return (!a.actif || a.actif === "oui") && (mod !== "agenda" || a.agenda === "oui" || a.agenda === "admin"); });
     if (!actifs.length) return;
+    if (!lienModule(mod, com, "X")) return;   // agenda pas déployé (ou pas encore chargé) : pas d'envoi groupé
     var bar = document.createElement("div");
     bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin-bottom:8px;border:1px solid var(--trait);border-radius:9px;background:#FAF8F3";
-    var t = document.createElement("span"); t.style.cssText = "flex:1;min-width:180px"; t.textContent = "Installer l'appli chez les " + actifs.length + " agents actifs : chacun reçoit un lien ou un QR qui contient déjà son code.";
+    var t = document.createElement("span"); t.style.cssText = "flex:1;min-width:180px"; t.innerHTML = "<b style='color:var(--encre)'>" + TX.titre + "</b> — installer " + TX.appli + " chez " + (actifs.length > 1 ? "les " + actifs.length + " " + TX.qui[1] : "1 " + TX.qui[0]) + " : chacun reçoit un lien ou un QR qui contient déjà son code.";
     var imp = document.createElement("button"); imp.type = "button"; imp.className = "second"; imp.textContent = "🖨 Imprimer les QR de tous";
     imp.style.cssText = "padding:6px 12px;font-size:13px";
     var tout = document.createElement("button"); tout.type = "button"; tout.className = "second"; tout.textContent = "Copier tous les messages";
     tout.style.cssText = "padding:6px 12px;font-size:13px"; tout.dataset.l = tout.textContent;
     tout.addEventListener("click", function () {
-      if (!siteCommune(com)) { alert("Adresse du site de la commune inconnue."); return; }
-      copier(actifs.map(function (a) { return "— " + (a.nom || a.code) + " —\n" + messageAcces(a, com).texte; }).join("\n\n\n"), tout);
+      if (!lienModule(mod, com, "X")) { alert("Adresse du site inconnue."); return; }
+      copier(actifs.map(function (a) { return "— " + (a.nom || a.code) + " —\n" + messageAcces(a, com, mod).texte; }).join("\n\n\n"), tout);
     });
     imp.addEventListener("click", function () {
       var site = siteCommune(com); if (!site) { alert("Adresse du site de la commune inconnue."); return; }
       var c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
       var w = window.open("", "_blank"); if (!w) { alert("Autorisez l'ouverture de fenêtre pour imprimer."); return; }
-      w.document.write("<!doctype html><meta charset=utf-8><title>Accès agents — " + nomC + "</title><p style='font:16px system-ui'>Préparation des QR…</p>");
-      (QR_MOD[site] || (QR_MOD[site] = import(site + "/qr.js"))).then(function (mod) {
+      w.document.write("<!doctype html><meta charset=utf-8><title>Accès — " + nomC + "</title><p style='font:16px system-ui'>Préparation des QR…</p>");
+      (QR_MOD[site] || (QR_MOD[site] = import(site + "/qr.js"))).then(function (qrm) {
         var cartes = actifs.map(function (a) {
           var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          mod.dessiner(svg, messageAcces(a, com).lien);
+          qrm.dessiner(svg, messageAcces(a, com, mod).lien);
           var e = function (v) { return String(v || "").replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); };
           return "<div class=c><h2>" + e(a.nom || "Agent") + "</h2>" + svg.outerHTML + "<p class=k>Code : <b>" + e(a.code) + "</b></p>"
-            + "<ol><li>Scanner ce QR avec l'appareil photo du téléphone.</li><li>Ajouter l'appli à l'écran d'accueil.</li><li>Autoriser localisation et appareil photo.</li></ol>"
+            + "<ol><li>" + TX.etapes.join("</li><li>") + "</li></ol>"
             + "<p class=s>Accès personnel — à remettre en main propre.</p></div>";
         }).join("");
         w.document.open();
@@ -686,7 +693,7 @@
           + ".c{border:1px dashed #999;border-radius:6px;padding:6mm;break-inside:avoid;text-align:center}.c h2{margin:0 0 3mm;font-size:17px}"
           + ".c svg{width:46mm;height:46mm;display:block;margin:0 auto}.k{font:13px ui-monospace,monospace;margin:3mm 0}.c ol{text-align:left;margin:2mm 0 2mm 5mm;padding:0;font-size:12px}"
           + ".s{font-size:11px;color:#666;margin:2mm 0 0}@media print{body{margin:8mm}button{display:none}}</style>"
-          + "<h1>Application de tournée — " + nomC + " · accès des agents</h1><button onclick='print()' style='margin-bottom:6mm;padding:8px 14px'>Imprimer</button><div class=g>" + cartes + "</div></html>");
+          + "<h1>" + TX.impression + " — " + nomC + " · accès personnels</h1><button onclick='print()' style='margin-bottom:6mm;padding:8px 14px'>Imprimer</button><div class=g>" + cartes + "</div></html>");
         w.document.close(); setTimeout(function () { try { w.print(); } catch (er) {} }, 600);
       }).catch(function (er) { delete QR_MOD[site]; try { w.document.body.textContent = "QR indisponible (" + (er && er.message || "site injoignable") + "). Utilisez « Copier tous les messages »."; } catch (x) {} });
     });
@@ -712,8 +719,10 @@
           + '<div class="qm-mdp-z" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0 26px"><input type="text" class="qm-mdp-v" autocomplete="off" spellcheck="false" aria-label="Mot de passe du PDF" style="margin:0;max-width:220px;font:15px ui-monospace,Menlo,monospace"><button type="button" class="second qm-mdp-c" data-l="📋 Copier" style="margin-top:0;padding:6px 10px;font-size:13px">📋 Copier</button><button type="button" class="second qm-mdp-n" style="margin-top:0;padding:6px 10px;font-size:13px">🔄 Autre</button><span class="petit">modifiable (6 caractères au moins) — à donner au destinataire par téléphone ou SMS</span></div>'
           + '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="second qm-apercu" style="margin-top:0;flex:1">👁 Aperçu du PDF</button><button type="button" class="principal qm-go" style="margin-top:0;flex:2">📧 Envoyer le PDF</button></div><div class="msg qm-etat"></div><div class="qm-mdp-r"></div>';
         pan.innerHTML = h;
-        pan.querySelector(".qm-objet").value = "Accès des agents à l'appli Collecte — " + nomC;
-        pan.querySelector(".qm-msg").value = "Bonjour,\n\nVous trouverez ci-joint les QR codes d'accès à l'application Collecte pour les " + actifs.length + " agents de " + nomC + ". Chaque agent scanne son QR avec l'appareil photo de son téléphone : l'appli s'ouvre avec son code déjà enregistré.\n\nCes accès sont personnels : merci de remettre à chaque agent sa fiche en main propre.\n\nBien cordialement,";
+        pan.querySelector(".qm-objet").value = mod === "agenda" ? "Accès à l'agenda de la mairie — " + nomC : "Accès des agents à l'appli Collecte — " + nomC;
+        pan.querySelector(".qm-msg").value = mod === "agenda"
+          ? "Bonjour,\n\nVous trouverez ci-joint les QR codes d'accès à l'agenda de la mairie pour les " + actifs.length + " personnes concernées de " + nomC + ". Chacun scanne son QR avec l'appareil photo de son téléphone : l'agenda s'ouvre avec son code déjà enregistré.\n\nCes accès sont personnels : merci de remettre à chacun sa fiche en main propre.\n\nBien cordialement,"
+          : "Bonjour,\n\nVous trouverez ci-joint les QR codes d'accès à l'application Collecte pour les " + actifs.length + " agents de " + nomC + ". Chaque agent scanne son QR avec l'appareil photo de son téléphone : l'appli s'ouvre avec son code déjà enregistré.\n\nCes accès sont personnels : merci de remettre à chaque agent sa fiche en main propre.\n\nBien cordialement,";
         /* Mot de passe : coché d'office selon le réglage qr_mot_de_passe ; le message le mentionne. */
         var LIGNE_MDP = "\n\nLe document est protégé par un mot de passe que nous vous communiquerons séparément.";
         var cbm = pan.querySelector(".qm-mdp"), zm = pan.querySelector(".qm-msg");
@@ -724,13 +733,13 @@
         var majMsg = function () { zmp.style.display = cbm.checked ? "flex" : "none"; var m = zm.value.split(LIGNE_MDP).join(""); if (cbm.checked) { var k = m.lastIndexOf("\n\nBien cordialement"); m = k >= 0 ? m.slice(0, k) + LIGNE_MDP + m.slice(k) : m + LIGNE_MDP; } zm.value = m; };
         cbm.addEventListener("change", majMsg);
         (PAV.qrReglages ? PAV.qrReglages() : Promise.resolve({ motDePasse: true })).then(function (rg) { cbm.checked = !!rg.motDePasse; majMsg(); });
-        var agentsPdf = function () { return actifs.map(function (a) { return { nom: a.nom, code: a.code, lien: messageAcces(a, com).lien }; }); };
+        var agentsPdf = function () { return actifs.map(function (a) { return { nom: a.nom, code: a.code, lien: messageAcces(a, com, mod).lien }; }); };
         pan.querySelector(".qm-apercu").addEventListener("click", function () {
           var bt = this, etat = pan.querySelector(".qm-etat"), w = window.open("", "_blank");
           if (!w) { etat.className = "msg qm-etat ko"; etat.textContent = "Autorisez l'ouverture de fenêtre pour voir l'aperçu."; return; }
           w.document.write("<!doctype html><meta charset=utf-8><title>Aperçu — QR " + nomC + "</title><p style='font:16px system-ui;padding:20px'>Préparation de l'aperçu…</p>");
           bt.disabled = true;
-          PAV.envoyerQR({ apercu: true, commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: false })
+          PAV.envoyerQR({ apercu: true, module: mod, commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: false })
             .then(function (r) {
               var bin = atob(r.apercu), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
               w.location.href = URL.createObjectURL(new Blob([u8], { type: "application/pdf" }));
@@ -750,7 +759,7 @@
           if (!confirm("Envoyer le PDF des " + actifs.length + " QR d'accès de " + nomC + " à " + dest.join(", ") + " ?\n\n" + (cbm.checked ? "🔒 PDF protégé par le mot de passe : " + vmp.value.trim() : "⚠️ PDF NON protégé par mot de passe."))) return;
           bt.disabled = true;
           var zr = pan.querySelector(".qm-mdp-r"); zr.innerHTML = "";
-          PAV.envoyerQR({ commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: cbm.checked, motDePasseValeur: vmp.value.trim(), a: dest.join(", "), objet: pan.querySelector(".qm-objet").value, message: zm.value, etape: function (s) { dire(s); } })
+          PAV.envoyerQR({ module: mod, commune: com, nomCommune: nomC, site: siteCommune(com), agents: agentsPdf(), motDePasse: cbm.checked, motDePasseValeur: vmp.value.trim(), a: dest.join(", "), objet: pan.querySelector(".qm-objet").value, message: zm.value, etape: function (s) { dire(s); } })
             .then(function (r) {
               dire("📤 PDF envoyé à " + dest.join(", ") + " depuis " + (r.compte || "Gmail") + ". Le récapitulatif arrive sur ce compte" + (r.motDePasse ? ", avec le mot de passe." : "."), "ok"); bt.disabled = false;
               if (r.motDePasse) {
@@ -2037,7 +2046,7 @@
     api("agents", { commune: com }).then(function (j) {
       box.innerHTML = "";
       if (!j.agents.length) { box.textContent = "Aucun agent pour l'instant."; return; }
-      outilsAcces(box, j.agents, com);
+      outilsAcces(box, j.agents, com, "collecte"); outilsAcces(box, j.agents, com, "agenda");
       j.agents.forEach(function (ag) {
         var inactif = ag.actif && ag.actif !== "oui";
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
@@ -2114,16 +2123,28 @@
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";
-        ed.innerHTML = '<label><b>Nom</b></label><input type="text" class="ag-nom">'
-          + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-actif" style="width:20px;height:20px;flex:none"> Agent actif (décochez pour le suspendre : son code est conservé)</label>'
-          + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-code" style="width:20px;height:20px;flex:none"> Générer un nouveau code (l’ancien ne fonctionnera plus)</label>'
-          + '<label style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px"><input type="checkbox" class="ag-admin" style="width:20px;height:20px;flex:none"> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
-          + '<label><b>📅 Agenda mairie</b></label><select class="ag-agenda"><option value="non">Pas d’accès à l’agenda</option><option value="oui">Accès à l’agenda</option><option value="admin">Accès, administrateur de l’agenda (étiquettes, réglages)</option></select>'
+        /* Options rangées par module : communes à tous, puis Collecte PAV, puis Agenda. */
+        var CK = 'style="display:flex;gap:10px;align-items:center;color:var(--encre);font-size:14px;font-weight:400;margin:6px 0"';
+        var IN = 'style="width:20px;height:20px;flex:none;margin:0"';
+        var SEC = function (titre) { return '<div style="margin:12px 0 2px;padding-top:8px;border-top:1px solid var(--trait);font-weight:700;color:var(--encre);font-size:13px">' + titre + '</div>'; };
+        ed.innerHTML = '<div style="font-weight:700;color:var(--encre);font-size:13px">👤 Commun à tous les modules</div>'
+          + '<label><b>Nom</b></label><input type="text" class="ag-nom">'
+          + '<label ' + CK + '><input type="checkbox" class="ag-actif" ' + IN + '> Actif (décochez pour le suspendre partout : son code est conservé)</label>'
+          + '<label ' + CK + '><input type="checkbox" class="ag-code" ' + IN + '> Générer un nouveau code (l’ancien ne fonctionnera plus, ni en collecte ni dans l’agenda)</label>'
+          + SEC("♻️ Collecte PAV")
+          + '<label ' + CK + '><input type="checkbox" class="ag-admin" ' + IN + '> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
+          + SEC("📅 Agenda")
+          + '<label ' + CK + '><input type="checkbox" class="ag-ag-acces" ' + IN + '> Accès à l’agenda de la mairie</label>'
+          + '<label ' + CK + ' class="ag-ag-admin-l"><input type="checkbox" class="ag-ag-admin" ' + IN + '> Administrateur de l’agenda : peut supprimer les étiquettes (autres droits à venir)</label>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
-        ed.querySelector(".ag-agenda").value = /^(oui|admin)$/.test(ag.agenda || "") ? ag.agenda : "non";
-        agb.addEventListener("click", function () { if (ed.style.display === "none") m.click(); ed.querySelector(".ag-agenda").focus(); });
+        var ckAcc = ed.querySelector(".ag-ag-acces"), ckAdm = ed.querySelector(".ag-ag-admin");
+        ckAcc.checked = ag.agenda === "oui" || ag.agenda === "admin"; ckAdm.checked = ag.agenda === "admin";
+        var majAg = function () { if (!ckAcc.checked) ckAdm.checked = false; ed.querySelector(".ag-ag-admin-l").style.opacity = ckAcc.checked ? "" : ".5"; };
+        ckAcc.addEventListener("change", majAg); ckAdm.addEventListener("change", function () { if (ckAdm.checked) ckAcc.checked = true; majAg(); }); majAg();
+        var valAg = function () { return ckAcc.checked ? (ckAdm.checked ? "admin" : "oui") : "non"; };
+        agb.addEventListener("click", function () { if (ed.style.display === "none") m.click(); ckAcc.focus(); });
         m.addEventListener("click", function () {
           var ouvert = ed.style.display === "none";
           ed.style.display = ouvert ? "block" : "none";
@@ -2137,9 +2158,9 @@
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
             actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
-            agenda: ed.querySelector(".ag-agenda").value
+            agenda: valAg()
           }).then(function (r) {
-            var agv = ed.querySelector(".ag-agenda").value;
+            var agv = valAg();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
             var agNote = r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "";
             listerAgents(); // avant le message : la liste efface le message en se rechargeant
