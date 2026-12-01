@@ -295,6 +295,8 @@
       <select id="commune-agent" class="choix-commune"></select>
       <label for="nom-agent"><b>Nom de l'agent</b></label>
       <input id="nom-agent" type="text" placeholder="Dupont">
+      <label for="agenda-agent"><b>📅 Agenda mairie</b></label>
+      <select id="agenda-agent"><option value="non">Pas d’accès à l’agenda (agent de collecte)</option><option value="oui">Accès à l’agenda (élu, adjoint, administratif)</option><option value="admin">Accès, administrateur de l’agenda (étiquettes, réglages)</option></select>
       <button class="principal" id="ajouter-agent">Créer le code</button>
       <div class="msg" id="msg-agent"></div>
       <div id="resultat-agent"></div>
@@ -2026,7 +2028,12 @@
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
         var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
         var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px" + (inactif ? ";opacity:.55" : "");
-        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "") + (ag.admin ? " — administrateur terrain" : "") + (ag.agenda === "admin" ? " — 📅 agenda (admin)" : ag.agenda === "oui" ? " — 📅 agenda" : "");
+        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "") + (ag.admin ? " — administrateur terrain" : "");
+        /* Droit Agenda mairie, toujours affiché ; un clic ouvre « Modifier » pour le changer. */
+        var agd = ag.agenda === "admin" ? ["📅 Agenda : admin", "#1F6B3A", "#E3F3E8"] : ag.agenda === "oui" ? ["📅 Agenda : oui", "#1F6B3A", "#E3F3E8"] : ["📅 Agenda : non", "#6B6B6B", "#EFEFEF"];
+        var agb = document.createElement("button"); agb.type = "button"; agb.textContent = agd[0]; agb.title = "Changer le droit Agenda mairie";
+        agb.style.cssText = "margin-left:8px;padding:1px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;vertical-align:1px;color:" + agd[1] + ";background:" + agd[2];
+        b.appendChild(agb);
         b.style.cssText = "display:block;color:var(--encre);font-size:14px";
         var s = document.createElement("span"); s.textContent = ag.code; s.style.cssText = "font:14px ui-monospace, Menlo, monospace;user-select:all";
         t.appendChild(b); t.appendChild(s);
@@ -2075,6 +2082,7 @@
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
         ed.querySelector(".ag-agenda").value = /^(oui|admin)$/.test(ag.agenda || "") ? ag.agenda : "non";
+        agb.addEventListener("click", function () { if (ed.style.display === "none") m.click(); ed.querySelector(".ag-agenda").focus(); });
         m.addEventListener("click", function () {
           var ouvert = ed.style.display === "none";
           ed.style.display = ouvert ? "block" : "none";
@@ -2122,13 +2130,16 @@
     var b = this; b.disabled = true;
     $("resultat-agent").innerHTML = "";
     msg("msg-agent", "Création du code…");
-    api("agent", { commune: $("commune-agent").value, nom: $("nom-agent").value.trim() }).then(function (j) {
-      msg("msg-agent", "Code créé pour " + j.nom + ". Transmettez-le à l'agent : il le saisit une fois dans l'application.", "ok");
+    var agv = $("agenda-agent").value;
+    api("agent", { commune: $("commune-agent").value, nom: $("nom-agent").value.trim(), agenda: agv }).then(function (j) {
+      /* Serveur pas encore à jour pour l'agenda : il ne renvoie pas le droit, on le dit. */
+      var agNote = agv !== "non" && j.agenda === undefined ? " Attention : le droit Agenda n'a pas été enregistré (serveur n8n à mettre à jour)." : "";
+      msg("msg-agent", "Code créé pour " + j.nom + ". Transmettez-le à l'agent : il le saisit une fois dans l'application." + agNote, agNote ? "ko" : "ok");
       var d = document.createElement("div"); d.className = "code"; d.textContent = j.code;
       $("resultat-agent").appendChild(d);
       if (j.code) $("resultat-agent").appendChild(boutonQR(j.code, j.nom, $("commune-agent").value));
       var cp = boutonCopier(j.code, "Copier le code"); cp.style.width = "100%"; $("resultat-agent").appendChild(cp);
-      $("nom-agent").value = "";
+      $("nom-agent").value = ""; $("agenda-agent").value = "non";
       listerAgents();
     }).catch(function (er) { msg("msg-agent", er.message, "ko"); })
       .then(function () { b.disabled = false; });
