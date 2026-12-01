@@ -105,7 +105,7 @@
     if (!l.length) { box.innerHTML = "Aucune commune."; return; }
     var retard = AG.communes.filter(function (a) { return a.actif !== "non" && AG.derniere && a.version && a.version !== AG.derniere; });
     var h = (AG.derniere ? '<p class="petit" style="margin:2px 0 6px">Dernière version du moteur : <b>' + esc(AG.derniere) + '</b>'
-      + (retard.length ? ' · <button class="second" type="button" data-agm="maj-tout" style="padding:4px 10px;font-size:13px">Mettre à jour les ' + retard.length + ' commune' + (retard.length > 1 ? "s" : "") + ' en retard</button>' : ' · toutes les communes déployées sont à jour') + '</p>' : '');
+      + (retard.length ? ' · <button class="second" type="button" data-agm="maj-tout" style="padding:4px 10px;font-size:13px">' + (retard.length > 1 ? "Mettre à jour les " + retard.length + " communes en retard" : "Mettre à jour la commune en retard") + '</button>' : ' · toutes les communes déployées sont à jour') + '</p>' : '');
     l.forEach(function (c) {
       var a = agendaDe(c.commune), dep = a && a.actif !== "non", com = esc(c.commune);
       var badge = !dep ? '<span class="agm-badge agm-non">Non déployé</span>'
