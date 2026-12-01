@@ -14,7 +14,7 @@
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
   /* État : null = pas encore chargé ; { indisponible: motif } si n8n ne gère pas l'agenda. */
-  var AG = null, AG_CHARGE = null, OUVERT = {}, COMMUNS_OUVERT = false;
+  var AG = null, AG_CHARGE = null, OUVERT = {}, REGL = "*"; // REGL : « * » = réglages communs, sinon une commune
 
   /* Réglages : mêmes clés dans Agenda_Defauts (commun) et Agenda_Parametres (commune). */
   var VUES = [["mois", "Mois"], ["semaine", "Semaine"], ["jour", "Jour"], ["liste", "À venir"]];
@@ -42,9 +42,10 @@
     + '<div class="carte"><h2>Agenda mairie des communes <button class="second" id="agm-recharger" type="button" style="float:right;padding:4px 10px;font-size:13px">Actualiser</button></h2>'
     + '<p class="petit">L\'agenda partagé des élus, adjoints et administratifs de chaque commune : un site par commune, comme la collecte. Déployez-le, mettez-le à jour et réglez-le ici. « Ouvrir 🔑 » ouvre l\'agenda de la commune connecté avec le code administrateur commun. Le droit Agenda de chaque personne se règle dans l\'onglet Agents.</p>'
     + '<div class="msg" id="agm-msg"></div><div id="agm-liste" class="petit">—</div></div>'
-    + '<div class="carte"><h2 style="cursor:pointer" id="agm-communs-t">Réglages communs à toutes les communes <span id="agm-communs-fl" style="float:right;font-size:14px">▸</span></h2>'
-    + '<p class="petit">Valeurs par défaut (classeur commun, onglet Agenda_Defauts). Une commune qui remplit le même réglage l\'emporte pour elle seule.</p>'
-    + '<div id="agm-communs" hidden></div></div>'
+    + '<div class="carte" id="agm-regl-carte"><h2>Réglages de l\'agenda</h2>'
+    + '<p class="petit">« Toutes les communes » : valeurs par défaut (classeur commun, onglet Agenda_Defauts). Une commune : ses propres réglages (son classeur, onglet Agenda_Parametres) ; une valeur remplie l\'emporte pour elle seule, une valeur vide reprend la valeur commune.</p>'
+    + '<label for="agm-choix"><b>Réglages de</b></label><select id="agm-choix"></select>'
+    + '<div id="agm-regl"></div></div>'
     + '</section>');
   var st = document.createElement("style");
   st.textContent = ".agm-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--trait)}"
@@ -116,15 +117,14 @@
         + '<div class="agm-bt">'
         + (dep ? (lien ? '<a href="' + esc(lien) + '" target="_blank" rel="noopener" title="Ouvre l\'agenda de la commune, connecté avec le code administrateur commun">📅 Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>' : '')
           + (AG.derniere && a.version !== AG.derniere ? '<button class="second" type="button" data-agm="maj">Mettre à jour</button>' : '')
-          + '<button class="second" type="button" data-agm="regl">' + (OUVERT[c.commune] === "regl" ? "Fermer" : "Réglages") + '</button>'
+          + '<button class="second" type="button" data-agm="regl">Réglages</button>'
           : '<button class="second" type="button" data-agm="dep"' + (AG.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] === "dep" ? "Fermer" : "Déployer l'agenda") + '</button>')
         + '</div>'
-        + (OUVERT[c.commune] === "dep" ? panneauDeployer(c) : OUVERT[c.commune] === "regl" && dep ? panneauReglages(c, a) : '')
+        + (OUVERT[c.commune] === "dep" ? panneauDeployer(c) : '')
         + '</div>';
     });
     box.innerHTML = h;
-    lierIcones(box);
-    dessinerCommuns();
+    dessinerReglages();
   }
   /* Adresse proposée : celle de la collecte, « collecte. » remplacé par « agenda. ». */
   function adresseProposee(c) {
@@ -165,7 +165,7 @@
   }
   function panneauReglages(c, a) {
     var p = a.parametres || {};
-    return '<div class="agm-p"><b>Réglages de l\'agenda de ' + esc(c.nom || c.commune) + '</b>'
+    return '<div class="agm-p" data-com="' + esc(c.commune) + '"><b>Réglages de l\'agenda de ' + esc(c.nom || c.commune) + '</b>'
       + '<p class="petit" style="margin:4px 0">Classeur de la commune, onglet Agenda_Parametres. Un réglage vide reprend la valeur commune.</p>'
       + '<label><b>Titre affiché</b></label><input type="text" class="agm-titre" value="' + esc(a.titre || "") + '" placeholder="Agenda — ' + esc(c.nom || c.commune) + '">'
       + '<label><b>Adresse du site</b> <span class="agm-def">— CNAME du dépôt agenda-' + esc(c.commune) + '</span></label><input type="text" class="agm-adresse" value="' + esc(a.adresse || "") + '" placeholder="agenda.mairie-' + esc(c.commune) + '.fr">'
@@ -173,15 +173,26 @@
       + PARAMS.map(function (x) { return champ(x, p[x.k], false); }).join("")
       + '<button class="principal" type="button" data-agm="regl-ok" style="margin-top:10px">Enregistrer et publier</button></div>';
   }
-  function dessinerCommuns() {
-    var box = $("agm-communs"); if (!box || !AG) return;
-    box.hidden = !COMMUNS_OUVERT; $("agm-communs-fl").textContent = COMMUNS_OUVERT ? "▾" : "▸";
-    if (!COMMUNS_OUVERT) return;
-    var d = AG.defauts || {};
-    box.innerHTML = '<div class="agm-p" data-com="*">' + blocIcone(d.icone_defaut || "", "Icône par défaut")
-      + PARAMS.concat(PARAMS_COMMUNS).map(function (x) { return champ(x, d[x.k], true); }).join("")
-      + '<button class="principal" type="button" data-agm="communs-ok" style="margin-top:10px"' + (AG.indisponible ? " disabled" : "") + '>Enregistrer les réglages communs</button>'
-      + '<p class="petit" style="margin:6px 0 0">Les communes déjà déployées reprennent les nouvelles valeurs à la prochaine publication de leur configuration.</p></div>';
+  /* Carte « Réglages » : un choix « Toutes les communes » (réglages communs) ou une commune déployée. */
+  function dessinerReglages() {
+    var sel = $("agm-choix"), box = $("agm-regl"); if (!sel || !box || !AG) return;
+    var dep = communes().filter(function (c) { var a = agendaDe(c.commune); return a && a.actif !== "non"; });
+    var non = communes().filter(function (c) { return dep.indexOf(c) < 0; });
+    if (REGL !== "*" && !dep.some(function (c) { return c.commune === REGL; })) REGL = "*";
+    sel.innerHTML = '<option value="*">Toutes les communes (réglages communs)</option>'
+      + (dep.length ? '<optgroup label="Communes déployées">' + dep.map(function (c) { return '<option value="' + esc(c.commune) + '">' + esc(c.nom || c.commune) + '</option>'; }).join("") + '</optgroup>' : '')
+      + (non.length ? '<optgroup label="Pas encore déployées">' + non.map(function (c) { return '<option value="' + esc(c.commune) + '" disabled>' + esc(c.nom || c.commune) + '</option>'; }).join("") + '</optgroup>' : '');
+    sel.value = REGL;
+    if (REGL === "*") {
+      var d = AG.defauts || {};
+      box.innerHTML = '<div class="agm-p" data-com="*"><b>Réglages communs à toutes les communes</b>' + blocIcone(d.icone_defaut || "", "Icône par défaut")
+        + PARAMS.concat(PARAMS_COMMUNS).map(function (x) { return champ(x, d[x.k], true); }).join("")
+        + '<button class="principal" type="button" data-agm="communs-ok" style="margin-top:10px"' + (AG.indisponible ? " disabled" : "") + '>Enregistrer les réglages communs</button>'
+        + '<p class="petit" style="margin:6px 0 0">Les communes déjà déployées reprennent les nouvelles valeurs à la prochaine publication de leur configuration.</p></div>';
+    } else {
+      var c = dep.filter(function (x) { return x.commune === REGL; })[0];
+      box.innerHTML = panneauReglages(c, agendaDe(REGL));
+    }
     lierIcones(box);
   }
 
@@ -225,15 +236,28 @@
 
   /* ── Actions ────────────────────────────────────────────────────────────── */
   $("agm-recharger").addEventListener("click", function () { dire("Chargement…"); charger(true).then(function () { PAV.cacher && PAV.cacher("agm-msg"); dessiner(); }); });
-  $("agm-communs-t").addEventListener("click", function () { COMMUNS_OUVERT = !COMMUNS_OUVERT; dessinerCommuns(); });
-  $("agm-communs").addEventListener("change", function (e) { if (e.target.dataset.kdef) { var c = e.target.closest(".agm-p").querySelector('[data-k="' + e.target.dataset.kdef + '"]'); if (c) c.disabled = e.target.checked; } });
-  $("agm-liste").addEventListener("change", function (e) { if (e.target.dataset.kdef) { var c = e.target.closest(".agm-p").querySelector('[data-k="' + e.target.dataset.kdef + '"]'); if (c) c.disabled = e.target.checked; } });
-  $("agm-communs").addEventListener("click", function (e) {
-    var bt = e.target.closest('[data-agm="communs-ok"]'); if (!bt) return;
-    var pan = bt.closest(".agm-p"), par = lireReglages(pan, PARAMS.concat(PARAMS_COMMUNS));
-    bt.disabled = true; dire("Enregistrement des réglages communs…");
-    api("agenda-parametres", { commune: "*", parametres: par, icone: ICONES["*"] || null }).then(function () {
-      delete ICONES["*"]; dire("Réglages communs enregistrés.", "ok"); return charger(true);
+  $("agm-choix").addEventListener("change", function () { REGL = this.value; dessinerReglages(); });
+  /* Case « Par défaut » d'une couleur : désactive le sélecteur de couleur. */
+  $("agm-regl").addEventListener("change", function (e) { if (e.target.dataset.kdef) { var c = e.target.closest(".agm-p").querySelector('[data-k="' + e.target.dataset.kdef + '"]'); if (c) c.disabled = e.target.checked; } });
+  $("agm-regl").addEventListener("click", function (e) {
+    var bt = e.target.closest("[data-agm]"); if (!bt) return;
+    var pan = bt.closest(".agm-p");
+    if (bt.dataset.agm === "communs-ok") {
+      var par = lireReglages(pan, PARAMS.concat(PARAMS_COMMUNS));
+      bt.disabled = true; dire("Enregistrement des réglages communs…");
+      api("agenda-parametres", { commune: "*", parametres: par, icone: ICONES["*"] || null }).then(function () {
+        delete ICONES["*"]; dire("Réglages communs enregistrés.", "ok"); return charger(true);
+      }).then(dessiner).catch(function (er) { dire(er.message, "ko"); bt.disabled = false; });
+      return;
+    }
+    if (bt.dataset.agm !== "regl-ok") return;
+    var com = pan.dataset.com, c = communes().filter(function (x) { return x.commune === com; })[0] || { commune: com };
+    var ad2 = pan.querySelector(".agm-adresse").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+    if (ad2 && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ad2)) { dire("Adresse invalide.", "ko"); return; }
+    bt.disabled = true; dire("Enregistrement des réglages de " + (c.nom || com) + "…");
+    api("agenda-parametres", { commune: com, titre: pan.querySelector(".agm-titre").value.trim(), adresse: ad2, parametres: lireReglages(pan, PARAMS), icone: ICONES[com] || null }).then(function () {
+      delete ICONES[com];
+      dire("Réglages de " + (c.nom || com) + " enregistrés et publiés : l'agenda les prend en compte d'ici une à deux minutes.", "ok"); return charger(true);
     }).then(dessiner).catch(function (er) { dire(er.message, "ko"); bt.disabled = false; });
   });
   $("agm-liste").addEventListener("click", function (e) {
@@ -248,7 +272,9 @@
     }
     var ligne = bt.closest("[data-com]"), com = ligne && ligne.dataset.com; if (!com) return;
     var c = communes().filter(function (x) { return x.commune === com; })[0] || { commune: com };
-    if (act === "dep" || act === "regl") { OUVERT[com] = OUVERT[com] === act ? null : act; dessiner(); return; }
+    if (act === "dep") { OUVERT[com] = OUVERT[com] === act ? null : act; dessiner(); return; }
+    /* « Réglages » d'une ligne : choisit la commune dans la carte Réglages et y descend. */
+    if (act === "regl") { REGL = com; dessinerReglages(); $("agm-regl-carte").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (act === "maj") {
       bt.disabled = true; dire("Mise à jour de l'agenda de " + (c.nom || com) + "…");
       api("agenda-mettre-a-jour", { commune: com, version: AG.derniere }).then(function () {
@@ -267,15 +293,6 @@
         return charger(true);
       }).then(dessiner).catch(function (er) { dire(er.message, "ko"); bt.disabled = false; });
       return;
-    }
-    if (act === "regl-ok") {
-      var ad2 = pan.querySelector(".agm-adresse").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
-      if (ad2 && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ad2)) { dire("Adresse invalide.", "ko"); return; }
-      bt.disabled = true; dire("Enregistrement des réglages de " + (c.nom || com) + "…");
-      api("agenda-parametres", { commune: com, titre: pan.querySelector(".agm-titre").value.trim(), adresse: ad2, parametres: lireReglages(pan, PARAMS), icone: ICONES[com] || null }).then(function () {
-        delete ICONES[com]; OUVERT[com] = null;
-        dire("Réglages de " + (c.nom || com) + " enregistrés et publiés : l'agenda les prend en compte d'ici une à deux minutes.", "ok"); return charger(true);
-      }).then(dessiner).catch(function (er) { dire(er.message, "ko"); bt.disabled = false; });
     }
   });
 })();
