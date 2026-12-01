@@ -57,7 +57,7 @@
     + ".agm-p{grid-column:1/-1;margin-top:4px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px}"
     + ".agm-p label{display:block;margin-top:8px}.agm-p .agm-def{font-weight:400;opacity:.65;font-size:12px}"
     + ".agm-p textarea{width:100%;min-height:70px;border:1px solid var(--trait);border-radius:8px;padding:8px;font:inherit}"
-    + ".agm-ic{display:flex;gap:10px;align-items:center;margin-top:4px}.agm-ic img{width:48px;height:48px;border-radius:10px;border:1px solid var(--trait);object-fit:cover;background:#fff}"
+    + ".agm-ic{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:4px}.agm-gal{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.agm-gal button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;font-size:12px;width:auto;margin:0}.agm-gal img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px}.agm-ic img{width:48px;height:48px;border-radius:10px;border:1px solid var(--trait);object-fit:cover;background:#fff}"
     + "@media(max-width:560px){.agm-l{grid-template-columns:1fr}.agm-bt{justify-content:flex-start}}";
   document.head.appendChild(st);
 
@@ -167,7 +167,8 @@
   }
   function blocIcone(src, libre) {
     return '<label><b>' + libre + '</b> <span class="agm-def">— PNG carré, 512 × 512 conseillé ; les autres tailles sont générées</span></label>'
-      + '<div class="agm-ic">' + (src ? '<img src="' + esc(src) + '" alt="">' : '<span class="petit">Aucune</span>') + '<input type="file" accept="image/png" class="agm-icone"></div>';
+      + '<div class="agm-ic">' + (src ? '<img src="' + esc(src) + '" alt="">' : '<span class="petit">Aucune</span>') + '<input type="file" accept="image/png" class="agm-icone">'
+      + '<button type="button" class="second agm-prop" style="margin:0;padding:6px 10px;font-size:13px;width:auto">🔎 Proposer des icônes</button></div><div class="agm-gal"></div>';
   }
   function panneauReglages(c, a) {
     var p = a.parametres || {};
@@ -205,6 +206,7 @@
   /* ── Icônes : lecture du fichier, contrôle du format, aperçu ─────────────── */
   var ICONES = {};
   function lierIcones(racine) {
+    Array.prototype.forEach.call(racine.querySelectorAll(".agm-prop"), function (b) { b.addEventListener("click", function () { proposerIcones(b.closest("[data-com]")); }); });
     Array.prototype.forEach.call(racine.querySelectorAll(".agm-icone"), function (inp) {
       inp.addEventListener("change", function () {
         var f = inp.files && inp.files[0], cle = inp.closest("[data-com]").dataset.com; if (!f) return;
@@ -227,6 +229,78 @@
       });
     });
   }
+  /* ── Icônes proposées : logo et blason de la commune (Wikidata / Wikimedia Commons, comme à la création
+     d'une commune), plus des icônes « calendrier » dessinées ici aux couleurs choisies. Toutes remises au carré 512 px. ── */
+  function icone512(dessin) {
+    var c = document.createElement("canvas"); c.width = c.height = 512; var x = c.getContext("2d"); dessin(x); return c.toDataURL("image/png");
+  }
+  function calendrier(fond, texte) {
+    return icone512(function (x) {
+      x.fillStyle = fond; x.beginPath(); if (x.roundRect) x.roundRect(0, 0, 512, 512, 96); else x.rect(0, 0, 512, 512); x.fill();
+      x.fillStyle = "#FFFFFF"; x.beginPath(); if (x.roundRect) x.roundRect(96, 120, 320, 300, 36); else x.rect(96, 120, 320, 300); x.fill();
+      x.fillStyle = texte; x.fillRect(96, 120, 320, 78);
+      x.fillStyle = "#FFFFFF"; [176, 336].forEach(function (cx) { x.fillRect(cx - 14, 92, 28, 70); });
+      x.fillStyle = fond; [0, 1, 2, 3].forEach(function (i) { [0, 1, 2].forEach(function (j) { x.fillRect(132 + i * 66, 226 + j * 62, 42, 40); }); });
+    });
+  }
+  function imageEnCarre(url) {
+    return new Promise(function (ok, ko) {
+      var im = new Image(); im.crossOrigin = "anonymous";
+      im.onload = function () {
+        try { ok(icone512(function (x) { var r = Math.min(440 / im.width, 440 / im.height), w = im.width * r, h = im.height * r; x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, 512, 512); x.drawImage(im, (512 - w) / 2, (512 - h) / 2, w, h); })); }
+        catch (e) { ko(e); }
+      };
+      im.onerror = function () { ko(new Error("image illisible")); };
+      im.src = url;
+    });
+  }
+  function logosWikidata(nom) {
+    return fetch("https://geo.api.gouv.fr/communes?nom=" + encodeURIComponent(nom) + "&fields=code&boost=population&limit=1")
+      .then(function (r) { return r.json(); }).then(function (l) {
+        if (!l.length) return [];
+        var q = 'SELECT ?logo ?blason WHERE { ?x wdt:P374 "' + l[0].code + '". OPTIONAL { ?x wdt:P154 ?logo } OPTIONAL { ?x wdt:P94 ?blason } }';
+        return fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q)).then(function (r) { return r.json(); });
+      }).then(function (j) {
+        var vus = {}, f = [];
+        ((j && j.results && j.results.bindings) || []).forEach(function (b) {
+          [["logo", "Logo"], ["blason", "Blason"]].forEach(function (k) { if (!b[k[0]]) return; var n = decodeURIComponent(b[k[0]].value.split("/").pop()); if (!vus[n]) { vus[n] = 1; f.push({ titre: k[1], fichier: n }); } });
+        });
+        return Promise.all(f.map(function (x) {
+          return fetch("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url&iiurlwidth=512&titles=" + encodeURIComponent("File:" + x.fichier))
+            .then(function (r) { return r.json(); }).then(function (jj) { var p = Object.values(jj.query.pages)[0]; x.url = p.imageinfo && p.imageinfo[0].thumburl; return x; }).catch(function () { return x; });
+        }));
+      }).then(function (l) { return l.filter(function (x) { return x.url; }); }).catch(function () { return []; });
+  }
+  function proposerIcones(pan) {
+    var gal = pan.querySelector(".agm-gal"), cle = pan.dataset.com, bt = pan.querySelector(".agm-prop");
+    var c = cle === "*" ? null : communes().filter(function (x) { return x.commune === cle; })[0];
+    var coul = (pan.querySelector('[data-k="couleur"]') || {}).value || (AG.defauts || {}).couleur || "#1F3A2E";
+    if (!/^#[0-9a-f]{6}$/i.test(coul)) coul = "#1F3A2E";
+    gal.innerHTML = '<span class="petit">Recherche…</span>'; bt.disabled = true;
+    var props = [["Calendrier", calendrier(coul, "#C9752B")], ["Calendrier vert", calendrier("#1F6B3A", "#B3382C")], ["Calendrier bleu", calendrier("#2E5E9E", "#E0A526")], ["Calendrier clair", calendrier("#E8EAE6", "#1F3A2E")]]
+      .map(function (p) { return { titre: p[0], data: p[1] }; });
+    (c ? logosWikidata(c.nom || c.commune) : Promise.resolve([])).then(function (logos) {
+      gal.innerHTML = "";
+      logos.map(function (l) { return { titre: l.titre + " de " + (c.nom || c.commune), url: l.url }; }).concat(props).forEach(function (p) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "second";
+        var im = document.createElement("img"); im.alt = ""; im.src = p.data || p.url; b.appendChild(im); b.appendChild(document.createTextNode(p.titre));
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          (p.data ? Promise.resolve(p.data) : imageEnCarre(p.url)).then(function (d) {
+            ICONES[cle] = { nom: "icone.png", type: "image/png", base64: d.split(",")[1] };
+            var vis = pan.querySelector(".agm-ic img") || pan.querySelector(".agm-ic span");
+            var ni = document.createElement("img"); ni.src = d; ni.alt = ""; vis.replaceWith(ni);
+            dire("Icône « " + p.titre + " » retenue : elle sera publiée à l'enregistrement.", "ok");
+          }).catch(function () { dire("Image illisible : choisissez-en une autre ou déposez un fichier.", "ko"); }).then(function () { b.disabled = false; });
+        });
+        gal.appendChild(b);
+      });
+      var n = document.createElement("p"); n.className = "petit"; n.style.cssText = "flex-basis:100%;margin:2px 0 0";
+      n.textContent = (logos.length ? "Logo et blason : Wikidata et Wikimedia Commons (à vérifier avec la mairie). " : (c ? "Aucun logo ni blason trouvé sur Wikidata pour cette commune. " : "")) + "Les calendriers sont dessinés ici" + (c ? " ; le premier reprend la couleur de l'agenda." : ".");
+      gal.appendChild(n);
+    }).then(function () { bt.disabled = false; });
+  }
+
   /* Valeurs d'un panneau de réglages : chaîne vide = « par défaut ». */
   function lireReglages(pan, liste) {
     var o = {};

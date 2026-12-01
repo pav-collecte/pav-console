@@ -525,20 +525,22 @@
     rech.setAttribute("aria-label", "Rechercher une commune"); rech.style.cssText = "margin:4px 0 2px";
     var aucun = document.createElement("p"); aucun.className = "petit"; aucun.textContent = "Aucune commune ne correspond."; aucun.style.display = "none";
     box.appendChild(rech);
-    var grille = document.createElement("div"); grille.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px 10px;align-items:center;margin-top:10px";
+    /* Une ligne par commune : nom à gauche, boutons à droite ; sur écran étroit, les boutons passent sous le nom (rien ne se chevauche). */
+    var grille = document.createElement("div"); grille.style.cssText = "display:flex;flex-direction:column;margin-top:10px";
     var filtrer = function () {
       ACCES_FILTRE = rech.value; var q = sans(rech.value.trim()), vus = 0;
-      Array.prototype.forEach.call(grille.children, function (lg) { var ok = !q || sans(lg.dataset.cle).indexOf(q) >= 0; lg.style.display = ok ? "contents" : "none"; if (ok) vus++; });
+      Array.prototype.forEach.call(grille.children, function (lg) { var ok = !q || sans(lg.dataset.cle).indexOf(q) >= 0; lg.style.display = ok ? "flex" : "none"; if (ok) vus++; });
       aucun.style.display = vus ? "none" : "block";
     };
     rech.addEventListener("input", filtrer);
-    if (CODE_COLLECTE) { var okc = document.createElement("p"); okc.className = "petit"; okc.style.cssText = "color:var(--vert);font-weight:700"; okc.textContent = "🔑 Les boutons Collecte ouvrent l'appli connectée avec le code administrateur commun (••••" + CODE_COLLECTE.slice(-2) + ")."; box.appendChild(okc); }
+    if (CODE_COLLECTE) { var okc = document.createElement("p"); okc.className = "petit"; okc.style.cssText = "color:var(--vert);font-weight:700"; okc.textContent = "🔑 Collecte et Agenda s'ouvrent en administrateur, avec le code administrateur commun (••••" + CODE_COLLECTE.slice(-2) + "). La Météo est une page publique."; box.appendChild(okc); }
     if (!CODE_COLLECTE) { var avert = document.createElement("p"); avert.className = "petit"; avert.innerHTML = "Code administrateur commun absent : ajoutez la ligne <b>collecte.codeAdmin</b> (ADMIN…, 10 caractères au moins) dans l'onglet Admin du classeur commun pour que « Collecte » ouvre l'appli déjà connectée."; box.appendChild(avert); }
     l0.forEach(function (c) {
       var site = siteCommune(c.commune);
       var ligne = document.createElement("div");
-      ligne.style.cssText = "display:contents"; ligne.dataset.cle = (c.nom || "") + " " + c.commune + " " + (site || "");
-      var tx = document.createElement("div"); tx.style.cssText = "min-width:0;padding:8px 0 8px 2px;border-bottom:1px solid var(--trait)";
+      ligne.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 0;border-bottom:1px solid var(--trait)"; ligne.dataset.cle = (c.nom || "") + " " + c.commune + " " + (site || "");
+      var tx = document.createElement("div"); tx.style.cssText = "flex:1 1 180px;min-width:0;padding-left:2px";
+      var bts = document.createElement("div"); bts.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-left:auto";
       var n = document.createElement("b"); n.textContent = c.nom || c.commune; n.style.cssText = "display:block;font-size:15px;color:var(--encre)";
       var s = document.createElement("span"); s.textContent = site ? site.replace(/^https?:\/\//, "") : "adresse du site inconnue"; s.style.cssText = "display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
       tx.appendChild(n); tx.appendChild(s); ligne.appendChild(tx);
@@ -547,14 +549,16 @@
       [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? (CODE_COLLECTE ? lienCode(site, CODE_COLLECTE) : site + "/") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""], [CODE_COLLECTE ? "📅 Agenda 🔑" : "📅 Agenda", lAg || ""]].forEach(function (b, ib) {
         if (!b[1]) {
           var vide = document.createElement("span");
-          if (ib === 2) { vide.textContent = "📅 —"; vide.title = lAg === null ? "Chargement…" : (PAV.agendaIndisponible && PAV.agendaIndisponible()) || "Agenda pas encore déployé pour cette commune (onglet Agenda mairie)"; vide.style.cssText = "opacity:.4;font-size:13px;text-align:center"; }
-          ligne.appendChild(vide); return;
+          vide.style.cssText = "min-width:96px";
+          if (ib === 2) { vide.textContent = "📅 —"; vide.title = lAg === null ? "Chargement…" : (PAV.agendaIndisponible && PAV.agendaIndisponible()) || "Agenda pas encore déployé pour cette commune (onglet Agenda mairie)"; vide.style.cssText = "min-width:96px;opacity:.4;font-size:13px;text-align:center"; }
+          bts.appendChild(vide); return;
         }
         var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
-        a.style.cssText = "display:block;min-width:104px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 14px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
-        if (b[0].indexOf("Collecte") >= 0 && CODE_COLLECTE) a.title = "Ouvre l'appli connectée avec le code administrateur commun";
-        ligne.appendChild(a);
+        a.style.cssText = "display:block;min-width:96px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 12px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
+        if (CODE_COLLECTE && ib !== 1) a.title = "Ouvre " + (ib === 2 ? "l'agenda" : "l'appli") + " en administrateur (code administrateur commun)";
+        bts.appendChild(a);
       });
+      ligne.appendChild(bts);
       grille.appendChild(ligne);
     });
     box.appendChild(grille); box.appendChild(aucun); filtrer();
@@ -3403,7 +3407,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
 <script src="gestion.js?v=98" defer></script>
-<script src="agenda-mairie.js?v=5" defer></script>
+<script src="agenda-mairie.js?v=6" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */
