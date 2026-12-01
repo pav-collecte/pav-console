@@ -124,6 +124,7 @@
         + (dep ? (lien ? '<a href="' + esc(lien) + '" target="_blank" rel="noopener" title="Ouvre l\'agenda de la commune, connecté avec le code administrateur commun">📅 Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>' : '')
           + (AG.derniere && a.version !== AG.derniere ? '<button class="second" type="button" data-agm="maj">Mettre à jour</button>' : '')
           + '<button class="second" type="button" data-agm="regl">Réglages</button>'
+          + '<button class="second" type="button" data-agm="retirer" style="color:var(--ko)" title="Coupe le site de l\'agenda ; les événements restent dans le classeur">Retirer</button>'
           : '<button class="second" type="button" data-agm="dep"' + (AG.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] === "dep" ? "Fermer" : "Déployer l'agenda") + '</button>')
         + '</div>'
         + (OUVERT[c.commune] === "dep" ? panneauDeployer(c) : '')
@@ -359,6 +360,18 @@
       bt.disabled = true; dire("Mise à jour de l'agenda de " + (c.nom || com) + "…");
       api("agenda-mettre-a-jour", { commune: com, version: AG.derniere }).then(function () {
         dire("Mise à jour lancée pour " + (c.nom || com) + " : le site suit d'ici une à deux minutes.", "ok"); return charger(true);
+      }).then(dessiner).catch(function (er) { dire(er.message, "ko"); bt.disabled = false; });
+      return;
+    }
+    if (act === "retirer") {
+      var nomC = c.nom || com;
+      var saisi = prompt("Retirer l'agenda de " + nomC + " ?\n\n• Le site de l'agenda est coupé et plus personne ne peut s'y connecter.\n• Les mises à jour ne lui sont plus envoyées.\n• Rien n'est effacé : événements, étiquettes et salles restent dans le classeur de la commune. « Déployer l'agenda » le remet en service tel quel.\n\nPour confirmer, saisissez le nom de la commune : " + nomC);
+      if (saisi === null) return;
+      if (saisi.trim().toLowerCase() !== String(nomC).toLowerCase() && saisi.trim().toLowerCase() !== com) { dire("Nom de la commune incorrect : rien n'a été retiré.", "ko"); return; }
+      bt.disabled = true; dire("Retrait de l'agenda de " + nomC + "…");
+      api("agenda-supprimer", { commune: com, confirmation: com }).then(function () {
+        dire("Agenda de " + nomC + " retiré : site coupé, connexions refusées. Les données restent dans le classeur ; « Déployer l'agenda » le remet en service.", "ok");
+        return charger(true);
       }).then(dessiner).catch(function (er) { dire(er.message, "ko"); bt.disabled = false; });
       return;
     }
