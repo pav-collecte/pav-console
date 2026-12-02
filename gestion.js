@@ -1438,7 +1438,7 @@
     + '<tr><td><b>Forfait</b> (commune)</td><td><input type="number" min="0" step="0.01" id="gag-forfait_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gag-forfait_an" style="width:110px;margin:0"> €</td></tr>'
     + '<tr><td><b>Par agent</b></td><td><input type="number" min="0" step="0.01" id="gag-agent_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gag-agent_an" style="width:110px;margin:0"> €</td></tr></table>'
     + '<p class="petit" style="margin:6px 0 0">En quittant une case, l\'autre se remplit seule si elle est vide (prix par an = 12 × prix par mois) ; modifiez-la ensuite si besoin. Un prix annuel plus bas que 12 mensualités fait une remise pour l\'engagement à l\'année.</p>'
-    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gag-sim" value="10" style="width:70px;margin:0"><span class="petit">agents :</span></div><div id="gag-simul" class="petit" style="margin-top:4px"></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gag-sim" value="10" style="width:70px;margin:0"><span class="petit">agents :</span></div><p class="petit" id="gag-note" style="margin:4px 0;color:#9A5B12"></p><div id="gag-simul" class="petit" style="margin-top:4px"></div>'
     + '<button class="principal" id="gag-ok" type="button">Enregistrer le module Agenda</button><div class="msg" id="msg-agenda-tarif"></div></div>'
     + '<div class="carte"><h2>Tarif par tranches <button class="second" id="gtr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></h2>'
     + '<p class="petit">Utilisé si « Calcul de l\'abonnement » est sur « Par tranches ». Exemple : de 1 à 3 points, 150 € par point et par an ; de 4 à 10, 120 € ; de 11 et plus (« à » vide), 100 €. Prix HT.</p>'
@@ -1464,14 +1464,23 @@
     $("gag-simul").innerHTML = lig.join("");
   }
   $("gag-carte").addEventListener("input", function (e) { if (e.target.id && /^gag-(forfait|agent)_/.test(e.target.id)) delete e.target.dataset.auto; simulerAgenda(); });
-  // En quittant une case « par mois » ou « par an », complète l'autre (×12 ou ÷12) si elle est vide ou avait été calculée automatiquement.
+  // En quittant une case « par mois » ou « par an », l'autre suit (×12 ou ÷12) si elle est vide, calculée automatiquement,
+  // ou (depuis le prix par mois) cohérente avec l'ancienne valeur. Un prix annuel remisé saisi à la main est gardé, avec un message.
+  $("gag-carte").addEventListener("focusin", function (e) { if (/^gag-(forfait|agent)_(mois|an)$/.test(e.target.id || "")) e.target.dataset.avant = e.target.value; });
   function agCompleter(e) {
     var m = /^gag-(forfait|agent)_(mois|an)$/.exec(e.target.id || ""); if (!m) return;
-    var autre = $("gag-" + m[1] + "_" + (m[2] === "mois" ? "an" : "mois")), v = gNum(e.target.value);
-    if (!autre || !(autre.value.trim() === "" || autre.dataset.auto === "1")) return;
-    if (!v) { if (autre.dataset.auto === "1") { autre.value = ""; delete autre.dataset.auto; } simulerAgenda(); return; }
-    var r = m[2] === "mois" ? v * 12 : v / 12;
-    autre.value = String(Math.round(r * 100) / 100); autre.dataset.auto = "1";
+    var avant = e.target.dataset.avant; if (avant === e.target.value) return; e.target.dataset.avant = e.target.value;
+    var mois = m[2] === "mois", autre = $("gag-" + m[1] + "_" + (mois ? "an" : "mois")), v = gNum(e.target.value), r2 = function (n) { return Math.round(n * 100) / 100; };
+    if (!autre) return;
+    var vo = gNum(autre.value), va = gNum(avant), coherent = va && vo && Math.abs((mois ? va * 12 : va / 12) - vo) < 0.011;
+    var note = $("gag-note");
+    if (autre.value.trim() === "" || autre.dataset.auto === "1" || (mois && coherent)) {
+      if (!v) { if (autre.dataset.auto === "1") { autre.value = ""; delete autre.dataset.auto; } }
+      else { autre.value = String(r2(mois ? v * 12 : v / 12)); autre.dataset.auto = "1"; autre.dataset.avant = autre.value; }
+      if (note) note.textContent = "";
+    } else if (note && v && mois) {
+      note.textContent = (m[1] === "forfait" ? "Forfait" : "Par agent") + " : le prix " + (mois ? "par an" : "par mois") + " (" + gEuros(vo) + ") est gardé car il ne correspond pas à 12 mois (remise). Videz-le pour le recalculer.";
+    }
     simulerAgenda();
   }
   $("gag-carte").addEventListener("change", agCompleter);
