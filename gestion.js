@@ -1423,7 +1423,7 @@
     + '<table class="dns" style="margin-top:10px"><tr><th style="text-align:left"></th><th>Par mois</th><th>Par an</th></tr>'
     + '<tr><td><b>Forfait</b> (commune)</td><td><input type="number" min="0" step="0.01" id="gag-forfait_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gag-forfait_an" style="width:110px;margin:0"> €</td></tr>'
     + '<tr><td><b>Par agent</b></td><td><input type="number" min="0" step="0.01" id="gag-agent_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gag-agent_an" style="width:110px;margin:0"> €</td></tr></table>'
-    + '<p class="petit" style="margin:6px 0 0">Laissez une case vide pour la déduire de l\'autre (prix par an = 12 × prix par mois). Un prix annuel plus bas que 12 mensualités fait une remise pour l\'engagement à l\'année.</p>'
+    + '<p class="petit" style="margin:6px 0 0">En quittant une case, l\'autre se remplit seule si elle est vide (prix par an = 12 × prix par mois) ; modifiez-la ensuite si besoin. Un prix annuel plus bas que 12 mensualités fait une remise pour l\'engagement à l\'année.</p>'
     + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gag-sim" value="10" style="width:70px;margin:0"><span class="petit">agents :</span></div><div id="gag-simul" class="petit" style="margin-top:4px"></div>'
     + '<button class="principal" id="gag-ok" type="button">Enregistrer le module Agenda</button><div class="msg" id="msg-agenda-tarif"></div></div>'
     + '<div class="carte"><h2>Tarif par tranches <button class="second" id="gtr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></h2>'
@@ -1449,7 +1449,19 @@
     });
     $("gag-simul").innerHTML = lig.join("");
   }
-  $("gag-carte").addEventListener("input", simulerAgenda);
+  $("gag-carte").addEventListener("input", function (e) { if (e.target.id && /^gag-(forfait|agent)_/.test(e.target.id)) delete e.target.dataset.auto; simulerAgenda(); });
+  // En quittant une case « par mois » ou « par an », complète l'autre (×12 ou ÷12) si elle est vide ou avait été calculée automatiquement.
+  function agCompleter(e) {
+    var m = /^gag-(forfait|agent)_(mois|an)$/.exec(e.target.id || ""); if (!m) return;
+    var autre = $("gag-" + m[1] + "_" + (m[2] === "mois" ? "an" : "mois")), v = gNum(e.target.value);
+    if (!autre || !(autre.value.trim() === "" || autre.dataset.auto === "1")) return;
+    if (!v) { if (autre.dataset.auto === "1") { autre.value = ""; delete autre.dataset.auto; } simulerAgenda(); return; }
+    var r = m[2] === "mois" ? v * 12 : v / 12;
+    autre.value = String(Math.round(r * 100) / 100); autre.dataset.auto = "1";
+    simulerAgenda();
+  }
+  $("gag-carte").addEventListener("change", agCompleter);
+  $("gag-carte").addEventListener("focusout", agCompleter);
   $("gag-ok").addEventListener("click", function () {
     var b = $("gag-ok"); b.disabled = true; msg("msg-agenda-tarif", "Enregistrement…");
     var ordre = { forfait_mois: 20, forfait_an: 21, agent_mois: 22, agent_an: 23 };
