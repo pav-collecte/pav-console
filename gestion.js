@@ -1263,21 +1263,21 @@
     var ct = (G.communes || []).filter(function (x) { return x.commune === com; })[0] || {};
     var pt = gPotentiel(com), ab = gAbonnement(pt.points, c, ct), tp = ab, remise = Math.min(100, Math.max(0, gNum(c.remise_pct)));
     var l = [], rec = 0, une = 0;
-    if (pt.points && ab.brut) { rec += ab.brut; l.push(["Abonnement : " + pt.points + " point(s) — " + ab.source, ab.brut, "an"]); }
+    if (pt.points && ab.brut) { rec += ab.brut; l.push(["Abonnement : " + pt.points + " point(s) — " + ab.source, ab.brut, "an", 0, "pav"]); }
     gTarifs("option").forEach(function (t) {
       if (!opts[t.code]) return;
       var pr = gPrixOpt(t, gLirePrix(c.options)), special = Math.abs(pr - gNum(t.prix_ht)) > 0.001;
       var q = opts[t.code], m = G_RECURRENT[t.unite], mt = q * pr, lib = t.libelle + " : " + q + " × " + gEuros(pr) + " " + gLib(G_UNITES, t.unite) + (special ? " (prix spécial, catalogue " + gEuros(t.prix_ht) + ")" : "");
-      if (offertes[t.code]) { l.push([lib + " — offert (parrainage" + (c.parrain ? " de " + gNomCommune(c.parrain) : "") + ")", 0, m ? "an" : "une", m ? mt * m : mt]); return; }
-      if (m) { rec += mt * m; l.push([lib, mt * m, "an"]); }
-      else { une += mt; l.push([lib, mt, "une"]); }
+      if (offertes[t.code]) { l.push([lib + " — offert (parrainage" + (c.parrain ? " de " + gNomCommune(c.parrain) : "") + ")", 0, m ? "an" : "une", m ? mt * m : mt, "pav"]); return; }
+      if (m) { rec += mt * m; l.push([lib, mt * m, "an", 0, "pav"]); }
+      else { une += mt; l.push([lib, mt, "une", 0, "pav"]); }
     });
     var ag = gAgenda(c);
-    if (ag.actif && ag.an) { rec += ag.an; l.push(["Agenda mairie : " + ag.desc + (ag.mode === "mensuel" ? " (" + gEuros(ag.an / 12) + "/mois)" : ""), ag.an, "an"]); }
-    else if (ag.actif) l.push(["Agenda mairie : " + ag.manque, 0, "an"]);
+    if (ag.actif && ag.an) { rec += ag.an; l.push(["Agenda mairie : " + ag.desc + (ag.mode === "mensuel" ? " (" + gEuros(ag.an / 12) + "/mois)" : ""), ag.an, "an", 0, "agenda"]); }
+    else if (ag.actif) l.push(["Agenda mairie : " + ag.manque, 0, "an", 0, "agenda"]);
     var k = 1 - remise / 100;
     var offert = l.reduce(function (s, x) { return s + (x[3] || 0); }, 0);
-    return { lignes: l, recurrent: rec * k, uneFois: une * k, remise: remise, brut: rec + une, mode: tp.mode, offert: offert };
+    return { lignes: l, recurrent: rec * k, uneFois: une * k, remise: remise, brut: rec + une, recBrut: rec, uneBrut: une, mode: tp.mode, agMode: ag.mode, offert: offert };
   }
   function dessinerConditions() {
     var com = $("g-commune").value, box = $("gf-conditions"); if (!box || !com) return;
@@ -1293,13 +1293,24 @@
     dessinerAgendaFiche();
     var c = Object.assign({}, gClient(com), lu);
     var p = gProposition(com, c, opts, off);
-    $("gf-proposition").innerHTML = p.lignes.length
-      ? p.lignes.map(function (x) { return '<div style="display:flex;gap:8px"><span style="flex:1">' + gEsc(x[0]) + '</span><b>' + (x[3] ? '<s style="color:var(--doux);font-weight:400">' + gEuros(x[3]) + '</s> 0 €' : gEuros(x[1]) + (x[2] === "an" ? "/an" : "")) + '</b></div>'; }).join("")
-        + (p.offert ? '<div style="color:var(--ok, #2E7D4F)">Parrainage : ' + gEuros(p.offert) + ' HT offerts.</div>' : '')
-        + '<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--trait)">' + (p.remise ? 'Remise commerciale ' + p.remise + ' % appliquée.<br>' : '')
-        + 'Récurrent : <b>' + gEuros(p.recurrent) + ' HT/an</b>' + (p.mode === "mensuel" ? ' (soit ' + gEuros(p.recurrent / 12) + '/mois)' : '')
-        + (p.uneFois ? ' · Une fois : <b>' + gEuros(p.uneFois) + ' HT</b>' : '') + ' · <b>1re année : ' + gEuros(p.recurrent + p.uneFois) + ' HT</b></div>'
-      : 'Renseignez les prix dans l\'onglet Tarifs pour chiffrer la proposition.';
+    $("gf-proposition").innerHTML = gRecapModules(p, c);
+  }
+  function gRecapModules(p, c) {
+    if (!p.lignes.length) return 'Renseignez les prix dans l\'onglet Tarifs pour chiffrer la proposition.';
+    var ligne = function (x) { return '<div class="gfr-l"><span>' + gEsc(x[0].replace(/^Agenda mairie : /, "")) + '</span><b>' + (x[3] ? '<s style="color:var(--doux);font-weight:400">' + gEuros(x[3]) + '</s> 0 €' : gEuros(x[1]) + (x[2] === "an" ? "/an" : " une fois")) + '</b></div>'; };
+    var html = [["pav", "♻️ Collecte PAV", p.mode], ["agenda", "📅 Agenda mairie", p.agMode]].map(function (m) {
+      var ls = p.lignes.filter(function (x) { return (x[4] || "pav") === m[0]; }); if (!ls.length) return "";
+      var an = 0, une = 0; ls.forEach(function (x) { if (x[2] === "an") an += x[1]; else une += x[1]; });
+      return '<div class="gfr-m"><div class="gfr-t">' + m[1] + '</div>' + ls.map(ligne).join("")
+        + '<div class="gfr-st">Sous-total : <b>' + gEuros(an) + ' HT/an</b>' + (m[2] === "mensuel" && an ? ' (facturé ' + gEuros(an / 12) + '/mois)' : '') + (une ? ' + <b>' + gEuros(une) + ' HT</b> une fois' : '') + '</div></div>';
+    }).join("");
+    if (c.agenda_module !== "oui") html += '<div class="gfr-m petit" style="color:var(--doux)">📅 Agenda mairie : non inclus (cochez le module ci-dessus pour le proposer).</div>';
+    if (p.offert) html += '<div class="gfr-m" style="color:var(--ok, #2E7D4F)">🎁 Parrainage : ' + gEuros(p.offert) + ' HT offerts.</div>';
+    var tot = '<div class="gfr-tot">';
+    if (p.remise) tot += '<div class="gfr-l"><span>Total avant remise</span><b>' + gEuros(p.recBrut) + '/an' + (p.uneBrut ? ' + ' + gEuros(p.uneBrut) : '') + '</b></div>'
+      + '<div class="gfr-l" style="color:var(--ok, #2E7D4F)"><span>Remise commerciale ' + p.remise + ' % sur l\'ensemble des modules</span><b>− ' + gEuros((p.recBrut + p.uneBrut) * p.remise / 100) + '</b></div>';
+    tot += 'Récurrent : <b>' + gEuros(p.recurrent) + ' HT/an</b>' + (p.uneFois ? ' · Une fois : <b>' + gEuros(p.uneFois) + ' HT</b>' : '') + ' · <b>1re année : ' + gEuros(p.recurrent + p.uneFois) + ' HT</b></div>';
+    return html + tot;
   }
   function htmlConditions(c) {
     var opts = gLireOptions(c.options), prixC = gLirePrix(c.options), pts = gPotentiel(c.commune).points || 1, off = {};
@@ -1307,14 +1318,17 @@
     var options = gTarifs("option");
     return '<div id="gf-conditions" style="margin-top:12px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px"><b>Offre commerciale de la commune</b>'
       + '<p class="petit" style="margin:4px 0 8px">Elle hérite de l\'offre de base (onglet Tarifs : ' + (gReglage("calcul_abonnement") === "tranches" ? "abonnement par tranches" : "prix unique par point") + ', facturation ' + (gModeDefaut() === "mensuel" ? "au mois" : "à l\'année") + '). Laissez « Par défaut » pour suivre la base, ou déclinez ici pour cette commune seulement : calcul, prix négocié, mode, remise, options, parrainage.</p>'
-      + '<div style="display:grid;grid-template-columns:1fr 110px;gap:8px">'
-      + '<div>' + gChamp("gf-mode", "Facturation de l'abonnement", c.mode_facturation || "", null, [["", "Par défaut (" + (gModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["annuel", "À l'année"], ["mensuel", "Au mois"]]) + '</div>'
-      + '<div>' + gChamp("gf-remise", "Remise %", c.remise_pct || "", "number") + '</div></div>'
+      + '<div class="gfm"><div class="gfm-t">🤝 Conditions pour toute l\'offre</div>'
+      + '<div style="max-width:220px">' + gChamp("gf-remise", "Remise commerciale %", c.remise_pct || "", "number") + '</div>'
+      + '<p class="petit" style="margin:2px 0 0">La remise s\'applique à tout : abonnement et options de la collecte, module Agenda.</p>'
+      + '<div style="margin-top:10px">' + gChamp("gf-parrain", "Parrainage — commune qui a recommandé celle-ci", c.parrain || "", null, [["", "Aucun parrainage"]].concat(gCommunes().filter(function (x) { return x[0] !== c.commune; })), "cochez ensuite « offerte » sur la ou les options annulées") + '</div></div>'
+      + '<div class="gfm"><div class="gfm-t">♻️ Module Collecte PAV</div>'
+      + gChamp("gf-mode", "Facturation de l'abonnement", c.mode_facturation || "", null, [["", "Par défaut (" + (gModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["annuel", "À l'année"], ["mensuel", "Au mois"]])
       + gChamp("gf-calcul", "Calcul de l'abonnement", c.calcul_abonnement || "", null, [["", "Par défaut (" + (gReglage("calcul_abonnement") === "tranches" ? "par tranches" : "prix unique par point") + ", onglet Tarifs)"], ["point", "Prix unique par point (catalogue)"], ["tranches", "Par tranches"], ["negocie", "Prix négocié pour cette commune"]])
       + '<div id="gf-negocie" style="display:' + (c.calcul_abonnement === "negocie" ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-prixneg" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.prix_negocie || "") + '" style="width:100px;margin:0"> € HT '
       + '<select id="gf-uniteneg" style="flex:1;min-width:150px;margin:0">' + G_UNITES_TRANCHE.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.unite_negociee || "point_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
 
-      + '<div class="petit" style="margin-top:8px"><b>Options pour le devis</b></div>'
+      + '<div class="petit" style="margin-top:10px"><b>Options de la collecte</b></div>'
       + (options.length ? options.map(function (t) {
           var q = opts[t.code] || (/point/.test(t.unite) ? pts : 1);
           var pr = gPrixOpt(t, prixC), special = Math.abs(pr - gNum(t.prix_ht)) > 0.001;
@@ -1324,16 +1338,15 @@
             + '<span class="gfo-x">×</span><label>Prix HT<small>' + (special ? '<b class="gfo-sp">prix spécial</b>' : 'modifiable') + '</small><input type="number" min="0" step="0.01" data-prix="' + gEsc(t.code) + '" value="' + gEsc(String(Math.round(pr * 100) / 100)) + '"></label>'
             + '<span class="gfo-tot" data-tot="' + gEsc(t.code) + '">= ' + gEuros(q * pr) + '</span></div>'
             + '<label class="gfo-off" title="Offerte grâce au parrainage"><input type="checkbox" data-offert="' + gEsc(t.code) + '"' + (off[t.code] ? ' checked' : '') + '><span>🎁 Offerte</span></label></div>';
-        }).join("") : '<p class="petit">Aucune option : ajoutez-en dans l\'onglet Tarifs.</p>')
+        }).join("") : '<p class="petit">Aucune option : ajoutez-en dans l\'onglet Tarifs.</p>') + '</div>'
       + htmlAgendaFiche(c)
-      + '<div style="margin-top:10px">' + gChamp("gf-parrain", "Parrainage — commune qui a recommandé celle-ci", c.parrain || "", null, [["", "Aucun parrainage"]].concat(gCommunes().filter(function (x) { return x[0] !== c.commune; })), "cochez ensuite « offerte » sur la ou les options annulées") + '</div>'
-      + '<div id="gf-proposition" class="petit" style="margin-top:10px"></div>'
+      + '<div class="gfm"><div class="gfm-t">🧾 Récapitulatif par module</div><div id="gf-proposition" class="petit"></div></div>'
       + '<button class="second" type="button" id="gf-devis" style="margin-top:10px;width:100%">Générer le devis (brouillon) avec ces conditions</button></div>';
   }
   function htmlAgendaFiche(c) {
     var on = c.agenda_module === "oui", cal = c.agenda_calcul || "", neg = cal === "negocie";
-    return '<div id="gf-agenda" style="margin-top:12px;padding:10px 12px;background:#fff;border:1px solid var(--trait);border-radius:9px">'
-      + '<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:700;color:var(--encre)"><input type="checkbox" id="gf-ag-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 📅 Module Agenda mairie</label>'
+    return '<div id="gf-agenda" class="gfm">'
+      + '<label class="gfm-t" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gf-ag-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 📅 Module Agenda mairie <span id="gf-ag-etat" class="petit" style="font-weight:600;margin-left:auto;color:' + (on ? 'var(--ok, #2E7D4F)">inclus' : 'var(--doux)">non inclus') + '</span></label>'
       + '<div id="gf-ag-det" style="display:' + (on ? "block" : "none") + ';margin-top:8px">'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + gChamp("gf-ag-calcul", "Calcul", cal, null, [["", "Par défaut (" + (gAgCalculDefaut() === "agent" ? "par agent" : "forfait") + ")"], ["forfait", "Forfait"], ["agent", "Par agent"], ["negocie", "Prix négocié"]]) + '</div>'
       + '<div>' + gChamp("gf-ag-mode", "Facturation", c.agenda_mode || "", null, [["", "Par défaut (" + (gAgModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["mensuel", "Au mois"], ["annuel", "À l'année"]]) + '</div></div>'
@@ -1353,6 +1366,7 @@
     if (!$("gf-ag-on")) return;
     var lu = lireAgendaFiche();
     $("gf-ag-det").style.display = lu.agenda_module === "oui" ? "block" : "none";
+    var et = $("gf-ag-etat"); if (et) { et.textContent = lu.agenda_module === "oui" ? "inclus" : "non inclus"; et.style.color = lu.agenda_module === "oui" ? "var(--ok, #2E7D4F)" : "var(--doux)"; }
     $("gf-ag-neg").style.display = lu.agenda_calcul === "negocie" ? "flex" : "none";
     var ag = gAgenda(lu);
     $("gf-ag-calc").innerHTML = ag.manque ? '<span style="color:var(--ko)">' + gEsc(ag.manque) + '</span>'
@@ -2443,6 +2457,9 @@
     ".gd-ent,.gd-cols{display:grid;grid-template-columns:1fr 64px 1fr 96px 34px;gap:6px;align-items:center}.gd-ent{font-size:12px;color:var(--doux);margin:8px 0 -2px;padding:0 2px}"
     + ".gd-cols{margin-top:6px}.gd-cols input{margin:0}.gd-tl{text-align:right;font-variant-numeric:tabular-nums}"
     + "@media(max-width:480px){.gd-ent,.gd-cols{grid-template-columns:1fr 54px 1fr 80px 30px}}"
+    + ".gfm{margin-top:12px;padding:10px 12px;background:#fff;border:1px solid var(--trait);border-radius:12px}.gfm-t{font-weight:800;font-size:16px;color:var(--encre);margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid #EFEAE0}"
+    + "#gf-proposition .gfr-m{padding:6px 0 8px;border-bottom:1px solid #EFEAE0}#gf-proposition .gfr-t{font-weight:800;color:var(--encre);margin-bottom:2px}#gf-proposition .gfr-l{display:flex;gap:8px;padding:3px 0;border:0}#gf-proposition .gfr-l span{flex:1}"
+    + "#gf-proposition .gfr-st{text-align:right;font-size:14px;color:var(--doux);border:0;padding:2px 0 0}#gf-proposition .gfr-st b{font-size:15px;color:var(--encre)}#gf-proposition .gfr-tot{margin-top:8px;padding:8px 10px;background:#EEF4EF;border-radius:9px;border:0}"
     + ".gfo-l{display:grid;grid-template-columns:30px 1fr auto;gap:6px 10px;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--trait);border-radius:12px;background:#fff}"
     + "#gf-proposition{font-size:16px!important;line-height:1.5}#gf-proposition>div{padding:5px 0;border-bottom:1px solid #EFEAE0}#gf-proposition b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}"
     + "#gf-proposition>div:last-child{border-bottom:0;margin-top:8px;padding:10px 12px;background:#EEF5F0;border-radius:10px;font-size:17px}#gf-proposition>div:last-child b{font-size:20px;color:var(--vert)}"
