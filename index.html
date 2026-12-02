@@ -1672,6 +1672,7 @@
         ["adr", "Adresses publiques", /^adresses\.(application|meteo)$/, false],
         ["terrain", "Réglages de la tournée", /^terrain\./, false],
         ["meteo", "Page météo", /^mentions\./, false],
+        ["apparence", "Apparence de l’appli", /^apparence\./, true],
         ["tech", "Paramètres techniques — ne pas modifier", /./, false]
       ], ZONES = {};
       GROUPES.forEach(function (g) {
@@ -1679,8 +1680,23 @@
         d.innerHTML = '<summary>' + g[1] + '</summary>'; box.appendChild(d); ZONES[g[0]] = d;
       });
       function groupe(cle) { for (var k = 0; k < GROUPES.length; k++) if (GROUPES[k][2].test(cle)) return ZONES[GROUPES[k][0]]; return ZONES.tech; }
+      /* Couleur du pourtour : ajoutée à l'onglet Parametres au premier enregistrement si elle n'y est pas encore. */
+      if (!j.params.some(function (p) { return p.cle === "apparence.couleurCadre"; }))
+        j.params.push({ cle: "apparence.couleurCadre", valeur: "#E8B000", description: "Couleur du pourtour de l’appli (barres du téléphone et de la fenêtre)" });
       j.params.forEach(function (p) {
         var zone = groupe(p.cle);
+        if (p.cle === "apparence.couleurCadre") {
+          var lc = document.createElement("label"); lc.innerHTML = "<b>" + (p.description || "Couleur du pourtour de l’appli") + "</b>";
+          var rc = document.createElement("div"); rc.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 8px";
+          var ic = document.createElement("input"); ic.type = "color"; ic.name = p.cle; ic.dataset.param = "1"; ic.id = lc.htmlFor = "e-" + p.cle;
+          ic.value = /^#[0-9a-f]{6}$/i.test(p.valeur) ? p.valeur : "#E8B000"; ic.style.cssText = "width:64px;height:40px;padding:2px;margin:0";
+          var rz = document.createElement("button"); rz.type = "button"; rz.className = "second"; rz.textContent = "Orange par défaut"; rz.style.cssText = "width:auto;margin:0;padding:8px 12px;font-size:14px";
+          rz.addEventListener("click", function () { ic.value = "#e8b000"; });
+          var nc = document.createElement("p"); nc.className = "petit"; nc.style.margin = "0";
+          nc.textContent = "Couleur de la barre d’état du téléphone et de la barre de titre de l’appli installée. Sur Android, la barre du bas suit après réinstallation de l’appli (ou mise à jour automatique de Chrome).";
+          rc.appendChild(ic); rc.appendChild(rz); zone.appendChild(lc); zone.appendChild(rc); zone.appendChild(nc);
+          return;
+        }
         var lab = document.createElement("label");
         var b = document.createElement("b"); b.textContent = p.description || p.cle; lab.appendChild(b);
         var petit = document.createElement("span"); petit.className = "petit"; petit.textContent = "  " + p.cle; lab.appendChild(petit);
@@ -1743,7 +1759,7 @@
   }
   function enregistrerCommune(bt) {
     var params = {};
-    Array.prototype.forEach.call($("champs-edit").querySelectorAll("input[type=text]"), function (i) {
+    Array.prototype.forEach.call($("champs-edit").querySelectorAll("input[type=text], input[data-param]"), function (i) {
       if (i.name && !i.dataset.ignore) params[i.name] = i.value.trim();
     });
     var pre = (params["commune.prefixeCode"] || "").toUpperCase();
@@ -3406,7 +3422,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=102" defer></script>
+<script src="gestion.js?v=103" defer></script>
 <script src="agenda-mairie.js?v=8" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
