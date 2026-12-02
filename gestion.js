@@ -1224,6 +1224,33 @@
     var anc = gNum(gReglage("tarif_point_defaut"));
     return { an: anc, mode: mode, source: anc ? gEuros(anc) + "/point/an" : "" };
   }
+  /* ——— Module Agenda mairie : forfait (au mois ou à l'année) ou prix par agent (au mois ou à l'année) ———
+     Prix dans l'onglet Tarifs (catégorie « agenda », 4 codes fixes) ; calcul et facturation par défaut dans Emetteur ;
+     chaque commune peut choisir autrement dans sa fiche (Clients : agenda_*). */
+  var G_AG_UNITES = [["forfait_mois", "forfait par mois"], ["forfait_an", "forfait par an"], ["agent_mois", "par agent et par mois"], ["agent_an", "par agent et par an"]];
+  var G_AG_CODES = { forfait_mois: "agenda_forfait_mois", forfait_an: "agenda_forfait_an", agent_mois: "agenda_agent_mois", agent_an: "agenda_agent_an" };
+  var G_AG_LIB = { forfait_mois: "Agenda mairie — forfait par mois", forfait_an: "Agenda mairie — forfait par an", agent_mois: "Agenda mairie — par agent et par mois", agent_an: "Agenda mairie — par agent et par an" };
+  function gAgCalculDefaut() { return gReglage("agenda_calcul_defaut") === "agent" ? "agent" : "forfait"; }
+  function gAgModeDefaut() { var m = gReglage("agenda_mode_defaut"); return m === "mensuel" || m === "annuel" ? m : gModeDefaut(); }
+  // Abonnement Agenda d'une commune : { actif, an (HT/an, avant remise), pu, q, unite, mode, source, manque }
+  function gAgenda(c) {
+    c = c || {};
+    var calcul = c.agenda_calcul || gAgCalculDefaut(), mode = c.agenda_mode || gAgModeDefaut(), n = Math.max(0, Math.round(gNum(c.agenda_agents)));
+    var unite, pu, source;
+    if (calcul === "negocie" && gNum(c.agenda_prix)) { unite = c.agenda_unite || "forfait_an"; pu = gNum(c.agenda_prix); source = "prix négocié"; }
+    else {
+      if (calcul === "negocie") calcul = gAgCalculDefaut();
+      unite = calcul + "_" + (mode === "mensuel" ? "mois" : "an");
+      pu = gPrix(G_AG_CODES[unite]); source = "catalogue";
+      // Prix de la période choisie absent : déduit de l'autre (12 mois = 1 an).
+      if (!pu) { var autre = calcul + "_" + (mode === "mensuel" ? "an" : "mois"), pa = gPrix(G_AG_CODES[autre]); if (pa) { pu = mode === "mensuel" ? pa / 12 : pa * 12; source = "déduit du prix " + (mode === "mensuel" ? "annuel" : "mensuel"); } }
+    }
+    var parAgent = /^agent/.test(unite), mensuel = /mois$/.test(unite), q = parAgent ? n : 1;
+    var an = q * pu * (mensuel ? 12 : 1);
+    var desc = parAgent ? n + " agent" + (n > 1 ? "s" : "") + " × " + gEuros(pu) + " " + gLib(G_AG_UNITES, unite) : "forfait " + gEuros(pu) + " " + (mensuel ? "par mois" : "par an");
+    return { actif: c.agenda_module === "oui", an: an, pu: pu, q: q, unite: unite, parAgent: parAgent, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc,
+      manque: !pu ? "prix de l'Agenda non renseigné (onglet Tarifs, carte « Module Agenda mairie »)" : parAgent && !n ? "nombre d'agents à renseigner" : "" };
+  }
   // Options cochées d'une fiche : « code:quantité;code:quantité ».
   /* Prix spécial d'une option pour une commune : « code:quantité:prix » dans Clients.options. */
   function gLirePrix(t) { var o = {}; String(t || "").split(";").forEach(function (p) { var x = p.split(":"); if (x[0] && x[2] !== undefined && x[2] !== "") o[x[0].trim()] = gNum(x[2]); }); return o; }
@@ -1245,6 +1272,9 @@
       if (m) { rec += mt * m; l.push([lib, mt * m, "an"]); }
       else { une += mt; l.push([lib, mt, "une"]); }
     });
+    var ag = gAgenda(c);
+    if (ag.actif && ag.an) { rec += ag.an; l.push(["Agenda mairie : " + ag.desc + (ag.mode === "mensuel" ? " (" + gEuros(ag.an / 12) + "/mois)" : ""), ag.an, "an"]); }
+    else if (ag.actif) l.push(["Agenda mairie : " + ag.manque, 0, "an"]);
     var k = 1 - remise / 100;
     var offert = l.reduce(function (s, x) { return s + (x[3] || 0); }, 0);
     return { lignes: l, recurrent: rec * k, uneFois: une * k, remise: remise, brut: rec + une, mode: tp.mode, offert: offert };
@@ -1260,6 +1290,7 @@
       var t = gTarifs("option").filter(function (x) { return x.code === k; })[0], sp = t && Math.abs(pv - gNum(t.prix_ht)) > 0.001;
       el.textContent = "= " + gEuros(q * pv); var sm = pe && pe.parentNode.querySelector("small"); if (sm) sm.innerHTML = sp ? '<b class="gfo-sp">prix spécial</b>' : "modifiable";
     });
+    dessinerAgendaFiche();
     var c = Object.assign({}, gClient(com), lu);
     var p = gProposition(com, c, opts, off);
     $("gf-proposition").innerHTML = p.lignes.length
@@ -1294,9 +1325,38 @@
             + '<span class="gfo-tot" data-tot="' + gEsc(t.code) + '">= ' + gEuros(q * pr) + '</span></div>'
             + '<label class="gfo-off" title="Offerte grâce au parrainage"><input type="checkbox" data-offert="' + gEsc(t.code) + '"' + (off[t.code] ? ' checked' : '') + '><span>🎁 Offerte</span></label></div>';
         }).join("") : '<p class="petit">Aucune option : ajoutez-en dans l\'onglet Tarifs.</p>')
+      + htmlAgendaFiche(c)
       + '<div style="margin-top:10px">' + gChamp("gf-parrain", "Parrainage — commune qui a recommandé celle-ci", c.parrain || "", null, [["", "Aucun parrainage"]].concat(gCommunes().filter(function (x) { return x[0] !== c.commune; })), "cochez ensuite « offerte » sur la ou les options annulées") + '</div>'
       + '<div id="gf-proposition" class="petit" style="margin-top:10px"></div>'
       + '<button class="second" type="button" id="gf-devis" style="margin-top:10px;width:100%">Générer le devis (brouillon) avec ces conditions</button></div>';
+  }
+  function htmlAgendaFiche(c) {
+    var on = c.agenda_module === "oui", cal = c.agenda_calcul || "", neg = cal === "negocie";
+    return '<div id="gf-agenda" style="margin-top:12px;padding:10px 12px;background:#fff;border:1px solid var(--trait);border-radius:9px">'
+      + '<label style="display:flex;gap:10px;align-items:center;margin:0;font-weight:700;color:var(--encre)"><input type="checkbox" id="gf-ag-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 📅 Module Agenda mairie</label>'
+      + '<div id="gf-ag-det" style="display:' + (on ? "block" : "none") + ';margin-top:8px">'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + gChamp("gf-ag-calcul", "Calcul", cal, null, [["", "Par défaut (" + (gAgCalculDefaut() === "agent" ? "par agent" : "forfait") + ")"], ["forfait", "Forfait"], ["agent", "Par agent"], ["negocie", "Prix négocié"]]) + '</div>'
+      + '<div>' + gChamp("gf-ag-mode", "Facturation", c.agenda_mode || "", null, [["", "Par défaut (" + (gAgModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["mensuel", "Au mois"], ["annuel", "À l'année"]]) + '</div></div>'
+      + '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:140px">' + gChamp("gf-ag-agents", "Nombre d'agents (accès à l'agenda)", c.agenda_agents || "", "number") + '</div>'
+      + '<button type="button" class="second" id="gf-ag-compter" style="margin:0 0 4px;padding:8px 10px;font-size:13px;width:auto">Compter les agents</button></div>'
+      + '<div id="gf-ag-neg" style="display:' + (neg ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-ag-prix" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.agenda_prix || "") + '" style="width:100px;margin:0"> € HT '
+      + '<select id="gf-ag-unite" style="flex:1;min-width:150px;margin:0">' + G_AG_UNITES.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.agenda_unite || "forfait_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
+      + '<p class="petit" id="gf-ag-calc" style="margin:6px 0 0"></p></div></div>';
+  }
+  function lireAgendaFiche() {
+    if (!$("gf-ag-on")) return {};
+    var on = $("gf-ag-on").checked, cal = gVal("gf-ag-calcul");
+    return { agenda_module: on ? "oui" : "non", agenda_calcul: cal, agenda_mode: gVal("gf-ag-mode"), agenda_agents: gVal("gf-ag-agents"),
+      agenda_prix: cal === "negocie" ? gVal("gf-ag-prix").replace(",", ".") : "", agenda_unite: cal === "negocie" ? gVal("gf-ag-unite") : "" };
+  }
+  function dessinerAgendaFiche() {
+    if (!$("gf-ag-on")) return;
+    var lu = lireAgendaFiche();
+    $("gf-ag-det").style.display = lu.agenda_module === "oui" ? "block" : "none";
+    $("gf-ag-neg").style.display = lu.agenda_calcul === "negocie" ? "flex" : "none";
+    var ag = gAgenda(lu);
+    $("gf-ag-calc").innerHTML = ag.manque ? '<span style="color:var(--ko)">' + gEsc(ag.manque) + '</span>'
+      : '= <b>' + gEuros(ag.an) + ' HT/an</b>' + (ag.mode === "mensuel" ? ' (soit ' + gEuros(ag.an / 12) + '/mois)' : '') + ' — ' + gEsc(ag.desc) + (ag.source !== "catalogue" ? ' · ' + gEsc(ag.source) : '');
   }
   function lireConditions() {
     var box = $("gf-conditions"), o = [];
@@ -1312,9 +1372,22 @@
     var parrain = gVal("gf-parrain");
     var calcul = gVal("gf-calcul");
     return { mode_facturation: gVal("gf-mode"), remise_pct: gVal("gf-remise"), options: o.join(";"), parrain: parrain, options_offertes: parrain ? off.join(";") : "",
-      calcul_abonnement: calcul, prix_negocie: calcul === "negocie" ? gVal("gf-prixneg").replace(",", ".") : "", unite_negociee: calcul === "negocie" ? gVal("gf-uniteneg") : "" };
+      calcul_abonnement: calcul, prix_negocie: calcul === "negocie" ? gVal("gf-prixneg").replace(",", ".") : "", unite_negociee: calcul === "negocie" ? gVal("gf-uniteneg") : "",
+      agenda_module: lireAgendaFiche().agenda_module, agenda_calcul: lireAgendaFiche().agenda_calcul, agenda_mode: lireAgendaFiche().agenda_mode, agenda_agents: lireAgendaFiche().agenda_agents,
+      agenda_prix: lireAgendaFiche().agenda_prix, agenda_unite: lireAgendaFiche().agenda_unite };
   }
   $("g-fiche").addEventListener("input", function (e) { if (e.target.closest("#gf-conditions")) dessinerConditions(); });
+  /* Nombre d'agents : ceux de la commune qui ont accès à l'agenda (onglet Agents), suspendus exclus. */
+  $("g-fiche").addEventListener("click", function (e) {
+    if (e.target.id !== "gf-ag-compter") return;
+    var b = e.target, com = $("g-commune").value; b.disabled = true; b.textContent = "Comptage…";
+    api("agents", { commune: com }).then(function (j) {
+      var n = (j.agents || []).filter(function (a) { return (!a.actif || a.actif === "oui") && (a.agenda === "oui" || a.agenda === "admin"); }).length;
+      $("gf-ag-agents").value = n; dessinerConditions();
+      msg("msg-fiche", n + " agent" + (n > 1 ? "s ont" : " a") + " accès à l'agenda dans cette commune.", "ok");
+    }).catch(function (er) { msg("msg-fiche", "Comptage impossible : " + er.message + " (commune pas encore déployée ?)", "ko"); })
+      .then(function () { b.disabled = false; b.textContent = "Compter les agents"; });
+  });
   $("g-fiche").addEventListener("change", function (e) { if (e.target.closest("#gf-conditions")) dessinerConditions(); });
 
   /* ——— Déploiement depuis la fiche : ouvre « Créer » pré-rempli et lance la recherche de la commune ——— */
@@ -1343,6 +1416,16 @@
     + '<label for="gt-calcul"><b>Calcul de l\'abonnement</b></label><select id="gt-calcul"><option value="point">Prix unique par point (catalogue ci-dessous)</option><option value="tranches">Par tranches de nombre de points</option></select>'
     + '<p class="petit">Chaque commune peut avoir son propre mode et un taux de remise commerciale : dans sa fiche (onglet Clients), bloc « Conditions commerciales ».</p>'
     + '<button class="principal" id="gt-mode-ok" type="button">Enregistrer</button><div class="msg" id="msg-tarifs-base"></div></div>'
+    + '<div class="carte" id="gag-carte"><h2>📅 Module Agenda mairie</h2>'
+    + '<p class="petit">Agenda partagé des élus et de la mairie, vendu à part ou avec le suivi des points. Deux façons de le facturer : un <b>forfait</b> pour la commune, ou un <b>prix par agent</b> qui a accès à l\'agenda ; au mois ou à l\'année. Prix HT. Chaque commune peut choisir autrement dans sa fiche (onglet Clients).</p>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="gag-calcul"><b>Calcul par défaut</b></label><select id="gag-calcul"><option value="forfait">Forfait par commune</option><option value="agent">Prix par agent</option></select></div>'
+    + '<div><label for="gag-mode"><b>Facturation par défaut</b></label><select id="gag-mode"><option value="mensuel">Au mois</option><option value="annuel">À l\'année</option></select></div></div>'
+    + '<table class="dns" style="margin-top:10px"><tr><th style="text-align:left"></th><th>Par mois</th><th>Par an</th></tr>'
+    + '<tr><td><b>Forfait</b> (commune)</td><td><input type="number" min="0" step="0.01" id="gag-forfait_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gag-forfait_an" style="width:110px;margin:0"> €</td></tr>'
+    + '<tr><td><b>Par agent</b></td><td><input type="number" min="0" step="0.01" id="gag-agent_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gag-agent_an" style="width:110px;margin:0"> €</td></tr></table>'
+    + '<p class="petit" style="margin:6px 0 0">Laissez une case vide pour la déduire de l\'autre (prix par an = 12 × prix par mois). Un prix annuel plus bas que 12 mensualités fait une remise pour l\'engagement à l\'année.</p>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gag-sim" value="10" style="width:70px;margin:0"><span class="petit">agents :</span></div><div id="gag-simul" class="petit" style="margin-top:4px"></div>'
+    + '<button class="principal" id="gag-ok" type="button">Enregistrer le module Agenda</button><div class="msg" id="msg-agenda-tarif"></div></div>'
     + '<div class="carte"><h2>Tarif par tranches <button class="second" id="gtr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></h2>'
     + '<p class="petit">Utilisé si « Calcul de l\'abonnement » est sur « Par tranches ». Exemple : de 1 à 3 points, 150 € par point et par an ; de 4 à 10, 120 € ; de 11 et plus (« à » vide), 100 €. Prix HT.</p>'
     + '<div id="gtr-liste" class="petit">—</div><div class="msg" id="msg-tranches"></div></div>'
@@ -1350,8 +1433,41 @@
     + '<p class="petit">Abonnement par point (à l\'année ou au mois) et options proposées dans les devis : installation, formation, maintenance… Prix HT. Le tableau est aussi dans l\'onglet « Tarifs » du classeur commun.</p>'
     + '<div id="gt-liste" class="petit">—</div><div id="gt-form" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--trait)" hidden></div><div class="msg" id="msg-tarifs"></div></div></section>');
   var GT = null;
+  function dessinerTarifsAgenda() {
+    if (!$("gag-carte")) return;
+    $("gag-calcul").value = gAgCalculDefaut(); $("gag-mode").value = gAgModeDefaut();
+    Object.keys(G_AG_CODES).forEach(function (u) { var t = (G.Tarifs || []).filter(function (x) { return x.code === G_AG_CODES[u]; })[0]; $("gag-" + u).value = t && gNum(t.prix_ht) ? String(gNum(t.prix_ht)) : ""; });
+    simulerAgenda();
+  }
+  function simulerAgenda() {
+    var n = Math.max(1, Math.round(gNum($("gag-sim").value) || 1)), v = function (u) { return gNum($("gag-" + u).value); };
+    var lig = [["Forfait", v("forfait_mois"), v("forfait_an"), 1], ["Par agent", v("agent_mois") * n, v("agent_an") * n, n]].map(function (x) {
+      var mois = x[1] || (x[2] ? x[2] / 12 : 0), an = x[2] || (x[1] ? x[1] * 12 : 0);
+      if (!mois && !an) return '<div>' + x[0] + ' : <span style="color:var(--ko)">prix à définir</span></div>';
+      return '<div>' + x[0] + ' : facturé au mois <b>' + gEuros(mois) + '</b>/mois (' + gEuros(mois * 12) + '/an) · à l\'année <b>' + gEuros(an) + '</b>/an'
+        + (x[1] && x[2] && x[1] * 12 > x[2] ? ' <span style="color:var(--ok, #2E7D4F)">(−' + Math.round((1 - x[2] / (x[1] * 12)) * 100) + ' % à l\'année)</span>' : '') + '</div>';
+    });
+    $("gag-simul").innerHTML = lig.join("");
+  }
+  $("gag-carte").addEventListener("input", simulerAgenda);
+  $("gag-ok").addEventListener("click", function () {
+    var b = $("gag-ok"); b.disabled = true; msg("msg-agenda-tarif", "Enregistrement…");
+    var ordre = { forfait_mois: 20, forfait_an: 21, agent_mois: 22, agent_an: 23 };
+    var envois = [
+      function () { return api("gestion", { op: "enregistrer", onglet: "Emetteur", valeurs: { cle: "agenda_calcul_defaut", valeur: $("gag-calcul").value, description: "Agenda mairie : forfait ou agent (prix par agent), calcul par défaut" } }); },
+      function () { return api("gestion", { op: "enregistrer", onglet: "Emetteur", valeurs: { cle: "agenda_mode_defaut", valeur: $("gag-mode").value, description: "Agenda mairie : mensuel ou annuel, facturation par défaut" } }); }
+    ].concat(Object.keys(G_AG_CODES).map(function (u) { return function () {
+      return api("gestion", { op: "enregistrer", onglet: "Tarifs", valeurs: { code: G_AG_CODES[u], libelle: G_AG_LIB[u], categorie: "agenda", unite: u, prix_ht: String(gNum($("gag-" + u).value) || ""), actif: "oui", ordre: String(ordre[u]), description: "Module Agenda mairie" } });
+    }; }));
+    envois.reduce(function (p, f) { return p.then(f); }, Promise.resolve())
+      .then(function () { return chargerGestion(true); })
+      .then(function () { msg("msg-agenda-tarif", "Module Agenda enregistré : il est proposé dans les fiches des communes et dans les devis.", "ok"); })
+      .catch(function (e) { msg("msg-agenda-tarif", e.message, "ko"); })
+      .then(function () { b.disabled = false; });
+  });
   function dessinerTarifs() {
     if (!$("gt-liste") || !G) return;
+    dessinerTarifsAgenda();
     $("gt-mode").value = gModeDefaut();
     $("gt-calcul").value = gReglage("calcul_abonnement") === "tranches" ? "tranches" : "point";
     dessinerTranches();
@@ -1492,13 +1608,21 @@
       if (off[t.code]) lignes.push({ designation: "Parrainage" + (c.parrain ? " de " + gNomCommune(c.parrain) : "") + " : " + t.libelle + " offerte", site_code: "", quantite: 1, prix_unitaire_ht: r2(-q * pu) });
       else payant += q * pu;
     });
+    var ag = gAgenda(c), avecAgenda = ag.actif && ag.an;
+    if (ag.actif && !ag.an) throw new Error("Agenda mairie : " + ag.manque);
+    if (avecAgenda) {
+      var m12 = /mois$/.test(ag.unite) ? 12 : 1;
+      lignes.push({ designation: "Module Agenda mairie — 1re année — " + ag.desc + (m12 > 1 ? " (12 mois)" : ""), site_code: "", quantite: ag.q, prix_unitaire_ht: r2(ag.pu * m12) });
+      payant += ag.an;
+    }
     var remise = Math.min(100, Math.max(0, gNum(lu.remise_pct)));
     if (remise && payant) lignes.push({ designation: "Remise commerciale " + remise + " %", site_code: "", quantite: 1, prix_unitaire_ht: r2(-payant * remise / 100) });
     if (!lignes.length) throw new Error("rien à chiffrer : renseignez les prix (onglet Tarifs) et cochez des options");
     var nf = document.querySelector('nav button[data-onglet="factu"]'); if (nf) nf.click();
     ouvrirDoc("devis", "");
     $("gd-commune").value = com;
-    $("gd-objet").value = "Suivi des points de collecte (PAV) — " + nom;
+    var avecPav = pt.points && ab.brut;
+    $("gd-objet").value = (avecPav ? "Suivi des points de collecte (PAV)" + (avecAgenda ? " et Agenda mairie" : "") : avecAgenda ? "Agenda mairie" : "Suivi des points de collecte (PAV)") + " — " + nom;
     G_DOC.lignes = lignes; dessinerLignes();
     msg("msg-doc", "Devis préparé depuis la fiche : vérifiez les lignes puis cliquez « Enregistrer ».", "info");
     var ht = lignes.reduce(function (s, l) { return s + l.quantite * l.prix_unitaire_ht; }, 0);
@@ -2332,9 +2456,30 @@
   $("g-doc-ligne").insertAdjacentHTML("afterend", '<div class="gd-outils" id="gd-outils">'
     + '<select id="gd-cat" aria-label="Ajouter une ligne du catalogue"><option value="">+ Ligne du catalogue…</option></select>'
     + '<button type="button" class="second" id="gd-remise">+ Remise %</button>'
-    + '<button type="button" class="second" id="gd-offert">+ Option offerte (parrainage)</button></div>');
+    + '<button type="button" class="second" id="gd-offert">+ Option offerte (parrainage)</button>'
+    + '<button type="button" class="second" id="gd-agenda">+ 📅 Agenda mairie</button></div>');
+  /* Ligne Agenda mairie selon les conditions de la commune : devis = 1re année ; facture = un mois (facturation au mois) ou un an. */
+  $("gd-agenda").addEventListener("click", function () {
+    if (!G_DOC) return;
+    var com = gVal("gd-commune"); if (!com) { msg("msg-doc", "Choisissez d'abord la commune.", "ko"); return; }
+    var ag = gAgenda(Object.assign({}, gClient(com), { agenda_module: "oui" }));
+    if (ag.manque) { msg("msg-doc", "Agenda mairie : " + ag.manque + " (fiche de la commune, bloc « Module Agenda mairie »).", "ko"); return; }
+    lireLignesSaisies();
+    G_DOC.lignes = G_DOC.lignes.filter(function (l) { return String(l.designation || "").trim() || Number(l.prix_unitaire_ht); });
+    var r2 = function (n) { return Math.round(n * 100) / 100; }, mensuel = /mois$/.test(ag.unite);
+    if (G_DOC.type === "facture" && mensuel) {
+      var d0 = gVal("gd-pdeb") || new Date().toISOString().slice(0, 10), d = new Date(d0 + "T12:00:00"), f = new Date(d); f.setMonth(f.getMonth() + 1); f.setDate(f.getDate() - 1);
+      var mois = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+      G_DOC.lignes.push({ designation: "Module Agenda mairie — " + mois + " — " + ag.desc, site_code: "", quantite: ag.q, prix_unitaire_ht: r2(ag.pu), periode_debut: d0, periode_fin: f.toISOString().slice(0, 10) });
+    } else {
+      var m12 = mensuel ? 12 : 1;
+      G_DOC.lignes.push({ designation: "Module Agenda mairie — " + (G_DOC.type === "facture" ? "12 mois" : "1re année") + " — " + ag.desc + (m12 > 1 ? " (12 mois)" : ""), site_code: "", quantite: ag.q, prix_unitaire_ht: r2(ag.pu * m12) });
+    }
+    dessinerLignes();
+    msg("msg-doc", "Ligne Agenda mairie ajoutée (" + ag.desc + ").", "ok");
+  });
   function catalogue() { return (G.Tarifs || []).filter(function (t) { return t.categorie !== "tranche" && t.actif !== "non"; }).sort(function (a, b) { return (Number(a.ordre) || 0) - (Number(b.ordre) || 0); }); }
-  function libUnite(u) { return ({ point_an: "par point et par an", point_mois: "par point et par mois", forfait_an: "forfait annuel", forfait_mois: "forfait mensuel", forfait: "forfait", unite: "l'unité" })[u] || (u || ""); }
+  function libUnite(u) { return ({ point_an: "par point et par an", point_mois: "par point et par mois", forfait_an: "forfait annuel", forfait_mois: "forfait mensuel", forfait: "forfait", unite: "l'unité", agent_an: "par agent et par an", agent_mois: "par agent et par mois" })[u] || (u || ""); }
   function remplirCatalogue() {
     var s = $("gd-cat"); if (!s) return;
     s.innerHTML = '<option value="">+ Ligne du catalogue…</option>' + catalogue().map(function (t) { return '<option value="' + gEsc(t.code) + '">' + gEsc(t.libelle) + ' — ' + gEuros(t.prix_ht) + ' HT ' + gEsc(libUnite(t.unite)) + '</option>'; }).join("");
