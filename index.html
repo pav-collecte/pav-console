@@ -705,10 +705,25 @@
       (window.PAV_SIGNATURE ? window.PAV_SIGNATURE() : Promise.resolve(null)).catch(function () { return null; }).then(function (sig) {
         var m = mailAcces(ag, com, mod, sig);
         panneau.innerHTML = '<div class="petit" style="margin:0 0 6px"><b>Mail prêt à envoyer</b> — envoyé d\'ici, il arrive tel quel (icône, bouton, signature), sur téléphone comme sur ordinateur.</div>'
-          + '<div style="border:1px solid var(--trait);border-radius:10px;background:#fff;padding:14px;max-height:420px;overflow:auto">' + m.html + '</div>'
+          + '<div class="mail-ed" contenteditable="true" spellcheck="true" title="Cliquez dans le mail pour le corriger" style="border:1px dashed #C9B98F;border-radius:10px;background:#fff;padding:14px;max-height:480px;overflow:auto;outline:none;cursor:text">' + m.html + '</div>'
           + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>'
           + (sig && (sig.nom || sig.logo) ? '' : '<p class="petit" style="margin:6px 0 0">Pas de signature : réglez-la dans Gestion → Émetteur (signature_nom, signature_fonction, signature_logo…).</p>');
-        var bar = panneau.children[2];
+        var bar = panneau.children[2], ed = panneau.querySelector(".mail-ed");
+        /* Corps modifiable : ce qui est envoyé ou copié, c'est le mail tel qu'il est à l'écran. */
+        var aide = document.createElement("div"); aide.className = "petit"; aide.style.cssText = "flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 2px";
+        aide.innerHTML = "<span>✏️ Cliquez dans le mail pour corriger le texte avant l'envoi.</span>";
+        var br = document.createElement("button"); br.type = "button"; br.className = "second"; br.style.cssText = "width:auto;margin:0;padding:4px 10px;font-size:12px"; br.textContent = "↺ Texte d'origine";
+        br.addEventListener("click", function () { ed.innerHTML = m.html; });
+        aide.appendChild(br); bar.appendChild(aide);
+        var io = document.createElement("input"); io.type = "text"; io.value = m.sujet; io.maxLength = 200; io.setAttribute("aria-label", "Objet du mail");
+        io.style.cssText = "flex-basis:100%;margin:0"; ed.parentNode.insertBefore(io, ed);
+        var lo = document.createElement("div"); lo.className = "petit"; lo.style.margin = "0 0 3px"; lo.innerHTML = "<b>Objet</b>"; ed.parentNode.insertBefore(lo, io);
+        io.style.marginBottom = "8px";
+        var actuel = function () {
+          var html = ed.innerHTML;
+          var texte = (ed.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+          return { html: html, texte: texte.length >= 10 ? texte : m.texte };
+        };
         /* Envoi direct par la console (Gmail du compte d'envoi) : le seul moyen d'avoir le mail mis en forme depuis un téléphone. */
         var envoi = document.createElement("div"); envoi.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%";
         var ia = document.createElement("input"); ia.type = "email"; ia.placeholder = "E-mail de " + (ag.nom || "la personne"); ia.value = ag.email || ag.mail || "";
@@ -719,25 +734,26 @@
           var a = ia.value.trim();
           if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(a)) { me.style.color = "var(--ko)"; me.textContent = "Indiquez une adresse e-mail valide."; ia.focus(); return; }
           be.disabled = true; me.style.color = ""; me.textContent = "Envoi…";
-          api("envoyer-mail", { type: "acces", a: a, objet: m.sujet, message: m.texte, html: m.html, expediteur: (sig && sig.nom) || "", noteRecap: "Accès " + NOM_MODULE[mod] + " de " + (ag.nom || ag.code) })
+          var cur = actuel();
+          api("envoyer-mail", { type: "acces", a: a, objet: io.value.trim() || m.sujet, message: cur.texte, html: cur.html, expediteur: (sig && sig.nom) || "", noteRecap: "Accès " + NOM_MODULE[mod] + " de " + (ag.nom || ag.code) })
             .then(function (j) { me.style.color = "var(--ok, #2E7D4F)"; me.textContent = "✓ Mail envoyé à " + a + (j && j.compte ? " (depuis " + j.compte + ")" : "") + "."; be.textContent = "Renvoyer"; be.disabled = false; })
             .catch(function (er) { me.style.color = "var(--ko)"; me.textContent = er.message || "Envoi impossible."; be.disabled = false; });
         });
         envoi.appendChild(ia); envoi.appendChild(be); envoi.appendChild(me); bar.appendChild(envoi);
         var bc = document.createElement("button"); bc.type = "button"; bc.className = "second"; bc.style.cssText = "width:auto;margin:0;padding:8px 14px"; bc.textContent = "📋 Copier le mail"; bc.dataset.l = bc.textContent;
-        bc.addEventListener("click", function () { copierHtml(m.html, m.texte, bc); });
+        bc.addEventListener("click", function () { var cur = actuel(); copierHtml(cur.html, cur.texte, bc); });
         var bg = document.createElement("a"); bg.className = "second"; bg.target = "_blank"; bg.rel = "noopener";
         bg.style.cssText = "display:inline-flex;align-items:center;padding:8px 14px;border-radius:9px;text-decoration:none;font-size:14px";
-        bg.href = "https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(m.sujet); bg.textContent = "✉️ Nouveau mail Gmail (objet rempli)";
+        bg.href = "https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(m.sujet); bg.addEventListener("click", function () { bg.href = "https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(io.value.trim() || m.sujet); }); bg.textContent = "✉️ Nouveau mail Gmail (objet rempli)";
         bg.title = "Ouvre un nouveau mail avec l'objet ; collez ensuite le corps copié";
         bar.appendChild(bc); bar.appendChild(bg);
         if (navigator.share) {
           var bp = document.createElement("button"); bp.type = "button"; bp.className = "second"; bp.style.cssText = "width:auto;margin:0;padding:8px 14px"; bp.textContent = "Partager (SMS, WhatsApp…)";
-          bp.addEventListener("click", function () { navigator.share({ title: m.sujet, text: m.texte }).catch(function () {}); });
+          bp.addEventListener("click", function () { navigator.share({ title: m.sujet, text: actuel().texte }).catch(function () {}); });
           bar.appendChild(bp);
         }
         var bt = document.createElement("button"); bt.type = "button"; bt.className = "second"; bt.style.cssText = "width:auto;margin:0;padding:8px 14px"; bt.textContent = "Copier en texte simple"; bt.dataset.l = bt.textContent;
-        bt.addEventListener("click", function () { copier(m.texte, bt); });
+        bt.addEventListener("click", function () { copier(actuel().texte, bt); });
         bar.appendChild(bt);
       });
     });
