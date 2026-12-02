@@ -415,7 +415,19 @@
     ["alertes_defaut", "pav.collecte@gmail.com", "Réglage : e-mail des alertes proposé à la création d'une commune quand aucune adresse locale de la mairie n'est trouvée"],
     ["qr_mention_entete", "Confidentiel", "Réglage : mention encadrée en tête du PDF des QR d'accès (vide = aucune)"],
     ["qr_mention_pied", "Codes d'accès personnels — à remettre à chaque agent, à ne pas diffuser ni photocopier.", "Réglage : mention en bas de chaque page du PDF des QR d'accès (vide = aucune)"],
-    ["qr_mot_de_passe", "oui", "Réglage : PDF des QR d'accès protégé par mot de passe par défaut (oui / non)"]];
+    ["qr_mot_de_passe", "oui", "Réglage : PDF des QR d'accès protégé par mot de passe par défaut (oui / non)"],
+    ["signature_nom", "Laurent Duc", "Signature des mails : nom"],
+    ["signature_fonction", "Conseiller délégué", "Signature des mails : fonction"],
+    ["signature_commune", "Mairie d'Albon", "Signature des mails : collectivité (vide = aucune)"],
+    ["signature_contact", "", "Signature des mails : téléphone ou e-mail (vide = aucun)"],
+    ["signature_logo", "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491153305673734015-300x300.jpg", "Signature des mails : adresse (https://…) de l'image du logo"]];
+  /* Signature des mails d'accès (réglages communs, onglet Emetteur) : lue sans attendre l'onglet Gestion. */
+  var G_SIG = null;
+  window.PAV_SIGNATURE = function () {
+    var lire = function () { return { nom: gReglage("signature_nom"), fonction: gReglage("signature_fonction"), commune: gReglage("signature_commune"), contact: gReglage("signature_contact"), logo: gReglage("signature_logo") }; };
+    if (G) return Promise.resolve(lire());
+    return G_SIG || (G_SIG = api("gestion", { op: "lire" }).then(function (j) { if (!G) { G = j.donnees || {}; } return lire(); }, function (e) { G_SIG = null; throw e; }));
+  };
   function gReglage(cle) {
     var l = ((G && G.Emetteur) || []).filter(function (p) { return p.cle === cle; })[0], d = G_REGLAGES.filter(function (r) { return r[0] === cle; })[0];
     var v = l && l.valeur && !/^À REMPLIR/i.test(l.valeur) ? l.valeur : "";
