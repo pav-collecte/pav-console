@@ -634,7 +634,7 @@
   function messageAcces(ag, com, mod) {
     var site = siteCommune(com), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
     var nomC = c ? (c.nom || c.commune) : com, lien = mod === "agenda" ? lienModule("agenda", com, ag.code) : lienCode(site, ag.code);
-    if (mod === "agenda") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'agenda de la mairie de " + nomC + " :\n" + lien
+    if (mod === "agenda") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'agenda partagé de l'équipe :\n" + lien
       + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'agenda à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'agenda te le redemande : " + ag.code
       + "\n\nCe lien est personnel : ne le transfère pas." };
     return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'application de tournée des points de collecte de " + nomC + " :\n" + lien
@@ -656,14 +656,14 @@
       + '<p style="margin:0 0 14px">' + (ico ? '<img src="' + echapH(ico) + '" width="56" height="56" alt="" style="width:56px;height:56px;border-radius:12px;vertical-align:middle;margin-right:10px">' : '')
       + '<b style="font-size:18px;vertical-align:middle">' + echapH(titre) + '</b></p>'
       + '<p style="margin:0 0 12px">Bonjour' + (ag.nom ? " " + echapH(ag.nom) : "") + ',</p>'
-      + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (ag2 ? "à l'agenda de la mairie" : "à l'application de tournée des points de collecte") + ' ' + echapH(deNom(nomC)) + ' :</p>'
+      + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (ag2 ? "à l'agenda partagé de l'équipe" : "à l'application de tournée des points de collecte " + echapH(deNom(nomC))) + ' :</p>'
       + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:' + coul + ';color:' + encre + ';padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">' + (ag2 ? "📅 Ouvrir l'agenda" : "♻️ Ouvrir l'appli Collecte") + '</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
       + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
     var t = m.texte.replace(/\n\nCe lien est personnel : ne le transfère pas\.$/, "\n\nCe lien est personnel : ne le transfère pas.") + signatureTexte(sig);
-    return { sujet: (ag2 ? "Votre accès à l'agenda de la mairie " : "Votre accès à l'appli Collecte ") + deNom(nomC), html: h, texte: t, lien: m.lien };
+    return { sujet: ag2 ? "Votre accès à l'agenda partagé de l'équipe" : "Votre accès à l'appli Collecte " + deNom(nomC), html: h, texte: t, lien: m.lien };
   }
   function signatureHtml(sig) {
     if (!sig || !(sig.nom || sig.fonction || sig.logo)) return "";
