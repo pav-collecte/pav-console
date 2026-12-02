@@ -19,7 +19,8 @@
   /* Réglages : mêmes clés dans Agenda_Defauts (commun) et Agenda_Parametres (commune). */
   var VUES = [["mois", "Mois"], ["semaine", "Semaine"], ["jour", "Jour"], ["liste", "À venir"]];
   var PARAMS = [
-    { k: "couleur", lib: "Couleur principale", type: "couleur" },
+    { k: "couleur", lib: "Couleur principale (boutons, éléments mis en avant)", type: "couleur" },
+    { k: "couleur_cadre", lib: "Couleur du pourtour de l'appli (barres du téléphone et de la fenêtre)", type: "couleur", defaut: "#E8B000" },
     { k: "vue_bureau", lib: "Vue à l'ouverture sur ordinateur", type: "choix", opts: VUES },
     { k: "vue_mobile", lib: "Vue à l'ouverture sur téléphone", type: "choix", opts: VUES },
     { k: "heure_debut", lib: "Heure proposée pour un nouvel événement", type: "heure" },
@@ -150,9 +151,9 @@
       + '<button class="principal" type="button" data-agm="dep-ok" style="margin-top:10px">Déployer</button></div>';
   }
   function valeurDefaut(k) {
-    var v = (AG.defauts || {})[k];
-    if (v == null || v === "") return "";
     var p = PARAMS.concat(PARAMS_COMMUNS).filter(function (x) { return x.k === k; })[0];
+    var v = (AG.defauts || {})[k]; if ((v == null || v === "") && p && p.defaut) v = p.defaut;
+    if (v == null || v === "") return "";
     if (p && p.opts) { var o = p.opts.filter(function (x) { return x[0] === v; })[0]; if (o) return o[1]; }
     return String(v);
   }
@@ -162,7 +163,7 @@
     var lib = '<label><b>' + esc(p.lib) + '</b>' + (!communs ? ' <span class="agm-def">— ' + (def ? "par défaut : " + esc(p.type === "lignes" ? def.split(/\s*;\s*|\n/).filter(Boolean).join(", ") : def) : "pas de valeur par défaut") + '</span>' : '') + '</label>';
     if (p.type === "choix") return lib + '<select data-k="' + p.k + '">' + (communs ? "" : '<option value="">Par défaut</option>') + p.opts.map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>';
     if (p.type === "couleur") return lib + '<div style="display:flex;gap:10px;align-items:center">' + (communs ? "" : '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-kdef="' + p.k + '"' + (v ? "" : " checked") + ' style="width:18px;height:18px"> Par défaut</label>')
-      + '<input type="color" data-k="' + p.k + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v) ? v : (/^#[0-9a-f]{6}$/i.test((AG.defauts || {}).couleur || "") ? AG.defauts.couleur : "#1F3A2E")) + '" style="width:56px;height:36px;padding:2px"' + (v || communs ? "" : " disabled") + '></div>';
+      + '<input type="color" data-k="' + p.k + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v) ? v : (/^#[0-9a-f]{6}$/i.test((AG.defauts || {})[p.k] || "") ? AG.defauts[p.k] : (p.defaut || "#1F3A2E"))) + '" style="width:56px;height:36px;padding:2px"' + (v || communs ? "" : " disabled") + '></div>';
     if (p.type === "lignes") return lib + '<textarea data-k="' + p.k + '" placeholder="' + (communs ? "" : "Vide : valeur par défaut") + '">' + esc(v.split(/\s*;\s*/).filter(Boolean).join("\n")) + '</textarea>';
     return lib + '<input type="' + (p.type === "heure" ? "time" : p.type === "nombre" ? "number" : "text") + '" data-k="' + p.k + '" value="' + esc(v) + '"' + (p.type === "nombre" ? ' min="5" step="5"' : "") + '>';
   }
