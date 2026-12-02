@@ -163,7 +163,7 @@
     var lib = '<label><b>' + esc(p.lib) + '</b>' + (!communs ? ' <span class="agm-def">— ' + (def ? "par défaut : " + esc(p.type === "lignes" ? def.split(/\s*;\s*|\n/).filter(Boolean).join(", ") : def) : "pas de valeur par défaut") + '</span>' : '') + '</label>';
     if (p.type === "choix") return lib + '<select data-k="' + p.k + '">' + (communs ? "" : '<option value="">Par défaut</option>') + p.opts.map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>';
     if (p.type === "couleur") return lib + '<div style="display:flex;gap:10px;align-items:center">' + (communs ? "" : '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-kdef="' + p.k + '"' + (v ? "" : " checked") + ' style="width:18px;height:18px"> Par défaut</label>')
-      + '<input type="color" data-k="' + p.k + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v) ? v : (/^#[0-9a-f]{6}$/i.test((AG.defauts || {})[p.k] || "") ? AG.defauts[p.k] : (p.defaut || "#1F3A2E"))) + '" style="width:56px;height:36px;padding:2px"' + (v || communs ? "" : " disabled") + '></div>';
+      + '<input type="color" data-k="' + p.k + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v) ? v : (/^#[0-9a-f]{6}$/i.test((AG.defauts || {})[p.k] || "") ? AG.defauts[p.k] : (p.defaut || "#1F3A2E"))) + '" data-defv="' + esc(/^#[0-9a-f]{6}$/i.test((AG.defauts || {})[p.k] || "") ? AG.defauts[p.k] : (p.defaut || "#1F3A2E")) + '" style="width:64px;height:40px;padding:2px;cursor:pointer"></div>';
     if (p.type === "lignes") return lib + '<textarea data-k="' + p.k + '" placeholder="' + (communs ? "" : "Vide : valeur par défaut") + '">' + esc(v.split(/\s*;\s*/).filter(Boolean).join("\n")) + '</textarea>';
     return lib + '<input type="' + (p.type === "heure" ? "time" : p.type === "nombre" ? "number" : "text") + '" data-k="' + p.k + '" value="' + esc(v) + '"' + (p.type === "nombre" ? ' min="5" step="5"' : "") + '>';
   }
@@ -319,8 +319,17 @@
   /* ── Actions ────────────────────────────────────────────────────────────── */
   $("agm-recharger").addEventListener("click", function () { dire("Chargement…"); charger(true).then(function () { PAV.cacher && PAV.cacher("agm-msg"); dessiner(); }); });
   $("agm-choix").addEventListener("change", function () { REGL = this.value; dessinerReglages(); });
-  /* Case « Par défaut » d'une couleur : désactive le sélecteur de couleur. */
-  $("agm-regl").addEventListener("change", function (e) { if (e.target.dataset.kdef) { var c = e.target.closest(".agm-p").querySelector('[data-k="' + e.target.dataset.kdef + '"]'); if (c) c.disabled = e.target.checked; } });
+  /* Couleurs : le sélecteur est toujours utilisable. Choisir une couleur décoche « Par défaut » ;
+     cocher « Par défaut » remet la couleur par défaut. */
+  function couleurChoisie(e) {
+    var el = e.target, pan = el.closest(".agm-p"); if (!pan) return;
+    if (el.type === "color" && el.dataset.k) { var d = pan.querySelector('[data-kdef="' + el.dataset.k + '"]'); if (d) d.checked = false; }
+  }
+  $("agm-regl").addEventListener("input", couleurChoisie);
+  $("agm-regl").addEventListener("change", function (e) {
+    couleurChoisie(e);
+    if (e.target.dataset.kdef && e.target.checked) { var c = e.target.closest(".agm-p").querySelector('[data-k="' + e.target.dataset.kdef + '"]'); if (c && c.dataset.defv) c.value = c.dataset.defv; }
+  });
   $("agm-regl").addEventListener("click", function (e) {
     var bt = e.target.closest("[data-agm]"); if (!bt) return;
     var pan = bt.closest(".agm-p");
