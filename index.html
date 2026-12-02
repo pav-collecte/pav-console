@@ -648,7 +648,7 @@
   function mailAcces(ag, com, mod, sig) {
     var m = messageAcces(ag, com, mod), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
     var ag2 = mod === "agenda", ico = iconeModule(mod, com), coul = ag2 ? "#1F3A2E" : "#E8B000", encre = ag2 ? "#FFFFFF" : "#1A1F1C";
-    var titre = ag2 ? "Agenda de la mairie " + deNom(nomC) : "Collecte — points d'apport volontaire " + deNom(nomC);
+    var titre = ag2 ? "Agenda partagé de l'équipe" : "Collecte — points d'apport volontaire " + deNom(nomC);
     var etapes = ag2 ? ["Ouvrez le bouton ci-dessus (téléphone ou ordinateur) : votre code est déjà enregistré.", "Sur téléphone, ajoutez l'agenda à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »)."]
       : ["Ouvrez le bouton ci-dessus sur votre téléphone : votre code est déjà enregistré.", "Ajoutez l'appli à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »).", "Autorisez la localisation et l'appareil photo quand l'appli le demande."];
     var F = "font-family:Arial,Helvetica,sans-serif;";
