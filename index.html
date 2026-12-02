@@ -644,38 +644,35 @@
   /* Mail d'accès mis en forme : icône de l'appli, bouton, étapes, code, signature (réglages communs de la console). */
   function echapH(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
   function iconeModule(mod, com) { var b = mod === "agenda" ? (PAV.agendaSite ? PAV.agendaSite(com) : "") : siteCommune(com); return b ? String(b).replace(/\/+$/, "") + "/icon-192.png" : ""; }
+  function deNom(n) { return /^[aeiouyhâàéèêëîïôûü]/i.test(n) ? "d'" + n : "de " + n; }
   function mailAcces(ag, com, mod, sig) {
     var m = messageAcces(ag, com, mod), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
     var ag2 = mod === "agenda", ico = iconeModule(mod, com), coul = ag2 ? "#1F3A2E" : "#E8B000", encre = ag2 ? "#FFFFFF" : "#1A1F1C";
-    var titre = ag2 ? "Agenda de la mairie de " + nomC : "Collecte — points d'apport volontaire de " + nomC;
+    var titre = ag2 ? "Agenda de la mairie " + deNom(nomC) : "Collecte — points d'apport volontaire " + deNom(nomC);
     var etapes = ag2 ? ["Ouvrez le bouton ci-dessus (téléphone ou ordinateur) : votre code est déjà enregistré.", "Sur téléphone, ajoutez l'agenda à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »)."]
       : ["Ouvrez le bouton ci-dessus sur votre téléphone : votre code est déjà enregistré.", "Ajoutez l'appli à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »).", "Autorisez la localisation et l'appareil photo quand l'appli le demande."];
     var F = "font-family:Arial,Helvetica,sans-serif;";
     var h = '<div style="' + F + 'font-size:14px;line-height:1.5;color:#1A1F1C;max-width:560px">'
-      + '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 14px"><tr>'
-      + (ico ? '<td style="padding:0 14px 0 0;vertical-align:middle"><img src="' + echapH(ico) + '" width="64" height="64" alt="" style="display:block;width:64px;height:64px;border-radius:14px"></td>' : '')
-      + '<td style="vertical-align:middle"><div style="' + F + 'font-size:18px;font-weight:bold;color:#1A1F1C">' + echapH(titre) + '</div><div style="' + F + 'font-size:13px;color:#6A716B">Votre accès personnel</div></td></tr></table>'
+      + '<p style="margin:0 0 14px">' + (ico ? '<img src="' + echapH(ico) + '" width="56" height="56" alt="" style="width:56px;height:56px;border-radius:12px;vertical-align:middle;margin-right:10px">' : '')
+      + '<b style="font-size:18px;vertical-align:middle">' + echapH(titre) + '</b></p>'
       + '<p style="margin:0 0 12px">Bonjour' + (ag.nom ? " " + echapH(ag.nom) : "") + ',</p>'
-      + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (ag2 ? "à l'agenda de la mairie" : "à l'application de tournée des points de collecte") + ' de ' + echapH(nomC) + ' :</p>'
+      + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (ag2 ? "à l'agenda de la mairie" : "à l'application de tournée des points de collecte") + ' ' + echapH(deNom(nomC)) + ' :</p>'
       + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:' + coul + ';color:' + encre + ';padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">' + (ag2 ? "📅 Ouvrir l'agenda" : "♻️ Ouvrir l'appli Collecte") + '</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
       + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
     var t = m.texte.replace(/\n\nCe lien est personnel : ne le transfère pas\.$/, "\n\nCe lien est personnel : ne le transfère pas.") + signatureTexte(sig);
-    return { sujet: (ag2 ? "Votre accès à l'agenda de la mairie de " : "Votre accès à l'appli Collecte de ") + nomC, html: h, texte: t, lien: m.lien };
+    return { sujet: (ag2 ? "Votre accès à l'agenda de la mairie " : "Votre accès à l'appli Collecte ") + deNom(nomC), html: h, texte: t, lien: m.lien };
   }
   function signatureHtml(sig) {
     if (!sig || !(sig.nom || sig.fonction || sig.logo)) return "";
     var F = "font-family:Arial,Helvetica,sans-serif;";
-    return '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-top:1px solid #E2DED5;padding-top:12px;margin-top:6px"><tr>'
-      + (sig.logo ? '<td style="padding:12px 14px 0 0;vertical-align:middle"><img src="' + echapH(sig.logo) + '" width="72" alt="' + echapH(sig.commune || "") + '" style="display:block;width:72px;height:auto;border-radius:6px"></td>' : '')
-      + '<td style="padding-top:12px;vertical-align:middle;' + F + 'font-size:13px;line-height:1.4;color:#1A1F1C">'
-      + (sig.nom ? '<div style="font-weight:bold;font-size:14px">' + echapH(sig.nom) + '</div>' : '')
-      + (sig.fonction ? '<div style="color:#4A514C">' + echapH(sig.fonction) + '</div>' : '')
-      + (sig.commune ? '<div style="color:#4A514C">' + echapH(sig.commune) + '</div>' : '')
-      + (sig.contact ? '<div style="color:#6A716B;font-size:12px">' + echapH(sig.contact) + '</div>' : '')
-      + '</td></tr></table>';
+    /* Sans tableau : les messageries mobiles (Gmail Android) éclatent les cellules à la ligne. */
+    return '<p style="margin:14px 0 0;padding-top:10px;border-top:1px solid #E2DED5;' + F + 'font-size:13px;line-height:1.45;color:#1A1F1C">'
+      + (sig.logo ? '<img src="' + echapH(sig.logo) + '" width="64" alt="' + echapH(sig.commune || "") + '" style="width:64px;height:auto;border-radius:6px;display:block;margin:0 0 6px">' : '')
+      + [sig.nom ? '<b style="font-size:14px">' + echapH(sig.nom) + '</b>' : '', sig.fonction ? echapH(sig.fonction) : '', sig.commune ? echapH(sig.commune) : '', sig.contact ? '<span style="color:#6A716B;font-size:12px">' + echapH(sig.contact) + '</span>' : ''].filter(Boolean).join('<br>')
+      + '</p>';
   }
   function signatureTexte(sig) {
     if (!sig || !(sig.nom || sig.fonction)) return "";
@@ -707,12 +704,27 @@
       panneau.innerHTML = '<p class="petit">Préparation du mail…</p>';
       (window.PAV_SIGNATURE ? window.PAV_SIGNATURE() : Promise.resolve(null)).catch(function () { return null; }).then(function (sig) {
         var m = mailAcces(ag, com, mod, sig);
-        panneau.innerHTML = '<div class="petit" style="margin:0 0 6px"><b>Mail prêt à envoyer</b> — copiez-le puis collez-le dans votre messagerie (l\'icône, le bouton et la signature sont conservés dans Gmail ou Outlook).</div>'
+        panneau.innerHTML = '<div class="petit" style="margin:0 0 6px"><b>Mail prêt à envoyer</b> — envoyé d\'ici, il arrive tel quel (icône, bouton, signature), sur téléphone comme sur ordinateur.</div>'
           + '<div style="border:1px solid var(--trait);border-radius:10px;background:#fff;padding:14px;max-height:420px;overflow:auto">' + m.html + '</div>'
           + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>'
           + (sig && (sig.nom || sig.logo) ? '' : '<p class="petit" style="margin:6px 0 0">Pas de signature : réglez-la dans Gestion → Émetteur (signature_nom, signature_fonction, signature_logo…).</p>');
-        var bar = panneau.lastElementChild.tagName === "P" ? panneau.children[2] : panneau.lastElementChild;
-        var bc = document.createElement("button"); bc.type = "button"; bc.className = "principal"; bc.style.cssText = "width:auto;margin:0;padding:8px 14px"; bc.textContent = "📋 Copier le mail"; bc.dataset.l = bc.textContent;
+        var bar = panneau.children[2];
+        /* Envoi direct par la console (Gmail du compte d'envoi) : le seul moyen d'avoir le mail mis en forme depuis un téléphone. */
+        var envoi = document.createElement("div"); envoi.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%";
+        var ia = document.createElement("input"); ia.type = "email"; ia.placeholder = "E-mail de " + (ag.nom || "la personne"); ia.value = ag.email || ag.mail || "";
+        ia.style.cssText = "flex:1;min-width:200px;margin:0"; ia.setAttribute("aria-label", "Adresse e-mail du destinataire");
+        var be = document.createElement("button"); be.type = "button"; be.className = "principal"; be.style.cssText = "width:auto;margin:0;padding:8px 14px"; be.textContent = "✉️ Envoyer le mail";
+        var me = document.createElement("div"); me.className = "petit"; me.style.cssText = "flex-basis:100%;margin:0";
+        be.addEventListener("click", function () {
+          var a = ia.value.trim();
+          if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(a)) { me.style.color = "var(--ko)"; me.textContent = "Indiquez une adresse e-mail valide."; ia.focus(); return; }
+          be.disabled = true; me.style.color = ""; me.textContent = "Envoi…";
+          api("envoyer-mail", { type: "acces", a: a, objet: m.sujet, message: m.texte, html: m.html, expediteur: (sig && sig.nom) || "", noteRecap: "Accès " + NOM_MODULE[mod] + " de " + (ag.nom || ag.code) })
+            .then(function (j) { me.style.color = "var(--ok, #2E7D4F)"; me.textContent = "✓ Mail envoyé à " + a + (j && j.compte ? " (depuis " + j.compte + ")" : "") + "."; be.textContent = "Renvoyer"; be.disabled = false; })
+            .catch(function (er) { me.style.color = "var(--ko)"; me.textContent = er.message || "Envoi impossible."; be.disabled = false; });
+        });
+        envoi.appendChild(ia); envoi.appendChild(be); envoi.appendChild(me); bar.appendChild(envoi);
+        var bc = document.createElement("button"); bc.type = "button"; bc.className = "second"; bc.style.cssText = "width:auto;margin:0;padding:8px 14px"; bc.textContent = "📋 Copier le mail"; bc.dataset.l = bc.textContent;
         bc.addEventListener("click", function () { copierHtml(m.html, m.texte, bc); });
         var bg = document.createElement("a"); bg.className = "second"; bg.target = "_blank"; bg.rel = "noopener";
         bg.style.cssText = "display:inline-flex;align-items:center;padding:8px 14px;border-radius:9px;text-decoration:none;font-size:14px";
@@ -3498,7 +3510,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=105" defer></script>
+<script src="gestion.js?v=106" defer></script>
 <script src="agenda-mairie.js?v=9" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
