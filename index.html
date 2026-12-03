@@ -696,6 +696,46 @@
     } catch (e) {}
     copier(texte, bouton);
   }
+  /* Trace des envois d'accès (journal Echanges du classeur commun, gestion.js) : affichée sous chaque module de l'agent. */
+  var TRACES_P = {};
+  function tracesCommune(com, frais) {
+    if (frais || !TRACES_P[com]) TRACES_P[com] = PAV.tracesAcces ? PAV.tracesAcces(com).catch(function () { delete TRACES_P[com]; return null; }) : Promise.resolve(null);
+    return TRACES_P[com];
+  }
+  function dateFR(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(d || ""); }
+  function elTrace(ag, com, mod) {
+    var el = document.createElement("div"); el.className = "petit trace-acces";
+    el.dataset.cle = com + "|" + mod + "|" + ag.code;
+    el.style.cssText = "flex-basis:100%;margin:2px 0 0;font-size:12px;opacity:.6"; el.textContent = "Envoi de l'accès : …";
+    remplirTrace(el, ag, com, mod, false);
+    return el;
+  }
+  function remplirTrace(el, ag, com, mod, frais) {
+    tracesCommune(com, frais).then(function (t) {
+      if (!t) { el.textContent = "Envoi de l'accès : historique indisponible."; return; }
+      var l = t[mod + "|" + ag.code] || [];
+      el.innerHTML = ""; el.style.opacity = "1";
+      if (!l.length) { el.style.color = "#9A5B00"; el.textContent = "⚠️ Accès " + NOM_MODULE[mod] + " jamais envoyé (d'après le journal)."; }
+      else {
+        el.style.color = "var(--vert)";
+        var dern = l[0], reste = /\]\s*—\s*([^\s(]+@[^\s(]+)/.exec(dern.resume || "");
+        el.textContent = "✉️ Accès " + NOM_MODULE[mod] + " envoyé le " + dateFR(dern.date) + (reste ? " à " + reste[1].replace(/\.$/, "") : dern.type !== "email" ? " (autre moyen)" : "") + (l.length > 1 ? " · " + l.length + " envois" : "");
+        el.title = l.map(function (x) { return dateFR(x.date) + " : " + x.resume; }).join("\n");
+      }
+    });
+  }
+  /* Met à jour toutes les traces affichées pour cet agent et ce module (après un envoi). */
+  function rafraichirTraces(ag, com, mod) {
+    tracesCommune(com, true);
+    Array.prototype.forEach.call(document.querySelectorAll(".trace-acces"), function (el) {
+      if (el.dataset.cle === com + "|" + mod + "|" + ag.code) remplirTrace(el, ag, com, mod, false);
+    });
+  }
+  function noterEnvoi(ag, com, mod, o) {
+    if (!PAV.noterAcces) return Promise.resolve();
+    return PAV.noterAcces({ commune: com, module: NOM_MODULE[mod], nom: ag.nom || "", code: ag.code, a: o.a || "", type: o.type, via: o.via || "" })
+      .then(function () { rafraichirTraces(ag, com, mod); });
+  }
   function boutonPartager(ag, com, mod) {
     mod = mod || "collecte";
     var b = document.createElement("button"); b.type = "button"; b.className = "second"; b.textContent = "Envoyer l'accès";
@@ -744,10 +784,26 @@
           be.disabled = true; me.style.color = ""; me.textContent = "Envoi…";
           var cur = actuel();
           api("envoyer-mail", { type: "acces", a: a, objet: io.value.trim() || m.sujet, message: cur.texte, html: cur.html, expediteur: (sig && sig.nom) || "", noteRecap: "Accès " + NOM_MODULE[mod] + " de " + (ag.nom || ag.code) })
-            .then(function (j) { me.style.color = "var(--ok, #2E7D4F)"; me.textContent = "✓ Mail envoyé à " + a + (j && j.compte ? " (depuis " + j.compte + ")" : "") + "."; be.textContent = "Renvoyer"; be.disabled = false; })
+            .then(function (j) {
+              me.style.color = "var(--ok, #2E7D4F)"; me.textContent = "✓ Mail envoyé à " + a + (j && j.compte ? " (depuis " + j.compte + ")" : "") + ". Noté dans le journal…"; be.textContent = "Renvoyer"; be.disabled = false;
+              noterEnvoi(ag, com, mod, { type: "email", a: a })
+                .then(function () { me.textContent = "✓ Mail envoyé à " + a + (j && j.compte ? " (depuis " + j.compte + ")" : "") + ", et noté dans le journal (fiche client → Échanges)."; })
+                .catch(function (er) { me.style.color = "var(--ko)"; me.textContent = "✓ Mail envoyé à " + a + ", mais la trace n'a pas pu être enregistrée : " + (er.message || "erreur") + ". Utilisez « Noter comme envoyé »."; });
+            })
             .catch(function (er) { me.style.color = "var(--ko)"; me.textContent = er.message || "Envoi impossible."; be.disabled = false; });
         });
-        envoi.appendChild(ia); envoi.appendChild(be); envoi.appendChild(me); bar.appendChild(envoi);
+        /* Envoyé autrement (copié dans sa messagerie, SMS, WhatsApp, QR remis en main propre) : on le note à la main. */
+        var bn = document.createElement("button"); bn.type = "button"; bn.className = "second"; bn.style.cssText = "width:auto;margin:0;padding:8px 14px"; bn.textContent = "✓ Noter comme envoyé (autre moyen)";
+        bn.title = "À utiliser si vous avez transmis l'accès par copier-coller, SMS, WhatsApp ou QR remis en main propre : garde la date dans le journal";
+        bn.addEventListener("click", function () {
+          var via = prompt("Comment l'accès a-t-il été transmis ? (ex. : copié dans Outlook, SMS, QR remis en main propre)", "copié dans ma messagerie");
+          if (via === null) return;
+          bn.disabled = true; me.style.color = ""; me.textContent = "Enregistrement…";
+          noterEnvoi(ag, com, mod, { type: "autre", a: ia.value.trim(), via: via.trim() })
+            .then(function () { me.style.color = "var(--ok, #2E7D4F)"; me.textContent = "✓ Envoi noté dans le journal."; bn.disabled = false; })
+            .catch(function (er) { me.style.color = "var(--ko)"; me.textContent = er.message || "Enregistrement impossible."; bn.disabled = false; });
+        });
+        envoi.appendChild(ia); envoi.appendChild(be); envoi.appendChild(bn); envoi.appendChild(me); bar.appendChild(envoi);
         var bc = document.createElement("button"); bc.type = "button"; bc.className = "second"; bc.style.cssText = "width:auto;margin:0;padding:8px 14px"; bc.textContent = "📋 Copier le mail"; bc.dataset.l = bc.textContent;
         bc.addEventListener("click", function () { var cur = actuel(); copierHtml(cur.html, cur.texte, bc); });
         var bg = document.createElement("a"); bg.className = "second"; bg.target = "_blank"; bg.rel = "noopener";
@@ -2223,7 +2279,7 @@
           p.style.cssText = "padding:1px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;vertical-align:1px;color:" + coul + ";background:" + fond + (titre ? ";cursor:pointer" : "");
           return p;
         }
-        function cadreModule(titre, pastilles, boutons, note) {
+        function cadreModule(titre, pastilles, boutons, note, mod) {
           var c = document.createElement("div");
           c.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px;padding:7px 10px;border:1px solid var(--trait);border-radius:9px;background:#FCFBF8" + (inactif ? ";opacity:.55" : "");
           var h = document.createElement("b"); h.textContent = titre; h.style.cssText = "color:var(--encre);font-size:13px;min-width:120px";
@@ -2231,7 +2287,9 @@
           var g = document.createElement("div"); g.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto";
           boutons.forEach(function (bt) { g.appendChild(bt); });
           if (note) { var n = document.createElement("span"); n.className = "petit"; n.textContent = note; g.appendChild(n); }
-          c.appendChild(g); bloc.appendChild(c);
+          c.appendChild(g);
+          if (mod && !inactif) c.appendChild(elTrace(ag, com, mod));
+          bloc.appendChild(c);
         }
         function boutonsModule(mod) {
           var l2 = [];
@@ -2239,7 +2297,7 @@
           l2.push(boutonQR(ag.code, ag.nom, com, mod)); l2.push(boutonCopier(ag.code, "Copier code"));
           return l2;
         }
-        cadreModule("♻️ Collecte PAV", ag.admin ? [pastille("administrateur terrain", "#7A4B00", "#FBEFD9")] : [], boutonsModule("collecte"));
+        cadreModule("♻️ Collecte PAV", ag.admin ? [pastille("administrateur terrain", "#7A4B00", "#FBEFD9")] : [], boutonsModule("collecte"), null, "collecte");
         /* Droit Agenda mairie : la pastille ouvre « Modifier » pour le changer. */
         var agd = ag.agenda === "admin" ? ["admin", "#1F6B3A", "#E3F3E8"] : ag.agenda === "oui" ? ["accès", "#1F6B3A", "#E3F3E8"] : ["pas d'accès", "#6B6B6B", "#EFEFEF"];
         var agb = pastille(agd[0], agd[1], agd[2], "Changer le droit Agenda mairie");
@@ -2251,7 +2309,7 @@
           cadreModule("📅 Agenda", [agb], [don]);
         } else if (siteAg === null) cadreModule("📅 Agenda", [agb], [], "Chargement…");
         else if (!siteAg) cadreModule("📅 Agenda", [agb], [], "Agenda pas encore déployé pour cette commune (onglet Agenda mairie).");
-        else cadreModule("📅 Agenda", [agb], boutonsModule("agenda"));
+        else cadreModule("📅 Agenda", [agb], boutonsModule("agenda"), null, "agenda");
         /* Droit Salles (colonne I de Releveurs) : la pastille ouvre « Modifier » pour le changer. */
         var sad = ag.salles === "gestion" ? ["gestionnaire", "#1F6B3A", "#E3F3E8"] : ag.salles === "oui" ? ["consultation", "#1F6B3A", "#E3F3E8"] : ["pas d'accès", "#6B6B6B", "#EFEFEF"];
         var sab = pastille(sad[0], sad[1], sad[2], "Changer le droit Salles");
@@ -2263,7 +2321,7 @@
           cadreModule("🏛️ Salles", [sab], [dsa]);
         } else if (siteSa === null) cadreModule("🏛️ Salles", [sab], [], "Chargement…");
         else if (!siteSa) cadreModule("🏛️ Salles", [sab], [], "Appli Salles pas encore en service pour cette commune (onglet Salles).");
-        else cadreModule("🏛️ Salles", [sab], boutonsModule("salles"));
+        else cadreModule("🏛️ Salles", [sab], boutonsModule("salles"), null, "salles");
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";

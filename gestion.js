@@ -61,6 +61,32 @@
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
       .then(function () { return gReglage("alertes_defaut") || "pav.collecte@gmail.com"; }).catch(function () { return "pav.collecte@gmail.com"; });
   };
+  /* Trace des accès envoyés aux agents : une ligne dans le journal Echanges du classeur commun
+     (comme les envois de devis), lisible dans la fiche client. Le résumé suit toujours le format
+     « Accès <Module> envoyé à <nom> [<code>] … » : c'est lui qui est relu par l'onglet Agents. */
+  var RX_TRACE = /^Accès (Collecte|Agenda|Salles) (?:envoyé|remis|noté envoyé)[^\[]*\[([^\]]+)\](.*)$/;
+  PAV.tracesAcces = function (com) {
+    return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
+      .then(function () {
+        var t = {};
+        (G.Echanges || []).forEach(function (e) {
+          if (e.commune !== com) return;
+          var m = RX_TRACE.exec(String(e.resume || "")); if (!m) return;
+          var k = m[1].toLowerCase() + "|" + m[2];
+          (t[k] || (t[k] = [])).push({ date: e.date || "", resume: e.resume, type: e.type || "" });
+        });
+        Object.keys(t).forEach(function (k) { t[k].sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); }); });
+        return t;
+      });
+  };
+  PAV.noterAcces = function (o) {
+    var v = { id: "", commune: o.commune, date: new Date().toISOString().slice(0, 10), type: o.type || "email", contact: o.nom || o.code,
+      resume: "Accès " + o.module + " " + (o.type === "email" ? "envoyé" : "noté envoyé") + " à " + (o.nom || o.code) + " [" + o.code + "]" + (o.a ? " — " + o.a : "") + (o.via ? " (" + o.via + ")" : "") + ".", fait: "oui" };
+    return api("gestion", { op: "enregistrer", onglet: "Echanges", valeurs: v }).then(function (j) {
+      if (G_CHARGE) { (G.Echanges || (G.Echanges = [])).push(v); try { dessinerEchanges(); } catch (e) {} }
+      return j;
+    });
+  };
   /* Contacts de la commune ayant un e-mail (onglet Clients), pour l'envoi des QR d'accès. */
   PAV.contactsCommune = function (com) {
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
