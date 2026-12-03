@@ -140,13 +140,15 @@
     if (/^collecte\./.test(s)) return s.replace(/^collecte\./, "agenda.");
     return "";
   }
+  /* Adresse avec bouton « Copier » (fourni par salles-mairie.js ; sinon simple code). */
+  function cp(t) { return PAV.copiable ? PAV.copiable(t) : '<code>' + esc(t) + '</code>'; }
   function panneauDeployer(c) {
     var ad = adresseProposee(c);
     return '<div class="agm-p"><b>Déployer l\'agenda de ' + esc(c.nom || c.commune) + '</b>'
       + '<p class="petit" style="margin:4px 0">Crée le site <code>pav-collecte/agenda-' + esc(c.commune) + '</code> avec la dernière version du moteur, les onglets Agenda du classeur de la commune, et les groupes et étiquettes de départ (réglages communs).</p>'
       + '<label><b>Adresse du site</b> <span class="agm-def">— vide : adresse provisoire pav-collecte.github.io/agenda-' + esc(c.commune) + '</span></label>'
       + '<input type="text" class="agm-adresse" value="' + esc(ad) + '" placeholder="agenda.mairie-' + esc(c.commune) + '.fr">'
-      + (ad ? '<p class="petit" style="margin:4px 0">Il faudra un enregistrement DNS CNAME <code>' + esc(ad) + '</code> → <code>pav-collecte.github.io</code>, comme pour la collecte.</p>' : '')
+      + (ad ? '<p class="petit" style="margin:4px 0">Il faudra un enregistrement DNS chez l\'hébergeur du domaine : sous-domaine ' + cp(ad.split(".")[0]) + ', type CNAME, cible ' + cp("pav-collecte.github.io.") + '</p>' : '')
       + '<label><b>Titre affiché</b> <span class="agm-def">— facultatif</span></label><input type="text" class="agm-titre" value="Agenda — ' + esc(c.nom || c.commune) + '">'
       + '<button class="principal" type="button" data-agm="dep-ok" style="margin-top:10px">Déployer</button></div>';
   }
