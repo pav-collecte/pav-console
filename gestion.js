@@ -1289,6 +1289,47 @@
     return { actif: c.agenda_module === "oui", an: an, pu: pu, q: q, unite: unite, parAgent: parAgent, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc,
       manque: !pu ? "prix de l'Agenda non renseigné (onglet Tarifs, carte « Module Agenda mairie »)" : parAgent && !n ? "nombre d'agents à renseigner" : "" };
   }
+  /* ——— Module Salles (réservation des salles municipales) : forfait, par utilisateur, par salle ou par tranches
+     d'utilisateurs (comme les tranches de points de la collecte) ; au mois ou à l'année. Prix dans l'onglet Tarifs
+     (catégorie « salles », 6 codes fixes ; tranches : catégorie « salles_tranche ») ; défauts dans Emetteur ;
+     chaque commune peut choisir autrement dans sa fiche (Clients : salles_*). ——— */
+  var G_SA_UNITES = [["forfait_mois", "forfait par mois"], ["forfait_an", "forfait par an"], ["utilisateur_mois", "par utilisateur et par mois"], ["utilisateur_an", "par utilisateur et par an"], ["salle_mois", "par salle et par mois"], ["salle_an", "par salle et par an"]];
+  var G_SA_CODES = { forfait_mois: "salles_forfait_mois", forfait_an: "salles_forfait_an", utilisateur_mois: "salles_utilisateur_mois", utilisateur_an: "salles_utilisateur_an", salle_mois: "salles_salle_mois", salle_an: "salles_salle_an" };
+  var G_SA_LIB = { forfait_mois: "Appli Salles — forfait par mois", forfait_an: "Appli Salles — forfait par an", utilisateur_mois: "Appli Salles — par utilisateur et par mois", utilisateur_an: "Appli Salles — par utilisateur et par an", salle_mois: "Appli Salles — par salle et par mois", salle_an: "Appli Salles — par salle et par an" };
+  var G_SA_TR_UNITES = [["utilisateur_an", "par utilisateur et par an"], ["utilisateur_mois", "par utilisateur et par mois"], ["forfait_an", "forfait par an"], ["forfait_mois", "forfait par mois"]];
+  var G_SA_CALCULS = [["forfait", "Forfait par commune"], ["utilisateur", "Par utilisateur"], ["salle", "Par salle"], ["tranches", "Par tranches d'utilisateurs"]];
+  function gSaCalculDefaut() { var v = gReglage("salles_calcul_defaut"); return ["forfait", "utilisateur", "salle", "tranches"].indexOf(v) >= 0 ? v : "forfait"; }
+  function gSaModeDefaut() { var m = gReglage("salles_mode_defaut"); return m === "mensuel" || m === "annuel" ? m : gModeDefaut(); }
+  function gSaTranches() { return (G && G.Tarifs || []).filter(function (t) { return t.categorie === "salles_tranche" && t.actif !== "non"; }).sort(function (a, b) { return gNum(a.de) - gNum(b.de); }); }
+  // Abonnement Salles d'une commune : { actif, an (HT/an, avant remise), pu, q, unite, mode, source, desc, manque }
+  function gSalles(c) {
+    c = c || {};
+    var calcul = c.salles_calcul || gSaCalculDefaut(), mode = c.salles_mode || gSaModeDefaut();
+    var nu = Math.max(0, Math.round(gNum(c.salles_utilisateurs))), ns = Math.max(0, Math.round(gNum(c.salles_nb)));
+    var unite, pu = 0, source = "", tranche = "";
+    if (calcul === "negocie" && gNum(c.salles_prix)) { unite = c.salles_unite || "forfait_an"; pu = gNum(c.salles_prix); source = "prix négocié"; }
+    else {
+      if (calcul === "negocie") calcul = gSaCalculDefaut();
+      if (calcul === "tranches") {
+        var tr = gSaTranches(), t = tr.filter(function (x) { return nu >= gNum(x.de) && (!gNum(x.a) || nu <= gNum(x.a)); })[0] || tr[tr.length - 1];
+        unite = t ? t.unite || "utilisateur_an" : "utilisateur_" + (mode === "mensuel" ? "mois" : "an"); pu = t ? gNum(t.prix_ht) : 0;
+        if (t) { tranche = "tranche " + gNum(t.de) + (gNum(t.a) ? " à " + gNum(t.a) : " et plus") + " utilisateurs"; source = tranche; }
+      } else {
+        unite = calcul + "_" + (mode === "mensuel" ? "mois" : "an");
+        pu = gPrix(G_SA_CODES[unite]); source = "catalogue";
+        if (!pu) { var autre = calcul + "_" + (mode === "mensuel" ? "an" : "mois"), pa = gPrix(G_SA_CODES[autre]); if (pa) { pu = mode === "mensuel" ? pa / 12 : pa * 12; source = "déduit du prix " + (mode === "mensuel" ? "annuel" : "mensuel"); } }
+      }
+    }
+    var base = /^utilisateur/.test(unite) ? "utilisateur" : /^salle/.test(unite) ? "salle" : "forfait", mensuel = /mois$/.test(unite);
+    var q = base === "utilisateur" ? nu : base === "salle" ? ns : 1, an = q * pu * (mensuel ? 12 : 1);
+    var desc = base === "forfait" ? "forfait " + gEuros(pu) + " " + (mensuel ? "par mois" : "par an")
+      : q + " " + base + (q > 1 ? "s" : "") + " × " + gEuros(pu) + " " + gLib(G_SA_UNITES, unite);
+    if (tranche) desc += " (" + tranche + ")";
+    var manque = calcul === "tranches" && !nu ? "nombre d'utilisateurs à renseigner (il choisit la tranche)"
+      : !pu ? (calcul === "tranches" ? "tranches de l'appli Salles à renseigner (onglet Tarifs, carte « Module Salles »)" : "prix de l'appli Salles non renseigné (onglet Tarifs, carte « Module Salles »)")
+      : base === "utilisateur" && !nu ? "nombre d'utilisateurs à renseigner" : base === "salle" && !ns ? "nombre de salles à renseigner" : "";
+    return { actif: c.salles_module === "oui", an: an, pu: pu, q: q, unite: unite, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc, manque: manque };
+  }
   // Options cochées d'une fiche : « code:quantité;code:quantité ».
   /* Prix spécial d'une option pour une commune : « code:quantité:prix » dans Clients.options. */
   function gLirePrix(t) { var o = {}; String(t || "").split(";").forEach(function (p) { var x = p.split(":"); if (x[0] && x[2] !== undefined && x[2] !== "") o[x[0].trim()] = gNum(x[2]); }); return o; }
@@ -1313,9 +1354,12 @@
     var ag = gAgenda(c);
     if (ag.actif && ag.an) { rec += ag.an; l.push(["Agenda mairie : " + ag.desc + (ag.mode === "mensuel" ? " (" + gEuros(ag.an / 12) + "/mois)" : ""), ag.an, "an", 0, "agenda"]); }
     else if (ag.actif) l.push(["Agenda mairie : " + ag.manque, 0, "an", 0, "agenda"]);
+    var sa = gSalles(c);
+    if (sa.actif && sa.an) { rec += sa.an; l.push(["Appli Salles : " + sa.desc + (sa.mode === "mensuel" ? " (" + gEuros(sa.an / 12) + "/mois)" : ""), sa.an, "an", 0, "salles"]); }
+    else if (sa.actif) l.push(["Appli Salles : " + sa.manque, 0, "an", 0, "salles"]);
     var k = 1 - remise / 100;
     var offert = l.reduce(function (s, x) { return s + (x[3] || 0); }, 0);
-    return { lignes: l, recurrent: rec * k, uneFois: une * k, remise: remise, brut: rec + une, recBrut: rec, uneBrut: une, mode: tp.mode, agMode: ag.mode, offert: offert };
+    return { lignes: l, recurrent: rec * k, uneFois: une * k, remise: remise, brut: rec + une, recBrut: rec, uneBrut: une, mode: tp.mode, agMode: ag.mode, saMode: sa.mode, offert: offert };
   }
   function dessinerConditions() {
     var com = $("g-commune").value, box = $("gf-conditions"); if (!box || !com) return;
@@ -1328,21 +1372,22 @@
       var t = gTarifs("option").filter(function (x) { return x.code === k; })[0], sp = t && Math.abs(pv - gNum(t.prix_ht)) > 0.001;
       el.textContent = "= " + gEuros(q * pv); var sm = pe && pe.parentNode.querySelector("small"); if (sm) sm.innerHTML = sp ? '<b class="gfo-sp">prix spécial</b>' : "modifiable";
     });
-    dessinerAgendaFiche();
+    dessinerAgendaFiche(); dessinerSallesFiche();
     var c = Object.assign({}, gClient(com), lu);
     var p = gProposition(com, c, opts, off);
     $("gf-proposition").innerHTML = gRecapModules(p, c);
   }
   function gRecapModules(p, c) {
     if (!p.lignes.length) return 'Renseignez les prix dans l\'onglet Tarifs pour chiffrer la proposition.';
-    var ligne = function (x) { return '<div class="gfr-l"><span>' + gEsc(x[0].replace(/^Agenda mairie : /, "")) + '</span><b>' + (x[3] ? '<s style="color:var(--doux);font-weight:400">' + gEuros(x[3]) + '</s> 0 €' : gEuros(x[1]) + (x[2] === "an" ? "/an" : " une fois")) + '</b></div>'; };
-    var html = [["pav", "♻️ Collecte PAV", p.mode], ["agenda", "📅 Agenda mairie", p.agMode]].map(function (m) {
+    var ligne = function (x) { return '<div class="gfr-l"><span>' + gEsc(x[0].replace(/^(Agenda mairie|Appli Salles) : /, "")) + '</span><b>' + (x[3] ? '<s style="color:var(--doux);font-weight:400">' + gEuros(x[3]) + '</s> 0 €' : gEuros(x[1]) + (x[2] === "an" ? "/an" : " une fois")) + '</b></div>'; };
+    var html = [["pav", "♻️ Collecte PAV", p.mode], ["agenda", "📅 Agenda mairie", p.agMode], ["salles", "🏛️ Appli Salles", p.saMode]].map(function (m) {
       var ls = p.lignes.filter(function (x) { return (x[4] || "pav") === m[0]; }); if (!ls.length) return "";
       var an = 0, une = 0; ls.forEach(function (x) { if (x[2] === "an") an += x[1]; else une += x[1]; });
       return '<div class="gfr-m"><div class="gfr-t">' + m[1] + '</div>' + ls.map(ligne).join("")
         + '<div class="gfr-st">Sous-total : <b>' + gEuros(an) + ' HT/an</b>' + (m[2] === "mensuel" && an ? ' (facturé ' + gEuros(an / 12) + '/mois)' : '') + (une ? ' + <b>' + gEuros(une) + ' HT</b> une fois' : '') + '</div></div>';
     }).join("");
     if (c.agenda_module !== "oui") html += '<div class="gfr-m petit" style="color:var(--doux)">📅 Agenda mairie : non inclus (cochez le module ci-dessus pour le proposer).</div>';
+    if (c.salles_module !== "oui") html += '<div class="gfr-m petit" style="color:var(--doux)">🏛️ Appli Salles : non incluse (cochez le module ci-dessus pour la proposer).</div>';
     if (p.offert) html += '<div class="gfr-m" style="color:var(--ok, #2E7D4F)">🎁 Parrainage : ' + gEuros(p.offert) + ' HT offerts.</div>';
     var tot = '<div class="gfr-tot">';
     if (p.remise) tot += '<div class="gfr-l"><span>Total avant remise</span><b>' + gEuros(p.recBrut) + '/an' + (p.uneBrut ? ' + ' + gEuros(p.uneBrut) : '') + '</b></div>'
@@ -1358,7 +1403,7 @@
       + '<p class="petit" style="margin:4px 0 8px">Elle hérite de l\'offre de base (onglet Tarifs : ' + (gReglage("calcul_abonnement") === "tranches" ? "abonnement par tranches" : "prix unique par point") + ', facturation ' + (gModeDefaut() === "mensuel" ? "au mois" : "à l\'année") + '). Laissez « Par défaut » pour suivre la base, ou déclinez ici pour cette commune seulement : calcul, prix négocié, mode, remise, options, parrainage.</p>'
       + '<div class="gfm"><div class="gfm-t">🤝 Conditions pour toute l\'offre</div>'
       + '<div style="max-width:220px">' + gChamp("gf-remise", "Remise commerciale %", c.remise_pct || "", "number") + '</div>'
-      + '<p class="petit" style="margin:2px 0 0">La remise s\'applique à tout : abonnement et options de la collecte, module Agenda.</p>'
+      + '<p class="petit" style="margin:2px 0 0">La remise s\'applique à tout : abonnement et options de la collecte, modules Agenda et Salles.</p>'
       + '<div style="margin-top:10px">' + gChamp("gf-parrain", "Parrainage — commune qui a recommandé celle-ci", c.parrain || "", null, [["", "Aucun parrainage"]].concat(gCommunes().filter(function (x) { return x[0] !== c.commune; })), "cochez ensuite « offerte » sur la ou les options annulées") + '</div></div>'
       + '<div class="gfm"><div class="gfm-t">♻️ Module Collecte PAV</div>'
       + gChamp("gf-mode", "Facturation de l'abonnement", c.mode_facturation || "", null, [["", "Par défaut (" + (gModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["annuel", "À l'année"], ["mensuel", "Au mois"]])
@@ -1377,7 +1422,7 @@
             + '<span class="gfo-tot" data-tot="' + gEsc(t.code) + '">= ' + gEuros(q * pr) + '</span></div>'
             + '<label class="gfo-off" title="Offerte grâce au parrainage"><input type="checkbox" data-offert="' + gEsc(t.code) + '"' + (off[t.code] ? ' checked' : '') + '><span>🎁 Offerte</span></label></div>';
         }).join("") : '<p class="petit">Aucune option : ajoutez-en dans l\'onglet Tarifs.</p>') + '</div>'
-      + htmlAgendaFiche(c)
+      + htmlAgendaFiche(c) + htmlSallesFiche(c)
       + '<div class="gfm"><div class="gfm-t">🧾 Récapitulatif par module</div><div id="gf-proposition" class="petit"></div></div>'
       + '<button class="second" type="button" id="gf-devis" style="margin-top:10px;width:100%">Générer le devis (brouillon) avec ces conditions</button></div>';
   }
@@ -1393,6 +1438,36 @@
       + '<div id="gf-ag-neg" style="display:' + (neg ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-ag-prix" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.agenda_prix || "") + '" style="width:100px;margin:0"> € HT '
       + '<select id="gf-ag-unite" style="flex:1;min-width:150px;margin:0">' + G_AG_UNITES.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.agenda_unite || "forfait_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
       + '<p class="petit" id="gf-ag-calc" style="margin:6px 0 0"></p></div></div>';
+  }
+  function htmlSallesFiche(c) {
+    var on = c.salles_module === "oui", cal = c.salles_calcul || "", neg = cal === "negocie", def = gLib(G_SA_CALCULS, gSaCalculDefaut()).toLowerCase();
+    return '<div id="gf-salles" class="gfm">'
+      + '<label class="gfm-t" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gf-sa-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 🏛️ Module Appli Salles <span id="gf-sa-etat" class="petit" style="font-weight:600;margin-left:auto;color:' + (on ? 'var(--ok, #2E7D4F)">incluse' : 'var(--doux)">non incluse') + '</span></label>'
+      + '<div id="gf-sa-det" style="display:' + (on ? "block" : "none") + ';margin-top:8px">'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + gChamp("gf-sa-calcul", "Calcul", cal, null, [["", "Par défaut (" + def + ")"]].concat(G_SA_CALCULS).concat([["negocie", "Prix négocié"]])) + '</div>'
+      + '<div>' + gChamp("gf-sa-mode", "Facturation", c.salles_mode || "", null, [["", "Par défaut (" + (gSaModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["mensuel", "Au mois"], ["annuel", "À l'année"]]) + '</div></div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end"><div>' + gChamp("gf-sa-util", "Nombre d'utilisateurs (droit Salles)", c.salles_utilisateurs || "", "number") + '</div>'
+      + '<div>' + gChamp("gf-sa-nb", "Nombre de salles", c.salles_nb || "", "number") + '</div></div>'
+      + '<button type="button" class="second" id="gf-sa-compter" style="margin:0 0 4px;padding:8px 10px;font-size:13px;width:auto">Compter les utilisateurs</button>'
+      + '<div id="gf-sa-neg" style="display:' + (neg ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-sa-prix" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.salles_prix || "") + '" style="width:100px;margin:0"> € HT '
+      + '<select id="gf-sa-unite" style="flex:1;min-width:150px;margin:0">' + G_SA_UNITES.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.salles_unite || "forfait_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
+      + '<p class="petit" id="gf-sa-calc" style="margin:6px 0 0"></p></div></div>';
+  }
+  function lireSallesFiche() {
+    if (!$("gf-sa-on")) return {};
+    var on = $("gf-sa-on").checked, cal = gVal("gf-sa-calcul");
+    return { salles_module: on ? "oui" : "non", salles_calcul: cal, salles_mode: gVal("gf-sa-mode"), salles_utilisateurs: gVal("gf-sa-util"), salles_nb: gVal("gf-sa-nb"),
+      salles_prix: cal === "negocie" ? gVal("gf-sa-prix").replace(",", ".") : "", salles_unite: cal === "negocie" ? gVal("gf-sa-unite") : "" };
+  }
+  function dessinerSallesFiche() {
+    if (!$("gf-sa-on")) return;
+    var lu = lireSallesFiche();
+    $("gf-sa-det").style.display = lu.salles_module === "oui" ? "block" : "none";
+    var et = $("gf-sa-etat"); if (et) { et.textContent = lu.salles_module === "oui" ? "incluse" : "non incluse"; et.style.color = lu.salles_module === "oui" ? "var(--ok, #2E7D4F)" : "var(--doux)"; }
+    $("gf-sa-neg").style.display = lu.salles_calcul === "negocie" ? "flex" : "none";
+    var sa = gSalles(lu);
+    $("gf-sa-calc").innerHTML = sa.manque ? '<span style="color:var(--ko)">' + gEsc(sa.manque) + '</span>'
+      : '= <b>' + gEuros(sa.an) + ' HT/an</b>' + (sa.mode === "mensuel" ? ' (soit ' + gEuros(sa.an / 12) + '/mois)' : '') + ' — ' + gEsc(sa.desc) + (sa.source && sa.source !== "catalogue" && !/^tranche/.test(sa.source) ? ' · ' + gEsc(sa.source) : '');
   }
   function lireAgendaFiche() {
     if (!$("gf-ag-on")) return {};
@@ -1423,10 +1498,10 @@
     Array.prototype.forEach.call(box.querySelectorAll("input[data-offert]"), function (i) { if (i.checked && box.querySelector('input[data-opt="' + i.dataset.offert + '"]').checked) off.push(i.dataset.offert); });
     var parrain = gVal("gf-parrain");
     var calcul = gVal("gf-calcul");
-    return { mode_facturation: gVal("gf-mode"), remise_pct: gVal("gf-remise"), options: o.join(";"), parrain: parrain, options_offertes: parrain ? off.join(";") : "",
+    return Object.assign({ mode_facturation: gVal("gf-mode"), remise_pct: gVal("gf-remise"), options: o.join(";"), parrain: parrain, options_offertes: parrain ? off.join(";") : "",
       calcul_abonnement: calcul, prix_negocie: calcul === "negocie" ? gVal("gf-prixneg").replace(",", ".") : "", unite_negociee: calcul === "negocie" ? gVal("gf-uniteneg") : "",
       agenda_module: lireAgendaFiche().agenda_module, agenda_calcul: lireAgendaFiche().agenda_calcul, agenda_mode: lireAgendaFiche().agenda_mode, agenda_agents: lireAgendaFiche().agenda_agents,
-      agenda_prix: lireAgendaFiche().agenda_prix, agenda_unite: lireAgendaFiche().agenda_unite };
+      agenda_prix: lireAgendaFiche().agenda_prix, agenda_unite: lireAgendaFiche().agenda_unite }, lireSallesFiche());
   }
   $("g-fiche").addEventListener("input", function (e) { if (e.target.closest("#gf-conditions")) dessinerConditions(); });
   /* Nombre d'agents : ceux de la commune qui ont accès à l'agenda (onglet Agents), suspendus exclus. */
@@ -1439,6 +1514,17 @@
       msg("msg-fiche", n + " agent" + (n > 1 ? "s ont" : " a") + " accès à l'agenda dans cette commune.", "ok");
     }).catch(function (er) { msg("msg-fiche", "Comptage impossible : " + er.message + " (commune pas encore déployée ?)", "ko"); })
       .then(function () { b.disabled = false; b.textContent = "Compter les agents"; });
+  });
+  /* Nombre d'utilisateurs de l'appli Salles : agents de la commune avec le droit Salles (consultation ou gestion), suspendus exclus. */
+  $("g-fiche").addEventListener("click", function (e) {
+    if (e.target.id !== "gf-sa-compter") return;
+    var b = e.target, com = $("g-commune").value; b.disabled = true; b.textContent = "Comptage…";
+    api("agents", { commune: com }).then(function (j) {
+      var n = (j.agents || []).filter(function (a) { return (!a.actif || a.actif === "oui") && (a.salles === "oui" || a.salles === "gestion"); }).length;
+      $("gf-sa-util").value = n; dessinerConditions();
+      msg("msg-fiche", n + " utilisateur" + (n > 1 ? "s ont" : " a") + " accès à l'appli Salles dans cette commune.", "ok");
+    }).catch(function (er) { msg("msg-fiche", "Comptage impossible : " + er.message + " (commune pas encore déployée ?)", "ko"); })
+      .then(function () { b.disabled = false; b.textContent = "Compter les utilisateurs"; });
   });
   $("g-fiche").addEventListener("change", function (e) { if (e.target.closest("#gf-conditions")) dessinerConditions(); });
 
@@ -1478,6 +1564,18 @@
     + '<p class="petit" style="margin:6px 0 0">En quittant une case, l\'autre se remplit seule si elle est vide (prix par an = 12 × prix par mois) ; modifiez-la ensuite si besoin. Un prix annuel plus bas que 12 mensualités fait une remise pour l\'engagement à l\'année.</p>'
     + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gag-sim" value="10" style="width:70px;margin:0"><span class="petit">agents :</span></div><p class="petit" id="gag-note" style="margin:4px 0;color:#9A5B12"></p><div id="gag-simul" class="petit" style="margin-top:4px"></div>'
     + '<button class="principal" id="gag-ok" type="button">Enregistrer le module Agenda</button><div class="msg" id="msg-agenda-tarif"></div></div>'
+    + '<div class="carte" id="gsa-carte"><h2>🏛️ Module Appli Salles</h2>'
+    + '<p class="petit">Réservation des salles municipales, vendue à part ou avec les autres modules. Quatre façons de la facturer : un <b>forfait</b> pour la commune, un <b>prix par utilisateur</b> (droit Salles dans l\'onglet Agents), un <b>prix par salle</b>, ou des <b>tranches</b> selon le nombre d\'utilisateurs (comme les tranches de points de la collecte) ; au mois ou à l\'année. Prix HT. Chaque commune peut choisir autrement dans sa fiche (onglet Clients).</p>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="gsa-calcul"><b>Calcul par défaut</b></label><select id="gsa-calcul">' + G_SA_CALCULS.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join("") + '</select></div>'
+    + '<div><label for="gsa-mode"><b>Facturation par défaut</b></label><select id="gsa-mode"><option value="mensuel">Au mois</option><option value="annuel">À l\'année</option></select></div></div>'
+    + '<table class="dns" style="margin-top:10px"><tr><th style="text-align:left"></th><th>Par mois</th><th>Par an</th></tr>'
+    + [["forfait", "<b>Forfait</b> (commune)"], ["utilisateur", "<b>Par utilisateur</b>"], ["salle", "<b>Par salle</b>"]].map(function (r) { return '<tr><td>' + r[1] + '</td><td><input type="number" min="0" step="0.01" id="gsa-' + r[0] + '_mois" style="width:110px;margin:0"> €</td><td><input type="number" min="0" step="0.01" id="gsa-' + r[0] + '_an" style="width:110px;margin:0"> €</td></tr>'; }).join("") + '</table>'
+    + '<p class="petit" style="margin:6px 0 0">En quittant une case, l\'autre se remplit seule si elle est vide (prix par an = 12 × prix par mois) ; un prix annuel plus bas que 12 mensualités fait une remise pour l\'engagement à l\'année.</p>'
+    + '<div style="margin-top:12px"><b>Tranches d\'utilisateurs</b> <span class="petit">(calcul « Par tranches »)</span> <button class="second" id="gsatr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></div>'
+    + '<p class="petit" style="margin:4px 0 0">Exemple : de 1 à 5 utilisateurs, forfait 15 € par mois ; de 6 à 15, 2,50 € par utilisateur et par mois ; 16 et plus (« à » vide), 2 €.</p>'
+    + '<div id="gsatr-liste" class="petit">—</div><div class="msg" id="msg-sa-tranches"></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gsa-simu" value="8" style="width:64px;margin:0"><span class="petit">utilisateurs et</span><input type="number" min="1" id="gsa-sims" value="5" style="width:64px;margin:0"><span class="petit">salles :</span></div><p class="petit" id="gsa-note" style="margin:4px 0;color:#9A5B12"></p><div id="gsa-simul" class="petit" style="margin-top:4px"></div>'
+    + '<button class="principal" id="gsa-ok" type="button">Enregistrer le module Salles</button><div class="msg" id="msg-salles-tarif"></div></div>'
     + '<div class="carte"><h2>Tarif par tranches <button class="second" id="gtr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></h2>'
     + '<p class="petit">Utilisé si « Calcul de l\'abonnement » est sur « Par tranches ». Exemple : de 1 à 3 points, 150 € par point et par an ; de 4 à 10, 120 € ; de 11 et plus (« à » vide), 100 €. Prix HT.</p>'
     + '<div id="gtr-liste" class="petit">—</div><div class="msg" id="msg-tranches"></div></div>'
@@ -1538,9 +1636,88 @@
       .catch(function (e) { msg("msg-agenda-tarif", e.message, "ko"); })
       .then(function () { b.disabled = false; });
   });
+  /* ——— Carte « Module Appli Salles » (onglet Tarifs) ——— */
+  function dessinerTarifsSalles() {
+    if (!$("gsa-carte")) return;
+    $("gsa-calcul").value = gSaCalculDefaut(); $("gsa-mode").value = gSaModeDefaut();
+    Object.keys(G_SA_CODES).forEach(function (u) { var t = (G.Tarifs || []).filter(function (x) { return x.code === G_SA_CODES[u]; })[0]; $("gsa-" + u).value = t && gNum(t.prix_ht) ? String(gNum(t.prix_ht)) : ""; });
+    var tr = (G.Tarifs || []).filter(function (t) { return t.categorie === "salles_tranche"; }).sort(function (a, b) { return gNum(a.de) - gNum(b.de); });
+    $("gsatr-liste").innerHTML = tr.map(ligneTrancheSalles).join("") || '<p>Aucune tranche : « Ajouter une tranche ».</p>';
+    simulerSalles();
+  }
+  function simulerSalles() {
+    var nu = Math.max(1, Math.round(gNum($("gsa-simu").value) || 1)), ns = Math.max(1, Math.round(gNum($("gsa-sims").value) || 1)), v = function (u) { return gNum($("gsa-" + u).value); };
+    var lig = [["Forfait", v("forfait_mois"), v("forfait_an")], ["Par utilisateur (" + nu + ")", v("utilisateur_mois") * nu, v("utilisateur_an") * nu], ["Par salle (" + ns + ")", v("salle_mois") * ns, v("salle_an") * ns]].map(function (x) {
+      var mois = x[1] || (x[2] ? x[2] / 12 : 0), an = x[2] || (x[1] ? x[1] * 12 : 0);
+      if (!mois && !an) return '<div>' + x[0] + ' : <span style="color:var(--ko)">prix à définir</span></div>';
+      return '<div>' + x[0] + ' : facturé au mois <b>' + gEuros(mois) + '</b>/mois (' + gEuros(mois * 12) + '/an) · à l\'année <b>' + gEuros(an) + '</b>/an'
+        + (x[1] && x[2] && x[1] * 12 > x[2] ? ' <span style="color:var(--ok, #2E7D4F)">(−' + Math.round((1 - x[2] / (x[1] * 12)) * 100) + ' % à l\'année)</span>' : '') + '</div>';
+    });
+    var tr = gSalles({ salles_module: "oui", salles_calcul: "tranches", salles_utilisateurs: nu });
+    lig.push('<div>Par tranches (' + nu + ' utilisateurs) : ' + (tr.manque ? '<span style="color:var(--ko)">tranches à définir</span>' : '<b>' + gEuros(tr.an) + '</b>/an' + (tr.mode === "mensuel" ? ' (' + gEuros(tr.an / 12) + '/mois)' : '') + ' — ' + gEsc(tr.desc)) + '</div>');
+    $("gsa-simul").innerHTML = lig.join("");
+  }
+  function ligneTrancheSalles(t) {
+    t = t || {};
+    var champ = "width:72px;padding:8px;margin:0";
+    return '<div data-gsatr="' + gEsc(t.code || "") + '" style="padding:10px;margin-top:8px;border:1px solid var(--trait);border-radius:9px;background:#fff">'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">De <input type="number" min="1" placeholder="1" value="' + gEsc(t.de || "") + '" data-k="de" aria-label="De (utilisateurs)" style="' + champ + '">'
+      + ' à <input type="number" min="1" placeholder="et +" value="' + gEsc(t.a || "") + '" data-k="a" aria-label="À (utilisateurs, vide = et plus)" style="' + champ + '"> utilisateur(s)</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px"><input type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(t.prix_ht || "") + '" data-k="prix" aria-label="Prix HT" style="width:100px;padding:8px;margin:0"> € HT'
+      + '<select data-k="unite" aria-label="Unité" style="flex:1;min-width:150px;margin:0">' + G_SA_TR_UNITES.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (t.unite || "utilisateur_mois") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
+      + '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="principal" data-gsatr-ok="1" style="flex:2;margin-top:0;padding:8px">Enregistrer la tranche</button>'
+      + '<button type="button" class="second" data-gsatr-suppr="1" style="flex:1;color:var(--ko)">Supprimer</button></div></div>';
+  }
+  $("gsatr-ajout").addEventListener("click", function () { var p = $("gsatr-liste").querySelector("p"); if (p) p.remove(); $("gsatr-liste").insertAdjacentHTML("beforeend", ligneTrancheSalles(null)); });
+  $("gsatr-liste").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var row = b.closest("[data-gsatr]"), code = row.dataset.gsatr, val = function (k) { return row.querySelector('[data-k="' + k + '"]').value.trim(); };
+    if (b.dataset.gsatrSuppr) {
+      if (!code) { row.remove(); return; }
+      if (!confirm("Supprimer cette tranche ?")) return;
+      gEnvoyer({ op: "supprimer", onglet: "Tarifs", cle: code }, "msg-sa-tranches", "Tranche supprimée.").catch(function () {}); return;
+    }
+    var de = gNum(val("de")), a = gNum(val("a"));
+    if (!de || (a && a < de)) { msg("msg-sa-tranches", "Indiquez « de » (et « à » supérieur ou égal, ou vide pour « et plus »).", "ko"); return; }
+    gEnvoyer({ op: "enregistrer", onglet: "Tarifs", valeurs: { code: code || ("salles_tranche_" + de), libelle: "Appli Salles — de " + de + (a ? " à " + a + " utilisateurs" : " utilisateur(s) et plus"), categorie: "salles_tranche", unite: val("unite"), prix_ht: val("prix").replace(",", "."), de: String(de), a: a ? String(a) : "", actif: "oui", ordre: String(300 + de), description: "Module Appli Salles : tranche d'utilisateurs" } }, "msg-sa-tranches", "Tranche enregistrée.").catch(function () {});
+  });
+  $("gsa-carte").addEventListener("input", function (e) { if (e.target.id && /^gsa-(forfait|utilisateur|salle)_/.test(e.target.id)) delete e.target.dataset.auto; simulerSalles(); });
+  $("gsa-carte").addEventListener("focusin", function (e) { if (/^gsa-(forfait|utilisateur|salle)_(mois|an)$/.test(e.target.id || "")) e.target.dataset.avant = e.target.value; });
+  function saCompleter(e) {
+    var m = /^gsa-(forfait|utilisateur|salle)_(mois|an)$/.exec(e.target.id || ""); if (!m) return;
+    var avant = e.target.dataset.avant; if (avant === e.target.value) return; e.target.dataset.avant = e.target.value;
+    var mois = m[2] === "mois", autre = $("gsa-" + m[1] + "_" + (mois ? "an" : "mois")), v = gNum(e.target.value), r2 = function (n) { return Math.round(n * 100) / 100; };
+    if (!autre) return;
+    var vo = gNum(autre.value), va = gNum(avant), coherent = va && vo && Math.abs((mois ? va * 12 : va / 12) - vo) < 0.011, note = $("gsa-note");
+    if (autre.value.trim() === "" || autre.dataset.auto === "1" || (mois && coherent)) {
+      if (!v) { if (autre.dataset.auto === "1") { autre.value = ""; delete autre.dataset.auto; } }
+      else { autre.value = String(r2(mois ? v * 12 : v / 12)); autre.dataset.auto = "1"; autre.dataset.avant = autre.value; }
+      if (note) note.textContent = "";
+    } else if (note && v && mois) {
+      note.textContent = ({ forfait: "Forfait", utilisateur: "Par utilisateur", salle: "Par salle" })[m[1]] + " : le prix par an (" + gEuros(vo) + ") est gardé car il ne correspond pas à 12 mois (remise). Videz-le pour le recalculer.";
+    }
+    simulerSalles();
+  }
+  $("gsa-carte").addEventListener("change", saCompleter);
+  $("gsa-carte").addEventListener("focusout", saCompleter);
+  $("gsa-ok").addEventListener("click", function () {
+    var b = $("gsa-ok"); b.disabled = true; msg("msg-salles-tarif", "Enregistrement…");
+    var ordre = { forfait_mois: 30, forfait_an: 31, utilisateur_mois: 32, utilisateur_an: 33, salle_mois: 34, salle_an: 35 };
+    var envois = [
+      function () { return api("gestion", { op: "enregistrer", onglet: "Emetteur", valeurs: { cle: "salles_calcul_defaut", valeur: $("gsa-calcul").value, description: "Appli Salles : forfait, utilisateur, salle ou tranches (d'utilisateurs), calcul par défaut" } }); },
+      function () { return api("gestion", { op: "enregistrer", onglet: "Emetteur", valeurs: { cle: "salles_mode_defaut", valeur: $("gsa-mode").value, description: "Appli Salles : mensuel ou annuel, facturation par défaut" } }); }
+    ].concat(Object.keys(G_SA_CODES).map(function (u) { return function () {
+      return api("gestion", { op: "enregistrer", onglet: "Tarifs", valeurs: { code: G_SA_CODES[u], libelle: G_SA_LIB[u], categorie: "salles", unite: u, prix_ht: String(gNum($("gsa-" + u).value) || ""), actif: "oui", ordre: String(ordre[u]), description: "Module Appli Salles" } });
+    }; }));
+    envois.reduce(function (p, f) { return p.then(f); }, Promise.resolve())
+      .then(function () { return chargerGestion(true); })
+      .then(function () { msg("msg-salles-tarif", "Module Salles enregistré : il est proposé dans les fiches des communes et dans les devis.", "ok"); })
+      .catch(function (e) { msg("msg-salles-tarif", e.message, "ko"); })
+      .then(function () { b.disabled = false; });
+  });
   function dessinerTarifs() {
     if (!$("gt-liste") || !G) return;
-    dessinerTarifsAgenda();
+    dessinerTarifsAgenda(); dessinerTarifsSalles();
     $("gt-mode").value = gModeDefaut();
     $("gt-calcul").value = gReglage("calcul_abonnement") === "tranches" ? "tranches" : "point";
     dessinerTranches();
@@ -1688,6 +1865,13 @@
       lignes.push({ designation: "Module Agenda mairie — 1re année — " + ag.desc + (m12 > 1 ? " (12 mois)" : ""), site_code: "", quantite: ag.q, prix_unitaire_ht: r2(ag.pu * m12) });
       payant += ag.an;
     }
+    var sa = gSalles(c), avecSalles = sa.actif && sa.an;
+    if (sa.actif && !sa.an) throw new Error("Appli Salles : " + sa.manque);
+    if (avecSalles) {
+      var s12 = /mois$/.test(sa.unite) ? 12 : 1;
+      lignes.push({ designation: "Appli Salles (réservation des salles) — 1re année — " + sa.desc + (s12 > 1 ? " (12 mois)" : ""), site_code: "", quantite: sa.q, prix_unitaire_ht: r2(sa.pu * s12) });
+      payant += sa.an;
+    }
     var remise = Math.min(100, Math.max(0, gNum(lu.remise_pct)));
     if (remise && payant) lignes.push({ designation: "Remise commerciale " + remise + " %", site_code: "", quantite: 1, prix_unitaire_ht: r2(-payant * remise / 100) });
     if (!lignes.length) throw new Error("rien à chiffrer : renseignez les prix (onglet Tarifs) et cochez des options");
@@ -1695,7 +1879,8 @@
     ouvrirDoc("devis", "");
     $("gd-commune").value = com;
     var avecPav = pt.points && ab.brut;
-    $("gd-objet").value = (avecPav ? "Suivi des points de collecte (PAV)" + (avecAgenda ? " et Agenda mairie" : "") : avecAgenda ? "Agenda mairie" : "Suivi des points de collecte (PAV)") + " — " + nom;
+    var mods = [avecPav ? "Suivi des points de collecte (PAV)" : "", avecAgenda ? "Agenda mairie" : "", avecSalles ? "Appli Salles" : ""].filter(Boolean);
+    $("gd-objet").value = (mods.length ? mods.slice(0, -1).join(", ") + (mods.length > 1 ? " et " : "") + mods[mods.length - 1] : "Suivi des points de collecte (PAV)") + " — " + nom;
     G_DOC.lignes = lignes; dessinerLignes();
     msg("msg-doc", "Devis préparé depuis la fiche : vérifiez les lignes puis cliquez « Enregistrer ».", "info");
     var ht = lignes.reduce(function (s, l) { return s + l.quantite * l.prix_unitaire_ht; }, 0);
@@ -2533,7 +2718,27 @@
     + '<select id="gd-cat" aria-label="Ajouter une ligne du catalogue"><option value="">+ Ligne du catalogue…</option></select>'
     + '<button type="button" class="second" id="gd-remise">+ Remise %</button>'
     + '<button type="button" class="second" id="gd-offert">+ Option offerte (parrainage)</button>'
-    + '<button type="button" class="second" id="gd-agenda">+ 📅 Agenda mairie</button></div>');
+    + '<button type="button" class="second" id="gd-agenda">+ 📅 Agenda mairie</button>'
+    + '<button type="button" class="second" id="gd-salles">+ 🏛️ Appli Salles</button></div>');
+  /* Ligne Appli Salles selon les conditions de la commune (même règle que l'Agenda : devis = 1re année ; facture au mois = un mois). */
+  $("gd-salles").addEventListener("click", function () {
+    if (!G_DOC) return;
+    var com = gVal("gd-commune"); if (!com) { msg("msg-doc", "Choisissez d'abord la commune.", "ko"); return; }
+    var sa = gSalles(Object.assign({}, gClient(com), { salles_module: "oui" }));
+    if (sa.manque) { msg("msg-doc", "Appli Salles : " + sa.manque + " (fiche de la commune, bloc « Module Appli Salles »).", "ko"); return; }
+    lireLignesSaisies();
+    G_DOC.lignes = G_DOC.lignes.filter(function (l) { return String(l.designation || "").trim() || Number(l.prix_unitaire_ht); });
+    var r2 = function (n) { return Math.round(n * 100) / 100; }, mensuel = /mois$/.test(sa.unite);
+    if (G_DOC.type === "facture" && mensuel) {
+      var d0 = gVal("gd-pdeb") || new Date().toISOString().slice(0, 10), d = new Date(d0 + "T12:00:00"), f = new Date(d); f.setMonth(f.getMonth() + 1); f.setDate(f.getDate() - 1);
+      G_DOC.lignes.push({ designation: "Appli Salles — " + d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) + " — " + sa.desc, site_code: "", quantite: sa.q, prix_unitaire_ht: r2(sa.pu), periode_debut: d0, periode_fin: f.toISOString().slice(0, 10) });
+    } else {
+      var m12 = mensuel ? 12 : 1;
+      G_DOC.lignes.push({ designation: "Appli Salles — " + (G_DOC.type === "facture" ? "12 mois" : "1re année") + " — " + sa.desc + (m12 > 1 ? " (12 mois)" : ""), site_code: "", quantite: sa.q, prix_unitaire_ht: r2(sa.pu * m12) });
+    }
+    dessinerLignes();
+    msg("msg-doc", "Ligne Appli Salles ajoutée (" + sa.desc + ").", "ok");
+  });
   /* Ligne Agenda mairie selon les conditions de la commune : devis = 1re année ; facture = un mois (facturation au mois) ou un an. */
   $("gd-agenda").addEventListener("click", function () {
     if (!G_DOC) return;
@@ -2554,8 +2759,8 @@
     dessinerLignes();
     msg("msg-doc", "Ligne Agenda mairie ajoutée (" + ag.desc + ").", "ok");
   });
-  function catalogue() { return (G.Tarifs || []).filter(function (t) { return t.categorie !== "tranche" && t.actif !== "non"; }).sort(function (a, b) { return (Number(a.ordre) || 0) - (Number(b.ordre) || 0); }); }
-  function libUnite(u) { return ({ point_an: "par point et par an", point_mois: "par point et par mois", forfait_an: "forfait annuel", forfait_mois: "forfait mensuel", forfait: "forfait", unite: "l'unité", agent_an: "par agent et par an", agent_mois: "par agent et par mois" })[u] || (u || ""); }
+  function catalogue() { return (G.Tarifs || []).filter(function (t) { return t.categorie !== "tranche" && t.categorie !== "salles_tranche" && t.actif !== "non"; }).sort(function (a, b) { return (Number(a.ordre) || 0) - (Number(b.ordre) || 0); }); }
+  function libUnite(u) { return ({ point_an: "par point et par an", point_mois: "par point et par mois", forfait_an: "forfait annuel", forfait_mois: "forfait mensuel", forfait: "forfait", unite: "l'unité", agent_an: "par agent et par an", agent_mois: "par agent et par mois", utilisateur_an: "par utilisateur et par an", utilisateur_mois: "par utilisateur et par mois", salle_an: "par salle et par an", salle_mois: "par salle et par mois" })[u] || (u || ""); }
   function remplirCatalogue() {
     var s = $("gd-cat"); if (!s) return;
     s.innerHTML = '<option value="">+ Ligne du catalogue…</option>' + catalogue().map(function (t) { return '<option value="' + gEsc(t.code) + '">' + gEsc(t.libelle) + ' — ' + gEuros(t.prix_ht) + ' HT ' + gEsc(libUnite(t.unite)) + '</option>'; }).join("");
