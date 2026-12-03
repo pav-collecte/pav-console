@@ -123,9 +123,9 @@
       + '<p class="petit" style="margin:4px 0">Lien de partage Teamup <b>en lecture seule</b> (Teamup → Paramètres → Partager → Ajouter un utilisateur → Lien). '
       + 'Il est gardé après la première reprise : laissez vide pour relancer avec le même.</p>'
       + '<label><b>Lien Teamup</b></label><input type="text" class="tu-lien" value="' + esc(t.lien || "") + '" placeholder="' + (r && r.dernier ? "lien gardé — laisser vide" : "https://teamup.com/ks…") + '" autocomplete="off">'
-      + '<label><b>Reprendre à partir du</b></label><input type="date" class="tu-du" value="' + esc(t.du || auj()) + '" style="max-width:200px">';
+      + '<label><b>Reprendre à partir du</b> <span class="agm-def">— vide : même début que la reprise précédente (aujourd\'hui la première fois) ; date ancienne = historique compris</span></label><input type="date" class="tu-du" value="' + esc(t.du || (r && r.du) || "") + '" style="max-width:200px">';
     if (r) {
-      h += '<p class="petit" style="margin:10px 0 4px">' + (r.apercu ? "👁 <b>Aperçu</b> (rien n'est encore écrit) : " : "✅ <b>Reprise faite</b> : ") + esc(r.resume) + ' · ' + r.total + ' réservations dont ' + r.series + ' séries.</p>'
+      h += '<p class="petit" style="margin:10px 0 4px">' + (r.apercu ? "👁 <b>Aperçu</b> (rien n'est encore écrit) : " : "✅ <b>Reprise faite</b> : ") + 'du ' + esc(String(r.du || "").split("-").reverse().join("/")) + ' au ' + esc(String(r.au || "").split("-").reverse().join("/")) + ' — ' + esc(r.resume) + ' · ' + r.total + ' réservations dont ' + r.series + ' séries.</p>'
         + (r.dernier && r.apercu ? '<p class="petit" style="margin:0 0 4px">Dernière reprise : ' + esc(r.dernier.replace("T", " ").replace(/\.\d+Z/, " UTC")) + '</p>' : '')
         + '<table class="tu-corr" style="width:100%;border-collapse:collapse;font-size:13px;margin:6px 0"><tr><th style="text-align:left">Agenda Teamup</th><th style="text-align:left">Salle de l\'appli (vide = ignorer)</th><th>Résa</th></tr>'
         + r.agendas.map(function (a) { return '<tr><td style="padding:3px 6px 3px 0">' + esc(a.teamup) + '</td><td><input type="text" list="tu-salles-' + esc(com) + '" data-tu-agenda="' + esc(a.teamup) + '" value="' + esc(t.corr && t.corr[a.teamup] !== undefined ? t.corr[a.teamup] : a.salle) + '" style="margin:0;padding:5px 8px">'
@@ -144,11 +144,11 @@
   }
   function lancerTeamup(com, ligne, ecrire) {
     var t = TU[com], z = ligne.querySelector(".sal-tu");
-    t.lien = z.querySelector(".tu-lien").value.trim(); t.du = z.querySelector(".tu-du").value || auj();
+    t.lien = z.querySelector(".tu-lien").value.trim(); t.du = z.querySelector(".tu-du").value || "";
     var corr = t.corr || null;
     Array.prototype.forEach.call(z.querySelectorAll("[data-tu-agenda]"), function (i) { corr = corr || {}; corr[i.dataset.tuAgenda] = i.value.trim(); });
     t.corr = corr; t.enCours = ecrire ? "Import en cours (jusqu'à une minute)…" : "Lecture de Teamup…"; dire(""); dessiner();
-    var o = { commune: com, du: t.du, ecrire: !!ecrire }; if (t.lien) o.lien = t.lien; if (corr) o.correspondances = corr;
+    var o = { commune: com, ecrire: !!ecrire }; if (t.du) o.du = t.du; if (t.lien) o.lien = t.lien; if (corr) o.correspondances = corr;
     api("salles-import-teamup", o).then(function (j) {
       t.res = j; if (ecrire) t.lien = "";
       dire(ecrire ? "Reprise Teamup faite : " + j.resume + "." : "Aperçu prêt : vérifiez les salles puis « Importer ».", "ok");
