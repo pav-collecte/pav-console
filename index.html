@@ -297,6 +297,8 @@
       <input id="nom-agent" type="text" placeholder="Dupont">
       <label for="agenda-agent"><b>📅 Agenda mairie</b></label>
       <select id="agenda-agent"><option value="non">Pas d’accès à l’agenda (agent de collecte)</option><option value="oui">Accès à l’agenda (élu, adjoint, administratif)</option><option value="admin">Accès, administrateur de l’agenda (étiquettes, réglages)</option></select>
+      <label for="salles-agent"><b>🏛️ Salles</b></label>
+      <select id="salles-agent"><option value="non">Pas d’accès à l’appli Salles</option><option value="oui">Consultation du planning des salles</option><option value="gestion">Gestionnaire des salles (réservations, liste des salles)</option></select>
       <button class="principal" id="ajouter-agent">Créer le code</button>
       <div class="msg" id="msg-agent"></div>
       <div id="resultat-agent"></div>
@@ -586,9 +588,12 @@
   var QR_MOD = {};
   /* Modules d'un agent : « collecte » (appli de tournée, par défaut) ou « agenda » (agenda mairie).
      Même code agent pour les deux ; seul le site change. */
-  var NOM_MODULE = { collecte: "Collecte", agenda: "Agenda" };
+  var NOM_MODULE = { collecte: "Collecte", agenda: "Agenda", salles: "Salles" };
+  /* Message quand l'appli du module n'est pas en service pour la commune. */
+  function nonDeploye(mod) { return mod === "agenda" ? "L'agenda de cette commune n'est pas déployé (onglet Agenda mairie)." : mod === "salles" ? "L'appli Salles de cette commune n'est pas en service (onglet Salles)." : "Adresse du site de la commune inconnue (onglet Communes, colonne site)."; }
   function lienModule(mod, com, code) {
     if (mod === "agenda") { var sa = PAV.agendaSite ? PAV.agendaSite(com) : ""; return sa ? sa + "/#code=" + encodeURIComponent(code) : ""; }
+    if (mod === "salles") { var ss = PAV.sallesSite ? PAV.sallesSite(com) : ""; return ss ? ss + "/#code=" + encodeURIComponent(code) : ""; }
     var site = siteCommune(com); return site ? lienCode(site, code) : "";
   }
   /* Ouvre directement l'appli (Collecte ou Agenda) de la commune, connectée avec ce code (même lien que le QR code). */
@@ -600,7 +605,7 @@
     bt.addEventListener("click", function (e) {
       e.preventDefault();
       var lien = lienModule(mod, com, code);
-      if (!lien) { msg("msg-agents", mod === "agenda" ? "L'agenda de cette commune n'est pas déployé (onglet Agenda mairie)." : "Adresse du site de la commune inconnue (onglet Communes, colonne site).", "ko"); return; }
+      if (!lien) { msg("msg-agents", nonDeploye(mod), "ko"); return; }
       window.open(lien, "_blank", "noopener");
     });
     return bt;
@@ -618,7 +623,7 @@
       panneau.style.cssText = "flex-basis:100%;width:100%;text-align:center;padding:10px 0";
       var ligne = bt.parentNode; ligne.parentNode.insertBefore(panneau, ligne.nextSibling);
       var lien = lienModule(mod, com, code);
-      if (!site || !lien) { panneau.textContent = mod === "agenda" && !lien ? "L'agenda de cette commune n'est pas déployé (onglet Agenda mairie)." : "Adresse du site de la commune inconnue (onglet Communes, colonne site)."; return; }
+      if (!site || !lien) { panneau.textContent = !lien ? nonDeploye(mod) : nonDeploye("collecte"); return; }
       var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR code d'accès de " + (nom || code));
       svg.style.cssText = "display:block;width:100%;max-width:220px;height:auto;margin:0 auto;background:#fff;padding:10px;border-radius:10px;border:1px solid var(--trait)";
@@ -633,7 +638,10 @@
   /* Message prêt à envoyer à un agent : lien personnel (le code est dedans) + mode d'emploi. */
   function messageAcces(ag, com, mod) {
     var site = siteCommune(com), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
-    var nomC = c ? (c.nom || c.commune) : com, lien = mod === "agenda" ? lienModule("agenda", com, ag.code) : lienCode(site, ag.code);
+    var nomC = c ? (c.nom || c.commune) : com, lien = mod === "collecte" || !mod ? lienCode(site, ag.code) : lienModule(mod, com, ag.code);
+    if (mod === "salles") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'appli de gestion des salles " + deNom(nomC) + " :\n" + lien
+      + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'appli te le redemande : " + ag.code
+      + "\n\nCe lien est personnel : ne le transfère pas." };
     if (mod === "agenda") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'agenda partagé de l'équipe :\n" + lien
       + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'agenda à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'agenda te le redemande : " + ag.code
       + "\n\nCe lien est personnel : ne le transfère pas." };
@@ -643,27 +651,27 @@
   }
   /* Mail d'accès mis en forme : icône de l'appli, bouton, étapes, code, signature (réglages communs de la console). */
   function echapH(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
-  function iconeModule(mod, com) { var b = mod === "agenda" ? (PAV.agendaSite ? PAV.agendaSite(com) : "") : siteCommune(com); return b ? String(b).replace(/\/+$/, "") + "/icon-192.png" : ""; }
+  function iconeModule(mod, com) { var b = mod === "agenda" ? (PAV.agendaSite ? PAV.agendaSite(com) : "") : mod === "salles" ? (PAV.sallesSite ? PAV.sallesSite(com) : "") : siteCommune(com); return b ? String(b).replace(/\/+$/, "") + "/icon-192.png" : ""; }
   function deNom(n) { return /^[aeiouyhâàéèêëîïôûü]/i.test(n) ? "d'" + n : "de " + n; }
   function mailAcces(ag, com, mod, sig) {
     var m = messageAcces(ag, com, mod), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
-    var ag2 = mod === "agenda", ico = iconeModule(mod, com), coul = ag2 ? "#1F3A2E" : "#E8B000", encre = ag2 ? "#FFFFFF" : "#1A1F1C";
-    var titre = ag2 ? "Agenda partagé de l'équipe" : "Collecte — points d'apport volontaire " + deNom(nomC);
-    var etapes = ag2 ? ["Ouvrez le bouton ci-dessus (téléphone ou ordinateur) : votre code est déjà enregistré.", "Sur téléphone, ajoutez l'agenda à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »)."]
+    var sa2 = mod === "salles", ag2 = mod === "agenda" || sa2, ico = iconeModule(mod, com), coul = ag2 ? "#1F3A2E" : "#E8B000", encre = ag2 ? "#FFFFFF" : "#1A1F1C";
+    var titre = sa2 ? "Salles " + deNom(nomC) : mod === "agenda" ? "Agenda partagé de l'équipe" : "Collecte — points d'apport volontaire " + deNom(nomC);
+    var etapes = sa2 ? ["Ouvrez le bouton ci-dessus (téléphone ou ordinateur) : votre code est déjà enregistré.", "Sur téléphone, ajoutez l'appli à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »)."] : ag2 ? ["Ouvrez le bouton ci-dessus (téléphone ou ordinateur) : votre code est déjà enregistré.", "Sur téléphone, ajoutez l'agenda à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »)."]
       : ["Ouvrez le bouton ci-dessus sur votre téléphone : votre code est déjà enregistré.", "Ajoutez l'appli à l'écran d'accueil (menu du navigateur → « Installer » ou « Ajouter à l'écran d'accueil »).", "Autorisez la localisation et l'appareil photo quand l'appli le demande."];
     var F = "font-family:Arial,Helvetica,sans-serif;";
     var h = '<div style="' + F + 'font-size:14px;line-height:1.5;color:#1A1F1C;max-width:560px">'
       + '<p style="margin:0 0 14px">' + (ico ? '<img src="' + echapH(ico) + '" width="56" height="56" alt="" style="width:56px;height:56px;border-radius:12px;vertical-align:middle;margin-right:10px">' : '')
       + '<b style="font-size:18px;vertical-align:middle">' + echapH(titre) + '</b></p>'
       + '<p style="margin:0 0 12px">Bonjour' + (ag.nom ? " " + echapH(ag.nom) : "") + ',</p>'
-      + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (ag2 ? "à l'agenda partagé de l'équipe" : "à l'application de tournée des points de collecte " + echapH(deNom(nomC))) + ' :</p>'
-      + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:' + coul + ';color:' + encre + ';padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">' + (ag2 ? "📅 Ouvrir l'agenda" : "♻️ Ouvrir l'appli Collecte") + '</a></p>'
+      + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (sa2 ? "à l'appli de gestion des salles " + echapH(deNom(nomC)) : ag2 ? "à l'agenda partagé de l'équipe" : "à l'application de tournée des points de collecte " + echapH(deNom(nomC))) + ' :</p>'
+      + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:' + coul + ';color:' + encre + ';padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">' + (sa2 ? "🏛️ Ouvrir l'appli Salles" : ag2 ? "📅 Ouvrir l'agenda" : "♻️ Ouvrir l'appli Collecte") + '</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
-      + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
+      + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 && !sa2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
     var t = m.texte.replace(/\n\nCe lien est personnel : ne le transfère pas\.$/, "\n\nCe lien est personnel : ne le transfère pas.") + signatureTexte(sig);
-    return { sujet: ag2 ? "Votre accès à l'agenda partagé de l'équipe" : "Votre accès à l'appli Collecte " + deNom(nomC), html: h, texte: t, lien: m.lien };
+    return { sujet: sa2 ? "Votre accès à l'appli Salles " + deNom(nomC) : ag2 ? "Votre accès à l'agenda partagé de l'équipe" : "Votre accès à l'appli Collecte " + deNom(nomC), html: h, texte: t, lien: m.lien };
   }
   function signatureHtml(sig) {
     if (!sig || !(sig.nom || sig.fonction || sig.logo)) return "";
@@ -697,7 +705,7 @@
     b.addEventListener("click", function (e) {
       e.preventDefault();
       if (panneau) { panneau.remove(); panneau = null; return; }
-      if (!lienModule(mod, com, ag.code)) { alert(mod === "agenda" ? "L'agenda de cette commune n'est pas déployé." : "Adresse du site de la commune inconnue."); return; }
+      if (!lienModule(mod, com, ag.code)) { alert(nonDeploye(mod)); return; }
       panneau = document.createElement("div");
       panneau.style.cssText = "flex-basis:100%;width:100%;padding:10px 0";
       var ligne = b.parentNode; ligne.parentNode.insertBefore(panneau, ligne.nextSibling);
@@ -2199,7 +2207,7 @@
         su.addEventListener("click", function () {
           if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Il ne pourra plus utiliser la collecte ni l'agenda, mais son code reste le même : il suffira de le réactiver.")) return;
           su.disabled = true;
-          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non" }).then(function () {
+          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non", salles: ag.salles || "non" }).then(function () {
             msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok"); listerAgents();
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
         });
@@ -2244,6 +2252,18 @@
         } else if (siteAg === null) cadreModule("📅 Agenda", [agb], [], "Chargement…");
         else if (!siteAg) cadreModule("📅 Agenda", [agb], [], "Agenda pas encore déployé pour cette commune (onglet Agenda mairie).");
         else cadreModule("📅 Agenda", [agb], boutonsModule("agenda"));
+        /* Droit Salles (colonne I de Releveurs) : la pastille ouvre « Modifier » pour le changer. */
+        var sad = ag.salles === "gestion" ? ["gestionnaire", "#1F6B3A", "#E3F3E8"] : ag.salles === "oui" ? ["consultation", "#1F6B3A", "#E3F3E8"] : ["pas d'accès", "#6B6B6B", "#EFEFEF"];
+        var sab = pastille(sad[0], sad[1], sad[2], "Changer le droit Salles");
+        var siteSa = PAV.sallesSite ? PAV.sallesSite(com) : "";
+        if (ag.salles !== "oui" && ag.salles !== "gestion") {
+          var dsa = document.createElement("button"); dsa.type = "button"; dsa.className = "second"; dsa.textContent = "Donner l'accès";
+          dsa.style.cssText = "padding:6px 10px;font-size:13px";
+          dsa.addEventListener("click", function () { sab.click(); });
+          cadreModule("🏛️ Salles", [sab], [dsa]);
+        } else if (siteSa === null) cadreModule("🏛️ Salles", [sab], [], "Chargement…");
+        else if (!siteSa) cadreModule("🏛️ Salles", [sab], [], "Appli Salles pas encore en service pour cette commune (onglet Salles).");
+        else cadreModule("🏛️ Salles", [sab], boutonsModule("salles"));
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";
@@ -2260,6 +2280,9 @@
           + SEC("📅 Agenda")
           + '<label ' + CK + '><input type="checkbox" class="ag-ag-acces" ' + IN + '> Accès à l’agenda de la mairie</label>'
           + '<label ' + CK + ' class="ag-ag-admin-l"><input type="checkbox" class="ag-ag-admin" ' + IN + '> Administrateur de l’agenda : gère les salles (ajout, modification, suppression) et peut supprimer les étiquettes</label>'
+          + SEC("🏛️ Salles")
+          + '<label ' + CK + '><input type="checkbox" class="ag-sa-acces" ' + IN + '> Accès à l’appli Salles (consultation du planning)</label>'
+          + '<label ' + CK + ' class="ag-sa-gest-l"><input type="checkbox" class="ag-sa-gest" ' + IN + '> Gestionnaire des salles : réserve, modifie, supprime, gère la liste des salles</label>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
@@ -2268,6 +2291,12 @@
         var majAg = function () { if (!ckAcc.checked) ckAdm.checked = false; ed.querySelector(".ag-ag-admin-l").style.opacity = ckAcc.checked ? "" : ".5"; };
         ckAcc.addEventListener("change", majAg); ckAdm.addEventListener("change", function () { if (ckAdm.checked) ckAcc.checked = true; majAg(); }); majAg();
         var valAg = function () { return ckAcc.checked ? (ckAdm.checked ? "admin" : "oui") : "non"; };
+        var ckSa = ed.querySelector(".ag-sa-acces"), ckSg = ed.querySelector(".ag-sa-gest");
+        ckSa.checked = ag.salles === "oui" || ag.salles === "gestion"; ckSg.checked = ag.salles === "gestion";
+        var majSa = function () { if (!ckSa.checked) ckSg.checked = false; ed.querySelector(".ag-sa-gest-l").style.opacity = ckSa.checked ? "" : ".5"; };
+        ckSa.addEventListener("change", majSa); ckSg.addEventListener("change", function () { if (ckSg.checked) ckSa.checked = true; majSa(); }); majSa();
+        var valSa = function () { return ckSa.checked ? (ckSg.checked ? "gestion" : "oui") : "non"; };
+        sab.addEventListener("click", function () { if (ed.style.display === "none") m.click(); ckSa.focus(); });
         agb.addEventListener("click", function () { if (ed.style.display === "none") m.click(); ckAcc.focus(); });
         m.addEventListener("click", function () {
           var ouvert = ed.style.display === "none";
@@ -2282,11 +2311,12 @@
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
             actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
-            agenda: valAg()
+            agenda: valAg(), salles: valSa()
           }).then(function (r) {
-            var agv = valAg();
+            var agv = valAg(), sav = valSa();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
-            var agNote = r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "";
+            var agNote = (r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "")
+              + (r.salles === undefined && sav !== (ag.salles || "non") ? " Attention : le droit Salles n’a pas été enregistré (serveur n8n à mettre à jour)." : "");
             listerAgents(); // avant le message : la liste efface le message en se rechargeant
             msg("msg-agents", neuf
               ? "Nouveau code pour " + r.nom + " : " + r.code + " (l’ancien ne fonctionne plus)." + agNote
@@ -2319,15 +2349,17 @@
     $("resultat-agent").innerHTML = "";
     msg("msg-agent", "Création du code…");
     var agv = $("agenda-agent").value;
-    api("agent", { commune: $("commune-agent").value, nom: $("nom-agent").value.trim(), agenda: agv }).then(function (j) {
+    var sav = $("salles-agent").value;
+    api("agent", { commune: $("commune-agent").value, nom: $("nom-agent").value.trim(), agenda: agv, salles: sav }).then(function (j) {
       /* Serveur pas encore à jour pour l'agenda : il ne renvoie pas le droit, on le dit. */
-      var agNote = agv !== "non" && j.agenda === undefined ? " Attention : le droit Agenda n'a pas été enregistré (serveur n8n à mettre à jour)." : "";
+      var agNote = (agv !== "non" && j.agenda === undefined ? " Attention : le droit Agenda n'a pas été enregistré (serveur n8n à mettre à jour)." : "")
+        + (sav !== "non" && j.salles === undefined ? " Attention : le droit Salles n'a pas été enregistré (serveur n8n à mettre à jour)." : "");
       msg("msg-agent", "Code créé pour " + j.nom + ". Transmettez-le à l'agent : il le saisit une fois dans l'application." + agNote, agNote ? "ko" : "ok");
       var d = document.createElement("div"); d.className = "code"; d.textContent = j.code;
       $("resultat-agent").appendChild(d);
       if (j.code) $("resultat-agent").appendChild(boutonQR(j.code, j.nom, $("commune-agent").value));
       var cp = boutonCopier(j.code, "Copier le code"); cp.style.width = "100%"; $("resultat-agent").appendChild(cp);
-      $("nom-agent").value = ""; $("agenda-agent").value = "non";
+      $("nom-agent").value = ""; $("agenda-agent").value = "non"; $("salles-agent").value = "non";
       listerAgents();
     }).catch(function (er) { msg("msg-agent", er.message, "ko"); })
       .then(function () { b.disabled = false; });
@@ -3528,7 +3560,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 })();</script>
 <script src="gestion.js?v=106" defer></script>
 <script src="agenda-mairie.js?v=10" defer></script>
-<script src="salles-mairie.js?v=2" defer></script>
+<script src="salles-mairie.js?v=3" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */

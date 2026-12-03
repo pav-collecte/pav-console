@@ -60,7 +60,7 @@
     }).catch(function (er) {
       SA = { indisponible: /inconnu|unknown|not found|404|action|inattendue/i.test(er.message || "") ? "Le serveur n8n ne gère pas encore l'appli Salles : mettez à jour le workflow « PAV — agenda mairie »." : er.message, communes: [] };
       SA_CHARGE = null; return SA;
-    });
+    }).then(function (r) { if (PAV.redessinerAgents) PAV.redessinerAgents(); return r; });
     return SA_CHARGE;
   }
   function sallesDe(com) { return (SA && SA.communes || []).filter(function (x) { return x.commune === com; })[0] || null; }
