@@ -207,8 +207,8 @@
   var REG_SA = [
     { k: "couleur", lib: "Couleur principale (boutons, éléments mis en avant)", type: "couleur", defaut: "#1F3A2E" },
     { k: "couleur_cadre", lib: "Couleur du pourtour de l'appli (barres du téléphone et de la fenêtre)", type: "couleur", defaut: "#E8B000" },
-    { k: "salles_vue_bureau", lib: "Vue à l'ouverture sur ordinateur", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"]] },
-    { k: "salles_vue_mobile", lib: "Vue à l'ouverture sur téléphone", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"]] },
+    { k: "salles_vue_bureau", lib: "Vue à l'ouverture sur ordinateur", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]] },
+    { k: "salles_vue_mobile", lib: "Vue à l'ouverture sur téléphone", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]] },
     { k: "salles_affichage", lib: "Affichage du planning", type: "choix", opts: [["colonnes", "Une colonne par salle"], ["chevauchement", "Salles ensemble (chevauchement)"]] },
     { k: "salles_heure_debut", lib: "Heure proposée pour une nouvelle réservation", type: "heure" },
     { k: "salles_duree_min", lib: "Durée proposée (minutes)", type: "nombre" }
