@@ -111,6 +111,48 @@
       + '<button class="second" type="button" data-sal="fermer-res" style="margin-top:8px">Fermer</button></div>';
   }
 
+  /* Reprise Teamup : aperçu (rien n'est écrit) puis import. Le lien de partage en lecture seule et les
+     correspondances agenda Teamup → salle sont gardés dans le classeur de la commune (onglet Salles_Import) :
+     pour relancer, « Aperçu » puis « Importer » suffisent. Les réservations reprises ont un identifiant « tu-… » :
+     une relance met à jour les mêmes lignes ; celles modifiées depuis dans l'appli ne sont plus touchées. */
+  var TU = {};
+  function auj() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function blocTeamup(com) {
+    var t = TU[com], r = t.res;
+    var h = '<div class="agm-p sal-tu"><b>📥 Reprendre les réservations Teamup</b>'
+      + '<p class="petit" style="margin:4px 0">Lien de partage Teamup <b>en lecture seule</b> (Teamup → Paramètres → Partager → Ajouter un utilisateur → Lien). '
+      + 'Il est gardé après la première reprise : laissez vide pour relancer avec le même.</p>'
+      + '<label><b>Lien Teamup</b></label><input type="text" class="tu-lien" value="' + esc(t.lien || "") + '" placeholder="' + (r && r.dernier ? "lien gardé — laisser vide" : "https://teamup.com/ks…") + '" autocomplete="off">'
+      + '<label><b>Reprendre à partir du</b></label><input type="date" class="tu-du" value="' + esc(t.du || auj()) + '" style="max-width:200px">';
+    if (r) {
+      h += '<p class="petit" style="margin:10px 0 4px">' + (r.apercu ? "👁 <b>Aperçu</b> (rien n'est encore écrit) : " : "✅ <b>Reprise faite</b> : ") + esc(r.resume) + ' · ' + r.total + ' réservations dont ' + r.series + ' séries.</p>'
+        + (r.dernier && r.apercu ? '<p class="petit" style="margin:0 0 4px">Dernière reprise : ' + esc(r.dernier.replace("T", " ").replace(/\.\d+Z/, " UTC")) + '</p>' : '')
+        + '<table class="tu-corr" style="width:100%;border-collapse:collapse;font-size:13px;margin:6px 0"><tr><th style="text-align:left">Agenda Teamup</th><th style="text-align:left">Salle de l\'appli (vide = ignorer)</th><th>Résa</th></tr>'
+        + r.agendas.map(function (a) { return '<tr><td style="padding:3px 6px 3px 0">' + esc(a.teamup) + '</td><td><input type="text" data-tu-agenda="' + esc(a.teamup) + '" value="' + esc(t.corr && t.corr[a.teamup] !== undefined ? t.corr[a.teamup] : a.salle) + '" style="margin:0;padding:5px 8px">'
+          + (a.nouvelle ? '<span class="petit" style="color:#9A5B00"> nouvelle salle</span>' : '') + '</td><td style="text-align:center">' + (a.n || "—") + '</td></tr>'; }).join("") + '</table>'
+        + (r.sallesCreees.length ? '<p class="petit" style="margin:2px 0">Salles ' + (r.apercu ? "qui seront créées" : "créées") + ' (non louables par défaut, à compléter dans l\'appli) : ' + esc(r.sallesCreees.join(", ")) + '</p>' : '')
+        + (r.conflits.length ? '<div class="petit" style="margin:6px 0;padding:6px 8px;background:#FFF4E5;border-radius:8px"><b>⚠️ ' + r.conflits.length + ' chevauchement(s) avec des réservations faites dans l\'appli</b> (les deux sont gardées) :<br>'
+          + r.conflits.map(function (x) { return esc(x.date.split("-").reverse().join("/") + " · " + x.salle + " : Teamup " + x.teamup + " / appli " + x.appli); }).join("<br>") + '</div>' : '');
+    }
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="second" type="button" data-sal="tu-apercu"' + (t.enCours ? " disabled" : "") + '>👁 Aperçu</button>'
+      + (r && r.apercu ? '<button class="principal" type="button" data-sal="tu-importer" style="width:auto;margin:0"' + (t.enCours ? " disabled" : "") + '>📥 Importer ' + r.total + ' réservations</button>' : '')
+      + (t.enCours ? '<span class="petit">' + esc(t.enCours) + '</span>' : '') + '</div>'
+      + '<p class="petit" style="margin:8px 0 0">Les réservations reprises modifiées ensuite dans l\'appli ne sont plus écrasées par une relance ; celles supprimées dans Teamup sont retirées.</p></div>';
+    return h;
+  }
+  function lancerTeamup(com, ligne, ecrire) {
+    var t = TU[com], z = ligne.querySelector(".sal-tu");
+    t.lien = z.querySelector(".tu-lien").value.trim(); t.du = z.querySelector(".tu-du").value || auj();
+    var corr = t.corr || null;
+    Array.prototype.forEach.call(z.querySelectorAll("[data-tu-agenda]"), function (i) { corr = corr || {}; corr[i.dataset.tuAgenda] = i.value.trim(); });
+    t.corr = corr; t.enCours = ecrire ? "Import en cours (jusqu'à une minute)…" : "Lecture de Teamup…"; dire(""); dessiner();
+    var o = { commune: com, du: t.du, ecrire: !!ecrire }; if (t.lien) o.lien = t.lien; if (corr) o.correspondances = corr;
+    api("salles-import-teamup", o).then(function (j) {
+      t.res = j; if (ecrire) t.lien = "";
+      dire(ecrire ? "Reprise Teamup faite : " + j.resume + "." : "Aperçu prêt : vérifiez les salles puis « Importer ».", "ok");
+    }).catch(function (er) { dire(er.message, "ko"); }).then(function () { t.enCours = ""; dessiner(); });
+  }
+
   function dessiner() {
     var box = $("sal-liste"); if (!box || !SA) return;
     if (SA.indisponible) dire(SA.indisponible, "ko");
@@ -130,6 +172,7 @@
         + '<div class="agm-bt">'
         + (dep ? '<a href="' + esc(lienAdmin(a)) + '" target="_blank" rel="noopener">🏛️ Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>'
           + (SA.derniere && a.version !== SA.derniere ? '<button class="second" type="button" data-sal="maj">Mettre à jour</button>' : '')
+          + '<button class="second" type="button" data-sal="tu" title="Reprend les réservations d\'un calendrier Teamup (relançable : met à jour sans doublon)">' + (TU[c.commune] ? "Fermer Teamup" : "📥 Reprendre Teamup") + '</button>'
           + '<button class="second" type="button" data-sal="retirer" style="color:var(--ko)" title="Coupe le site ; les réservations restent dans le classeur">Retirer</button>'
           : '<button class="second" type="button" data-sal="dep"' + (SA.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] ? "Fermer" : "Mettre en service") + '</button>')
         + '</div>'
@@ -142,6 +185,7 @@
           + '<button class="principal" type="button" data-sal="dep-ok" style="margin-top:10px"' + (EN_COURS[c.commune] ? " disabled" : "") + '>' + (EN_COURS[c.commune] ? "Mise en service en cours…" : "Mettre en service") + '</button>'
           + '<div class="sal-jauge">' + jauge(c.commune) + '</div></div>' : '')
         + blocResultat(c.commune, a)
+        + (dep && TU[c.commune] ? blocTeamup(c.commune) : '')
         + '</div>';
     });
     box.innerHTML = h;
@@ -156,6 +200,13 @@
     var act = bt.dataset.sal, ligne = bt.closest("[data-com]"), com = ligne ? ligne.dataset.com : "";
     if (act === "dep") { OUVERT[com] = !OUVERT[com]; dessiner(); return; }
     if (act === "fermer-res") { delete RESULTAT[com]; dessiner(); return; }
+    if (act === "tu") { if (TU[com]) delete TU[com]; else TU[com] = {}; dessiner(); return; }
+    if (act === "tu-apercu") { lancerTeamup(com, ligne, false); return; }
+    if (act === "tu-importer") {
+      var r0 = TU[com] && TU[com].res;
+      if (!confirm("Importer " + (r0 ? r0.total : "les") + " réservations Teamup dans l'appli Salles ?" + (r0 && r0.sallesCreees.length ? "\nSalles créées : " + r0.sallesCreees.join(", ") + "." : "") + "\nUne relance plus tard mettra à jour les mêmes lignes, sans doublon.")) return;
+      lancerTeamup(com, ligne, true); return;
+    }
     if (act === "dep-ok") {
       if (EN_COURS[com]) return;
       var adr = ligne.querySelector(".sal-adresse").value.trim(), tit = ligne.querySelector(".sal-titre").value.trim();
