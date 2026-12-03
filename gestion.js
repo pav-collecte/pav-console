@@ -1426,10 +1426,25 @@
       + '<div class="gfm"><div class="gfm-t">🧾 Récapitulatif par module</div><div id="gf-proposition" class="petit"></div></div>'
       + '<button class="second" type="button" id="gf-devis" style="margin-top:10px;width:100%">Générer le devis (brouillon) avec ces conditions</button></div>';
   }
+  /* Module déjà en service dans la commune (agenda déployé, appli Salles en service) : inclus par défaut dans l'offre,
+     tant que la fiche ne dit pas le contraire (case décochée puis enregistrée = « non »). */
+  function gEnService(mod, com) {
+    var f = mod === "salles" ? (window.PAV && PAV.sallesSite) : (window.PAV && PAV.agendaSite);
+    var v = f ? f(com) : ""; return !!v;
+  }
+  PAV.redessinerOffre = function () {
+    var com = $("g-commune") && $("g-commune").value, c = com ? gClient(com) : null;
+    if (!c || !$("gf-conditions")) return;
+    [["agenda", "gf-ag-on"], ["salles", "gf-sa-on"]].forEach(function (m) {
+      var cb = $(m[1]); if (!cb || c[m[0] + "_module"] || cb.dataset.touche) return;
+      if (gEnService(m[0], com) && !cb.checked) { cb.checked = true; var t = cb.parentNode.querySelector(".gf-ensvc"); if (t) t.hidden = false; }
+    });
+    dessinerConditions();
+  };
   function htmlAgendaFiche(c) {
-    var on = c.agenda_module === "oui", cal = c.agenda_calcul || "", neg = cal === "negocie";
+    var svc = gEnService("agenda", c.commune), on = c.agenda_module === "oui" || (!c.agenda_module && svc), cal = c.agenda_calcul || "", neg = cal === "negocie";
     return '<div id="gf-agenda" class="gfm">'
-      + '<label class="gfm-t" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gf-ag-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 📅 Module Agenda mairie <span id="gf-ag-etat" class="petit" style="font-weight:600;margin-left:auto;color:' + (on ? 'var(--ok, #2E7D4F)">inclus' : 'var(--doux)">non inclus') + '</span></label>'
+      + '<label class="gfm-t" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gf-ag-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 📅 Module Agenda mairie <span class="gf-ensvc petit" style="font-weight:400;color:var(--doux)"' + (svc ? '' : ' hidden') + '>· en service</span><span id="gf-ag-etat" class="petit" style="font-weight:600;margin-left:auto;color:' + (on ? 'var(--ok, #2E7D4F)">inclus' : 'var(--doux)">non inclus') + '</span></label>'
       + '<div id="gf-ag-det" style="display:' + (on ? "block" : "none") + ';margin-top:8px">'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + gChamp("gf-ag-calcul", "Calcul", cal, null, [["", "Par défaut (" + (gAgCalculDefaut() === "agent" ? "par agent" : "forfait") + ")"], ["forfait", "Forfait"], ["agent", "Par agent"], ["negocie", "Prix négocié"]]) + '</div>'
       + '<div>' + gChamp("gf-ag-mode", "Facturation", c.agenda_mode || "", null, [["", "Par défaut (" + (gAgModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["mensuel", "Au mois"], ["annuel", "À l'année"]]) + '</div></div>'
@@ -1440,9 +1455,9 @@
       + '<p class="petit" id="gf-ag-calc" style="margin:6px 0 0"></p></div></div>';
   }
   function htmlSallesFiche(c) {
-    var on = c.salles_module === "oui", cal = c.salles_calcul || "", neg = cal === "negocie", def = gLib(G_SA_CALCULS, gSaCalculDefaut()).toLowerCase();
+    var svc = gEnService("salles", c.commune), on = c.salles_module === "oui" || (!c.salles_module && svc), cal = c.salles_calcul || "", neg = cal === "negocie", def = gLib(G_SA_CALCULS, gSaCalculDefaut()).toLowerCase();
     return '<div id="gf-salles" class="gfm">'
-      + '<label class="gfm-t" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gf-sa-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 🏛️ Module Appli Salles <span id="gf-sa-etat" class="petit" style="font-weight:600;margin-left:auto;color:' + (on ? 'var(--ok, #2E7D4F)">incluse' : 'var(--doux)">non incluse') + '</span></label>'
+      + '<label class="gfm-t" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="gf-sa-on" style="width:20px;height:20px;flex:none;margin:0"' + (on ? " checked" : "") + '> 🏛️ Module Appli Salles <span class="gf-ensvc petit" style="font-weight:400;color:var(--doux)"' + (svc ? '' : ' hidden') + '>· en service</span><span id="gf-sa-etat" class="petit" style="font-weight:600;margin-left:auto;color:' + (on ? 'var(--ok, #2E7D4F)">incluse' : 'var(--doux)">non incluse') + '</span></label>'
       + '<div id="gf-sa-det" style="display:' + (on ? "block" : "none") + ';margin-top:8px">'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>' + gChamp("gf-sa-calcul", "Calcul", cal, null, [["", "Par défaut (" + def + ")"]].concat(G_SA_CALCULS).concat([["negocie", "Prix négocié"]])) + '</div>'
       + '<div>' + gChamp("gf-sa-mode", "Facturation", c.salles_mode || "", null, [["", "Par défaut (" + (gSaModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["mensuel", "Au mois"], ["annuel", "À l'année"]]) + '</div></div>'
@@ -1503,7 +1518,7 @@
       agenda_module: lireAgendaFiche().agenda_module, agenda_calcul: lireAgendaFiche().agenda_calcul, agenda_mode: lireAgendaFiche().agenda_mode, agenda_agents: lireAgendaFiche().agenda_agents,
       agenda_prix: lireAgendaFiche().agenda_prix, agenda_unite: lireAgendaFiche().agenda_unite }, lireSallesFiche());
   }
-  $("g-fiche").addEventListener("input", function (e) { if (e.target.closest("#gf-conditions")) dessinerConditions(); });
+  $("g-fiche").addEventListener("input", function (e) { if (e.target.id === "gf-ag-on" || e.target.id === "gf-sa-on") e.target.dataset.touche = "1"; if (e.target.closest("#gf-conditions")) dessinerConditions(); });
   /* Nombre d'agents : ceux de la commune qui ont accès à l'agenda (onglet Agents), suspendus exclus. */
   $("g-fiche").addEventListener("click", function (e) {
     if (e.target.id !== "gf-ag-compter") return;

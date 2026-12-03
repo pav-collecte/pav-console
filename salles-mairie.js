@@ -64,7 +64,7 @@
     }).catch(function (er) {
       SA = { indisponible: /inconnu|unknown|not found|404|action|inattendue/i.test(er.message || "") ? "Le serveur n8n ne gère pas encore l'appli Salles : mettez à jour le workflow « PAV — agenda mairie »." : er.message, communes: [] };
       SA_CHARGE = null; return SA;
-    }).then(function (r) { if (PAV.redessinerAgents) PAV.redessinerAgents(); return r; });
+    }).then(function (r) { if (PAV.redessinerAgents) PAV.redessinerAgents(); if (PAV.redessinerAcces) PAV.redessinerAcces(); if (PAV.redessinerOffre) PAV.redessinerOffre(); return r; });
     return SA_CHARGE;
   }
   function sallesDe(com) { return (SA && SA.communes || []).filter(function (x) { return x.commune === com; })[0] || null; }
@@ -73,6 +73,11 @@
     if (!SA) { charger(false); return null; }
     var a = sallesDe(com); if (!a || a.actif === "non" || !a.site) return "";
     return String(a.site).replace(/\/+$/, "");
+  };
+  /* Onglet Accès : lien qui ouvre l'appli Salles en gestionnaire (code administrateur commun) ; "" si pas en service, null si pas encore chargé. */
+  PAV.sallesLien = function (com) {
+    if (!SA) { charger(false); return null; }
+    var a = sallesDe(com); return a && a.actif !== "non" && a.site ? lienAdmin(a) : "";
   };
   function communes() {
     return (PAV.communes ? PAV.communes() : []).slice().sort(function (a, b) { return String(a.nom || a.commune).localeCompare(String(b.nom || b.commune), "fr"); });
