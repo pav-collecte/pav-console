@@ -1549,11 +1549,19 @@
   $("g-fiche").addEventListener("click", function (e) { if (e.target.id === "gf-deployer") lancerDeploiement(); });
 
   main.insertAdjacentHTML("beforeend",
-    '<section id="tarifs"><div class="carte"><h2>Facturation de base</h2>'
+    '<section id="tarifs"><div class="carte" id="gcol-carte"><h2>♻️ Module Collecte PAV — points de collecte</h2>'
+    + '<p class="petit" style="margin-top:0">Abonnement au suivi des points d\'apport volontaire : prix par point ou par tranches, options du catalogue.</p>'
+    + '<h3 style="margin:10px 0 4px;font-size:16px;color:var(--encre)">Facturation de base</h3>'
     + '<label for="gt-mode"><b>Facturation de l\'abonnement par défaut</b></label><select id="gt-mode"><option value="annuel">À l\'année (prix par point et par an)</option><option value="mensuel">Au mois (prix par point et par mois)</option></select>'
     + '<label for="gt-calcul"><b>Calcul de l\'abonnement</b></label><select id="gt-calcul"><option value="point">Prix unique par point (catalogue ci-dessous)</option><option value="tranches">Par tranches de nombre de points</option></select>'
     + '<p class="petit">Chaque commune peut avoir son propre mode et un taux de remise commerciale : dans sa fiche (onglet Clients), bloc « Conditions commerciales ».</p>'
-    + '<button class="principal" id="gt-mode-ok" type="button">Enregistrer</button><div class="msg" id="msg-tarifs-base"></div></div>'
+    + '<button class="principal" id="gt-mode-ok" type="button">Enregistrer</button><div class="msg" id="msg-tarifs-base"></div>'
+    + '<h3 style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--trait);font-size:16px;color:var(--encre)">Tarif par tranches <button class="second" id="gtr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></h3>'
+    + '<p class="petit">Utilisé si « Calcul de l\'abonnement » est sur « Par tranches ». Exemple : de 1 à 3 points, 150 € par point et par an ; de 4 à 10, 120 € ; de 11 et plus (« à » vide), 100 €. Prix HT.</p>'
+    + '<div id="gtr-liste" class="petit">—</div><div class="msg" id="msg-tranches"></div>'
+    + '<h3 style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--trait);font-size:16px;color:var(--encre)">Catalogue <button class="second" id="gt-nouveau" type="button" style="float:right;padding:4px 10px;font-size:13px">Nouvelle option</button></h3>'
+    + '<p class="petit">Abonnement par point (à l\'année ou au mois) et options proposées dans les devis : installation, formation, maintenance… Prix HT. Le tableau est aussi dans l\'onglet « Tarifs » du classeur commun.</p>'
+    + '<div id="gt-liste" class="petit">—</div><div id="gt-form" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--trait)" hidden></div><div class="msg" id="msg-tarifs"></div></div>'
     + '<div class="carte" id="gag-carte"><h2>📅 Module Agenda mairie</h2>'
     + '<p class="petit">Agenda partagé des élus et de la mairie, vendu à part ou avec le suivi des points. Deux façons de le facturer : un <b>forfait</b> pour la commune, ou un <b>prix par agent</b> qui a accès à l\'agenda ; au mois ou à l\'année. Prix HT. Chaque commune peut choisir autrement dans sa fiche (onglet Clients).</p>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label for="gag-calcul"><b>Calcul par défaut</b></label><select id="gag-calcul"><option value="forfait">Forfait par commune</option><option value="agent">Prix par agent</option></select></div>'
@@ -1576,12 +1584,7 @@
     + '<div id="gsatr-liste" class="petit">—</div><div class="msg" id="msg-sa-tranches"></div>'
     + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><span class="petit">Simulation pour</span><input type="number" min="1" id="gsa-simu" value="8" style="width:64px;margin:0"><span class="petit">utilisateurs et</span><input type="number" min="1" id="gsa-sims" value="5" style="width:64px;margin:0"><span class="petit">salles :</span></div><p class="petit" id="gsa-note" style="margin:4px 0;color:#9A5B12"></p><div id="gsa-simul" class="petit" style="margin-top:4px"></div>'
     + '<button class="principal" id="gsa-ok" type="button">Enregistrer le module Salles</button><div class="msg" id="msg-salles-tarif"></div></div>'
-    + '<div class="carte"><h2>Tarif par tranches <button class="second" id="gtr-ajout" type="button" style="float:right;padding:4px 10px;font-size:13px">Ajouter une tranche</button></h2>'
-    + '<p class="petit">Utilisé si « Calcul de l\'abonnement » est sur « Par tranches ». Exemple : de 1 à 3 points, 150 € par point et par an ; de 4 à 10, 120 € ; de 11 et plus (« à » vide), 100 €. Prix HT.</p>'
-    + '<div id="gtr-liste" class="petit">—</div><div class="msg" id="msg-tranches"></div></div>'
-    + '<div class="carte"><h2>Catalogue <button class="second" id="gt-nouveau" type="button" style="float:right;padding:4px 10px;font-size:13px">Nouvelle option</button></h2>'
-    + '<p class="petit">Abonnement par point (à l\'année ou au mois) et options proposées dans les devis : installation, formation, maintenance… Prix HT. Le tableau est aussi dans l\'onglet « Tarifs » du classeur commun.</p>'
-    + '<div id="gt-liste" class="petit">—</div><div id="gt-form" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--trait)" hidden></div><div class="msg" id="msg-tarifs"></div></div></section>');
+    + '</section>');
   var GT = null;
   function dessinerTarifsAgenda() {
     if (!$("gag-carte")) return;
