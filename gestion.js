@@ -1303,7 +1303,7 @@
     var parAgent = /^agent/.test(unite), mensuel = /mois$/.test(unite), q = parAgent ? n : 1;
     var an = q * pu * (mensuel ? 12 : 1);
     var desc = parAgent ? n + " agent" + (n > 1 ? "s" : "") + " × " + gEuros(pu) + " " + gLib(G_AG_UNITES, unite) : "forfait " + gEuros(pu) + " " + (mensuel ? "par mois" : "par an");
-    if (special) desc += " — prix spécial (tarif " + gEuros(refPu) + ")";
+    if (special) desc += refPu ? " — prix spécial (tarif " + gEuros(refPu) + ")" : " — prix saisi (pas de tarif)";
     return { actif: c.agenda_module === "oui", an: an, pu: pu, q: q, unite: unite, parAgent: parAgent, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc, refPu: refPu, refSource: refSource, special: special,
       manque: !pu && !special ? "prix de l'Agenda non renseigné (onglet Tarifs, carte « Module Agenda mairie »)" : parAgent && !n ? "nombre d'agents à renseigner" : "" };
   }
@@ -1345,7 +1345,7 @@
     var desc = base === "forfait" ? "forfait " + gEuros(pu) + " " + (mensuel ? "par mois" : "par an")
       : q + " " + base + (q > 1 ? "s" : "") + " × " + gEuros(pu) + " " + gLib(G_SA_UNITES, unite);
     if (tranche) desc += " (" + tranche + ")";
-    if (special) desc += " — prix spécial (tarif " + gEuros(refPu) + ")";
+    if (special) desc += refPu ? " — prix spécial (tarif " + gEuros(refPu) + ")" : " — prix saisi (pas de tarif)";
     var manque = calcul === "tranches" && !nu ? "nombre d'utilisateurs à renseigner (il choisit la tranche)"
       : !pu && !special ? (calcul === "tranches" ? "tranches de l'appli Salles à renseigner (onglet Tarifs, carte « Module Salles »)" : "prix de l'appli Salles non renseigné (onglet Tarifs, carte « Module Salles »)")
       : base === "utilisateur" && !nu ? "nombre d'utilisateurs à renseigner" : base === "salle" && !ns ? "nombre de salles à renseigner" : "";
