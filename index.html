@@ -963,6 +963,7 @@
   function api(action, donnees, adresse) {
     var corps = Object.assign({ action: action, codeAdmin: CODE }, donnees || {});
     return fetch(adresse || API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
+      .catch(function () { throw new Error("Serveur injoignable depuis cet appareil (réseau coupé ou serveur n8n indisponible). Changez de réseau (Wi-Fi ou 4G) ou réessayez dans un instant."); })
       .then(function (r) {
         return r.text().then(function (t) {
           var j = null;
