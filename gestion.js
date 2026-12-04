@@ -1231,26 +1231,41 @@
     return (G && G.Tarifs || []).filter(function (t) { return t.categorie === "tranche" && t.actif !== "non"; }).sort(function (a, b) { return gNum(a.de) - gNum(b.de); });
   }
   // Abonnement HT/an pour un nombre de points : contrat de la commune, sinon tranches, sinon prix par point ; remise de la fiche appliquée.
+  /* Prix saisi à la main dans l'offre (vide = suivre le tarif). */
+  function gSaisi(v) { return v !== undefined && v !== null && String(v).trim() !== ""; }
+  function gBrutAbo(points, pu, u) { return u === "point_an" ? points * pu : u === "point_mois" ? points * pu * 12 : u === "forfait_mois" ? pu * 12 : pu; }
+  // Tarif de référence de la collecte (contrat, tranche ou catalogue) : { pu, unite, mode, origine }
+  function gAboRef(points, c, ct) {
+    c = c || {}; ct = ct || {}; points = Number(points) || 0;
+    var mode = c.mode_facturation || gModeDefaut(), tr = gTranches();
+    var calcul = c.calcul_abonnement && c.calcul_abonnement !== "negocie" ? c.calcul_abonnement : (gReglage("calcul_abonnement") === "tranches" ? "tranches" : "point");
+    if (gNum(ct.tarif_point)) return { pu: gNum(ct.tarif_point), unite: "point_an", mode: mode, origine: "tarif du contrat" };
+    if (calcul === "tranches" && tr.length) {
+      var t = tr.filter(function (x) { return points >= gNum(x.de) && (!gNum(x.a) || points <= gNum(x.a)); })[0] || tr[tr.length - 1];
+      return { pu: gNum(t.prix_ht), unite: t.unite || "point_an", mode: /mois/.test(t.unite) ? "mensuel" : "annuel", origine: "tranche " + gNum(t.de) + (gNum(t.a) ? "–" + gNum(t.a) : " et +") + " pts" };
+    }
+    var an = gPrix("point_annuel"), mois = gPrix("point_mensuel");
+    if (mode === "mensuel" && mois) return { pu: mois, unite: "point_mois", mode: mode, origine: "catalogue" };
+    if (an) return { pu: an, unite: "point_an", mode: mode, origine: "catalogue" };
+    if (mois) return { pu: mois, unite: "point_mois", mode: mode, origine: "catalogue" };
+    var anc = gNum(gReglage("tarif_point_defaut"));
+    return { pu: anc, unite: "point_an", mode: mode, origine: anc ? "prix par défaut" : "" };
+  }
   function gAbonnement(points, c, ct) {
     c = c || {}; ct = ct || {}; points = Number(points) || 0;
-    var brut = 0, source = "", mode = c.mode_facturation || gModeDefaut(), tr = gTranches();
-    var calcul = c.calcul_abonnement || (gReglage("calcul_abonnement") === "tranches" ? "tranches" : "point");
-    if (calcul === "negocie" && gNum(c.prix_negocie)) {
-      var pn = gNum(c.prix_negocie), un = c.unite_negociee || "point_an";
-      brut = un === "point_an" ? points * pn : un === "point_mois" ? points * pn * 12 : un === "forfait_mois" ? pn * 12 : pn;
-      source = "prix négocié " + gEuros(pn) + " " + gLib(G_UNITES_TRANCHE, un); mode = /mois/.test(un) ? "mensuel" : "annuel";
-    }
-    else if (gNum(ct.tarif_point)) { brut = points * gNum(ct.tarif_point); source = gEuros(ct.tarif_point) + "/point (contrat)"; }
-    else if (calcul === "tranches" && tr.length) {
-      var t = tr.filter(function (x) { return points >= gNum(x.de) && (!gNum(x.a) || points <= gNum(x.a)); })[0] || tr[tr.length - 1];
-      var p = gNum(t.prix_ht), u = t.unite;
-      brut = u === "point_an" ? points * p : u === "point_mois" ? points * p * 12 : u === "forfait_mois" ? p * 12 : p;
-      source = "tranche " + gNum(t.de) + (gNum(t.a) ? "–" + gNum(t.a) : " et +") + " pts : " + gEuros(p) + " " + gLib(G_UNITES_TRANCHE, u);
-      mode = /mois/.test(u) ? "mensuel" : "annuel";
-    } else { var tp = gTarifPoint(c, ct); brut = points * tp.an; source = tp.source; mode = tp.mode; }
-    var remise = Math.min(100, Math.max(0, gNum(c.remise_pct)));
-    return { brut: brut, an: brut * (1 - remise / 100), source: source, mode: mode, remise: remise };
+    var ref = gAboRef(points, c, ct), pu = ref.pu, unite = ref.unite, mode = ref.mode, special = false, source;
+    if (c.calcul_abonnement === "negocie" && gNum(c.prix_negocie)) {
+      pu = gNum(c.prix_negocie); unite = c.unite_negociee || "point_an"; mode = /mois/.test(unite) ? "mensuel" : "annuel";
+      source = "prix négocié " + gEuros(pu) + " " + gLib(G_UNITES_TRANCHE, unite);
+    } else if (gSaisi(c.prix_negocie) && Math.abs(gNum(c.prix_negocie) - ref.pu) > 0.001) {
+      pu = gNum(c.prix_negocie); special = true;
+      source = "prix spécial " + gEuros(pu) + " " + gLib(G_UNITES_TRANCHE, unite) + " (tarif " + ref.origine + " : " + gEuros(ref.pu) + ")";
+    } else source = (ref.origine && ref.origine !== "catalogue" ? ref.origine + " : " : "") + gEuros(pu) + " " + gLib(G_UNITES_TRANCHE, unite);
+    var brut = gBrutAbo(points, pu, unite), remise = Math.min(100, Math.max(0, gNum(c.remise_pct)));
+    return { brut: brut, an: brut * (1 - remise / 100), source: ref.pu || special || c.calcul_abonnement === "negocie" ? source : "", mode: mode, remise: remise, pu: pu, unite: unite, ref: ref, special: special };
   }
+  // Nombre de points retenu dans l'offre : saisi dans la fiche, sinon le potentiel (référentiel ou estimation).
+  function gPointsOffre(com, c) { return gSaisi(c && c.points_offre) ? Math.max(0, Math.round(gNum(c.points_offre))) : (gPotentiel(com).points || 0); }
   function gTarifPoint(c, ct) {
     c = c || {}; ct = ct || {};
     var mode = c.mode_facturation || gModeDefaut();
@@ -1283,11 +1298,14 @@
       // Prix de la période choisie absent : déduit de l'autre (12 mois = 1 an).
       if (!pu) { var autre = calcul + "_" + (mode === "mensuel" ? "an" : "mois"), pa = gPrix(G_AG_CODES[autre]); if (pa) { pu = mode === "mensuel" ? pa / 12 : pa * 12; source = "déduit du prix " + (mode === "mensuel" ? "annuel" : "mensuel"); } }
     }
+    var refPu = pu, refSource = source, special = false;
+    if (source !== "prix négocié" && gSaisi(c.agenda_prix) && Math.abs(gNum(c.agenda_prix) - pu) > 0.001) { pu = gNum(c.agenda_prix); special = true; source = "prix spécial (tarif " + gEuros(refPu) + ")"; }
     var parAgent = /^agent/.test(unite), mensuel = /mois$/.test(unite), q = parAgent ? n : 1;
     var an = q * pu * (mensuel ? 12 : 1);
     var desc = parAgent ? n + " agent" + (n > 1 ? "s" : "") + " × " + gEuros(pu) + " " + gLib(G_AG_UNITES, unite) : "forfait " + gEuros(pu) + " " + (mensuel ? "par mois" : "par an");
-    return { actif: c.agenda_module === "oui", an: an, pu: pu, q: q, unite: unite, parAgent: parAgent, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc,
-      manque: !pu ? "prix de l'Agenda non renseigné (onglet Tarifs, carte « Module Agenda mairie »)" : parAgent && !n ? "nombre d'agents à renseigner" : "" };
+    if (special) desc += " — prix spécial (tarif " + gEuros(refPu) + ")";
+    return { actif: c.agenda_module === "oui", an: an, pu: pu, q: q, unite: unite, parAgent: parAgent, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc, refPu: refPu, refSource: refSource, special: special,
+      manque: !pu && !special ? "prix de l'Agenda non renseigné (onglet Tarifs, carte « Module Agenda mairie »)" : parAgent && !n ? "nombre d'agents à renseigner" : "" };
   }
   /* ——— Module Salles (réservation des salles municipales) : forfait, par utilisateur, par salle ou par tranches
      d'utilisateurs (comme les tranches de points de la collecte) ; au mois ou à l'année. Prix dans l'onglet Tarifs
@@ -1320,15 +1338,18 @@
         if (!pu) { var autre = calcul + "_" + (mode === "mensuel" ? "an" : "mois"), pa = gPrix(G_SA_CODES[autre]); if (pa) { pu = mode === "mensuel" ? pa / 12 : pa * 12; source = "déduit du prix " + (mode === "mensuel" ? "annuel" : "mensuel"); } }
       }
     }
+    var refPu = pu, refSource = source, special = false;
+    if (source !== "prix négocié" && gSaisi(c.salles_prix) && Math.abs(gNum(c.salles_prix) - pu) > 0.001) { pu = gNum(c.salles_prix); special = true; source = "prix spécial (tarif " + gEuros(refPu) + ")"; }
     var base = /^utilisateur/.test(unite) ? "utilisateur" : /^salle/.test(unite) ? "salle" : "forfait", mensuel = /mois$/.test(unite);
     var q = base === "utilisateur" ? nu : base === "salle" ? ns : 1, an = q * pu * (mensuel ? 12 : 1);
     var desc = base === "forfait" ? "forfait " + gEuros(pu) + " " + (mensuel ? "par mois" : "par an")
       : q + " " + base + (q > 1 ? "s" : "") + " × " + gEuros(pu) + " " + gLib(G_SA_UNITES, unite);
     if (tranche) desc += " (" + tranche + ")";
+    if (special) desc += " — prix spécial (tarif " + gEuros(refPu) + ")";
     var manque = calcul === "tranches" && !nu ? "nombre d'utilisateurs à renseigner (il choisit la tranche)"
-      : !pu ? (calcul === "tranches" ? "tranches de l'appli Salles à renseigner (onglet Tarifs, carte « Module Salles »)" : "prix de l'appli Salles non renseigné (onglet Tarifs, carte « Module Salles »)")
+      : !pu && !special ? (calcul === "tranches" ? "tranches de l'appli Salles à renseigner (onglet Tarifs, carte « Module Salles »)" : "prix de l'appli Salles non renseigné (onglet Tarifs, carte « Module Salles »)")
       : base === "utilisateur" && !nu ? "nombre d'utilisateurs à renseigner" : base === "salle" && !ns ? "nombre de salles à renseigner" : "";
-    return { actif: c.salles_module === "oui", an: an, pu: pu, q: q, unite: unite, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc, manque: manque };
+    return { actif: c.salles_module === "oui", an: an, pu: pu, q: q, unite: unite, mode: mensuel ? "mensuel" : "annuel", source: source, desc: desc, manque: manque, refPu: refPu, refSource: refSource, special: special, base: base };
   }
   // Options cochées d'une fiche : « code:quantité;code:quantité ».
   /* Prix spécial d'une option pour une commune : « code:quantité:prix » dans Clients.options. */
@@ -1340,7 +1361,7 @@
   function gProposition(com, c, opts, offertes) {
     offertes = offertes || {};
     var ct = (G.communes || []).filter(function (x) { return x.commune === com; })[0] || {};
-    var pt = gPotentiel(com), ab = gAbonnement(pt.points, c, ct), tp = ab, remise = Math.min(100, Math.max(0, gNum(c.remise_pct)));
+    var pt = { points: gPointsOffre(com, c) }, ab = gAbonnement(pt.points, c, ct), tp = ab, remise = Math.min(100, Math.max(0, gNum(c.remise_pct)));
     var l = [], rec = 0, une = 0;
     if (pt.points && ab.brut) { rec += ab.brut; l.push(["Abonnement : " + pt.points + " point(s) — " + ab.source, ab.brut, "an", 0, "pav"]); }
     gTarifs("option").forEach(function (t) {
@@ -1373,6 +1394,17 @@
       el.textContent = "= " + gEuros(q * pv); var sm = pe && pe.parentNode.querySelector("small"); if (sm) sm.innerHTML = sp ? '<b class="gfo-sp">prix spécial</b>' : "modifiable";
     });
     dessinerAgendaFiche(); dessinerSallesFiche();
+    var ct = (G.communes || []).filter(function (x) { return x.commune === com; })[0] || {}, pot = gPotentiel(com), ep = $("gf-pts");
+    if (ep) {
+      if (ep.dataset.touche !== "1") ep.value = pot.points || 0;
+      $("gf-pts-auto").textContent = "— calculé : " + (pot.points || 0) + " (" + pot.base + ")" + (ep.dataset.touche === "1" && gNum(ep.value) !== (pot.points || 0) ? " · nombre saisi pour l'offre" : "");
+      var c0 = Object.assign({}, gClient(com), lu, { prix_negocie: lu.calcul_abonnement === "negocie" ? lu.prix_negocie : "" }), np = gPointsOffre(com, c0), r0 = gAbonnement(np, c0, ct).ref;
+      gMajPu("gf", r0.pu, gLib(G_UNITES_TRANCHE, r0.unite), r0.origine, lu.calcul_abonnement === "negocie");
+      lu = lireConditions();
+      var ab = gAbonnement(np, Object.assign({}, gClient(com), lu), ct);
+      $("gf-calc").innerHTML = !np ? '<span style="color:var(--ko)">nombre de points à renseigner</span>' : !ab.brut ? '<span style="color:var(--ko)">prix de l\'abonnement à renseigner</span>'
+        : '= <b>' + gEuros(ab.brut) + ' HT/an</b>' + (ab.mode === "mensuel" ? ' (soit ' + gEuros(ab.brut / 12) + '/mois)' : '') + ' — ' + np + ' point' + (np > 1 ? 's' : '') + ' · ' + gEsc(ab.source);
+    }
     var c = Object.assign({}, gClient(com), lu);
     var p = gProposition(com, c, opts, off);
     $("gf-proposition").innerHTML = gRecapModules(p, c);
@@ -1410,6 +1442,11 @@
       + gChamp("gf-calcul", "Calcul de l'abonnement", c.calcul_abonnement || "", null, [["", "Par défaut (" + (gReglage("calcul_abonnement") === "tranches" ? "par tranches" : "prix unique par point") + ", onglet Tarifs)"], ["point", "Prix unique par point (catalogue)"], ["tranches", "Par tranches"], ["negocie", "Prix négocié pour cette commune"]])
       + '<div id="gf-negocie" style="display:' + (c.calcul_abonnement === "negocie" ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-prixneg" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.prix_negocie || "") + '" style="width:100px;margin:0"> € HT '
       + '<select id="gf-uniteneg" style="flex:1;min-width:150px;margin:0">' + G_UNITES_TRANCHE.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.unite_negociee || "point_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
+      + '<div style="margin-top:8px"><label for="gf-pts"><b>Nombre de points de collecte</b> <span class="petit" id="gf-pts-auto"></span></label>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="gf-pts" type="number" min="0" step="1" style="width:110px;margin:0" data-touche="' + (gSaisi(c.points_offre) ? "1" : "") + '" value="' + gEsc(String(gPointsOffre(c.commune, c))) + '">'
+      + '<button type="button" class="second" data-raz="gf-pts" style="margin:0;padding:5px 9px;font-size:12px;width:auto" title="Revenir au nombre du référentiel ou de l\'estimation">↺ Nombre calculé</button></div></div>'
+      + gHtmlPu("gf", c.calcul_abonnement === "negocie" ? "" : c.prix_negocie, gAbonnement(gPointsOffre(c.commune, c), Object.assign({}, c, { prix_negocie: "" }), (G.communes || []).filter(function (x) { return x.commune === c.commune; })[0]).ref.pu)
+      + '<p class="petit" id="gf-calc" style="margin:6px 0 0"></p>'
 
       + '<div class="petit" style="margin-top:10px"><b>Options de la collecte</b></div>'
       + (options.length ? options.map(function (t) {
@@ -1441,6 +1478,26 @@
     });
     dessinerConditions();
   };
+  /* Ligne « prix retenu » d'un module : part du tarif de référence, modifiable à la main (prix spécial pour cette commune). */
+  function gHtmlPu(pfx, saisi, ref) {
+    var v = gSaisi(saisi) ? gNum(saisi) : ref;
+    return '<div id="' + pfx + '-pur" style="margin-top:8px"><label for="' + pfx + '-pu"><b>Prix unitaire HT retenu</b> <span class="petit">— part du tarif, modifiable</span></label>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="' + pfx + '-pu" type="number" min="0" step="0.01" style="width:110px;margin:0" data-ref="' + ref + '" data-touche="' + (gSaisi(saisi) ? "1" : "") + '" value="' + gEsc(v ? String(Math.round(v * 100) / 100) : "") + '">'
+      + '<span id="' + pfx + '-puu" class="petit"></span><button type="button" class="second" data-raz="' + pfx + '-pu" style="margin:0;padding:5px 9px;font-size:12px;width:auto" title="Revenir au prix du tarif">↺ Prix du tarif</button></div>'
+      + '<p class="petit" id="' + pfx + '-ref" style="margin:4px 0 0"></p></div>';
+  }
+  function gMajPu(pfx, refPu, unite, origine, cache) {
+    var e = $(pfx + "-pu"); if (!e) return;
+    $(pfx + "-pur").style.display = cache ? "none" : "block";
+    e.dataset.ref = refPu || 0;
+    if (e.dataset.touche !== "1") e.value = refPu ? String(Math.round(refPu * 100) / 100) : "";
+    var sp = e.dataset.touche === "1" && e.value !== "" && Math.abs(gNum(e.value) - refPu) > 0.001;
+    $(pfx + "-puu").textContent = "€ HT " + unite;
+    $(pfx + "-ref").innerHTML = (refPu ? 'Tarif de référence : <b>' + gEuros(refPu) + '</b> ' + gEsc(unite) + (origine ? ' (' + gEsc(origine) + ')' : '') : '<span style="color:var(--ko)">Pas de prix au tarif : saisissez un prix ou renseignez l\'onglet Tarifs.</span>')
+      + (sp ? ' · <b class="gfo-sp">prix spécial pour cette commune</b>' : '');
+  }
+  // Prix saisi à garder : seulement s'il diffère du tarif de référence.
+  function gLirePu(pfx) { var e = $(pfx + "-pu"); if (!e || e.dataset.touche !== "1" || e.value === "") return ""; var v = gNum(e.value); return Math.abs(v - gNum(e.dataset.ref)) > 0.001 ? String(v) : ""; }
   function htmlAgendaFiche(c) {
     var svc = gEnService("agenda", c.commune), on = c.agenda_module === "oui" || (!c.agenda_module && svc), cal = c.agenda_calcul || "", neg = cal === "negocie";
     return '<div id="gf-agenda" class="gfm">'
@@ -1450,6 +1507,7 @@
       + '<div>' + gChamp("gf-ag-mode", "Facturation", c.agenda_mode || "", null, [["", "Par défaut (" + (gAgModeDefaut() === "mensuel" ? "au mois" : "à l'année") + ")"], ["mensuel", "Au mois"], ["annuel", "À l'année"]]) + '</div></div>'
       + '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:140px">' + gChamp("gf-ag-agents", "Nombre d'agents (accès à l'agenda)", c.agenda_agents || "", "number") + '</div>'
       + '<button type="button" class="second" id="gf-ag-compter" style="margin:0 0 4px;padding:8px 10px;font-size:13px;width:auto">Compter les agents</button></div>'
+      + gHtmlPu("gf-ag", neg ? "" : c.agenda_prix, gAgenda(Object.assign({}, c, { agenda_prix: "" })).pu)
       + '<div id="gf-ag-neg" style="display:' + (neg ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-ag-prix" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.agenda_prix || "") + '" style="width:100px;margin:0"> € HT '
       + '<select id="gf-ag-unite" style="flex:1;min-width:150px;margin:0">' + G_AG_UNITES.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.agenda_unite || "forfait_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
       + '<p class="petit" id="gf-ag-calc" style="margin:6px 0 0"></p></div></div>';
@@ -1464,6 +1522,7 @@
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end"><div>' + gChamp("gf-sa-util", "Nombre d'utilisateurs (droit Salles)", c.salles_utilisateurs || "", "number") + '</div>'
       + '<div>' + gChamp("gf-sa-nb", "Nombre de salles", c.salles_nb || "", "number") + '</div></div>'
       + '<button type="button" class="second" id="gf-sa-compter" style="margin:0 0 4px;padding:8px 10px;font-size:13px;width:auto">Compter les utilisateurs</button>'
+      + gHtmlPu("gf-sa", neg ? "" : c.salles_prix, gSalles(Object.assign({}, c, { salles_prix: "" })).pu)
       + '<div id="gf-sa-neg" style="display:' + (neg ? "flex" : "none") + ';flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><input id="gf-sa-prix" type="number" min="0" step="any" placeholder="Prix" value="' + gEsc(c.salles_prix || "") + '" style="width:100px;margin:0"> € HT '
       + '<select id="gf-sa-unite" style="flex:1;min-width:150px;margin:0">' + G_SA_UNITES.map(function (u) { return '<option value="' + u[0] + '"' + (u[0] === (c.salles_unite || "forfait_an") ? " selected" : "") + '>' + u[1] + '</option>'; }).join("") + '</select></div>'
       + '<p class="petit" id="gf-sa-calc" style="margin:6px 0 0"></p></div></div>';
@@ -1472,7 +1531,7 @@
     if (!$("gf-sa-on")) return {};
     var on = $("gf-sa-on").checked, cal = gVal("gf-sa-calcul");
     return { salles_module: on ? "oui" : "non", salles_calcul: cal, salles_mode: gVal("gf-sa-mode"), salles_utilisateurs: gVal("gf-sa-util"), salles_nb: gVal("gf-sa-nb"),
-      salles_prix: cal === "negocie" ? gVal("gf-sa-prix").replace(",", ".") : "", salles_unite: cal === "negocie" ? gVal("gf-sa-unite") : "" };
+      salles_prix: cal === "negocie" ? gVal("gf-sa-prix").replace(",", ".") : gLirePu("gf-sa"), salles_unite: cal === "negocie" ? gVal("gf-sa-unite") : "" };
   }
   function dessinerSallesFiche() {
     if (!$("gf-sa-on")) return;
@@ -1480,15 +1539,18 @@
     $("gf-sa-det").style.display = lu.salles_module === "oui" ? "block" : "none";
     var et = $("gf-sa-etat"); if (et) { et.textContent = lu.salles_module === "oui" ? "incluse" : "non incluse"; et.style.color = lu.salles_module === "oui" ? "var(--ok, #2E7D4F)" : "var(--doux)"; }
     $("gf-sa-neg").style.display = lu.salles_calcul === "negocie" ? "flex" : "none";
+    var r0 = gSalles(Object.assign({}, lu, { salles_prix: "" }));
+    gMajPu("gf-sa", r0.pu, gLib(G_SA_UNITES, r0.unite), r0.source, lu.salles_calcul === "negocie");
+    lu = lireSallesFiche();
     var sa = gSalles(lu);
     $("gf-sa-calc").innerHTML = sa.manque ? '<span style="color:var(--ko)">' + gEsc(sa.manque) + '</span>'
-      : '= <b>' + gEuros(sa.an) + ' HT/an</b>' + (sa.mode === "mensuel" ? ' (soit ' + gEuros(sa.an / 12) + '/mois)' : '') + ' — ' + gEsc(sa.desc) + (sa.source && sa.source !== "catalogue" && !/^tranche/.test(sa.source) ? ' · ' + gEsc(sa.source) : '');
+      : '= <b>' + gEuros(sa.an) + ' HT/an</b>' + (sa.mode === "mensuel" ? ' (soit ' + gEuros(sa.an / 12) + '/mois)' : '') + ' — ' + gEsc(sa.desc) + (sa.source && sa.source !== "catalogue" && !/^tranche/.test(sa.source) && !sa.special ? ' · ' + gEsc(sa.source) : '');
   }
   function lireAgendaFiche() {
     if (!$("gf-ag-on")) return {};
     var on = $("gf-ag-on").checked, cal = gVal("gf-ag-calcul");
     return { agenda_module: on ? "oui" : "non", agenda_calcul: cal, agenda_mode: gVal("gf-ag-mode"), agenda_agents: gVal("gf-ag-agents"),
-      agenda_prix: cal === "negocie" ? gVal("gf-ag-prix").replace(",", ".") : "", agenda_unite: cal === "negocie" ? gVal("gf-ag-unite") : "" };
+      agenda_prix: cal === "negocie" ? gVal("gf-ag-prix").replace(",", ".") : gLirePu("gf-ag"), agenda_unite: cal === "negocie" ? gVal("gf-ag-unite") : "" };
   }
   function dessinerAgendaFiche() {
     if (!$("gf-ag-on")) return;
@@ -1496,9 +1558,12 @@
     $("gf-ag-det").style.display = lu.agenda_module === "oui" ? "block" : "none";
     var et = $("gf-ag-etat"); if (et) { et.textContent = lu.agenda_module === "oui" ? "inclus" : "non inclus"; et.style.color = lu.agenda_module === "oui" ? "var(--ok, #2E7D4F)" : "var(--doux)"; }
     $("gf-ag-neg").style.display = lu.agenda_calcul === "negocie" ? "flex" : "none";
+    var r0 = gAgenda(Object.assign({}, lu, { agenda_prix: "" }));
+    gMajPu("gf-ag", r0.pu, gLib(G_AG_UNITES, r0.unite), r0.source, lu.agenda_calcul === "negocie");
+    lu = lireAgendaFiche();
     var ag = gAgenda(lu);
     $("gf-ag-calc").innerHTML = ag.manque ? '<span style="color:var(--ko)">' + gEsc(ag.manque) + '</span>'
-      : '= <b>' + gEuros(ag.an) + ' HT/an</b>' + (ag.mode === "mensuel" ? ' (soit ' + gEuros(ag.an / 12) + '/mois)' : '') + ' — ' + gEsc(ag.desc) + (ag.source !== "catalogue" ? ' · ' + gEsc(ag.source) : '');
+      : '= <b>' + gEuros(ag.an) + ' HT/an</b>' + (ag.mode === "mensuel" ? ' (soit ' + gEuros(ag.an / 12) + '/mois)' : '') + ' — ' + gEsc(ag.desc) + (ag.source !== "catalogue" && !ag.special ? ' · ' + gEsc(ag.source) : '');
   }
   function lireConditions() {
     var box = $("gf-conditions"), o = [];
@@ -1514,11 +1579,12 @@
     var parrain = gVal("gf-parrain");
     var calcul = gVal("gf-calcul");
     return Object.assign({ mode_facturation: gVal("gf-mode"), remise_pct: gVal("gf-remise"), options: o.join(";"), parrain: parrain, options_offertes: parrain ? off.join(";") : "",
-      calcul_abonnement: calcul, prix_negocie: calcul === "negocie" ? gVal("gf-prixneg").replace(",", ".") : "", unite_negociee: calcul === "negocie" ? gVal("gf-uniteneg") : "",
+      calcul_abonnement: calcul, prix_negocie: calcul === "negocie" ? gVal("gf-prixneg").replace(",", ".") : gLirePu("gf"), unite_negociee: calcul === "negocie" ? gVal("gf-uniteneg") : "",
+      points_offre: (function () { var e = $("gf-pts"); if (!e || e.dataset.touche !== "1" || e.value === "") return ""; var v = String(Math.max(0, Math.round(gNum(e.value)))); return v === String(gPotentiel($("g-commune").value).points || 0) ? "" : v; })(),
       agenda_module: lireAgendaFiche().agenda_module, agenda_calcul: lireAgendaFiche().agenda_calcul, agenda_mode: lireAgendaFiche().agenda_mode, agenda_agents: lireAgendaFiche().agenda_agents,
       agenda_prix: lireAgendaFiche().agenda_prix, agenda_unite: lireAgendaFiche().agenda_unite }, lireSallesFiche());
   }
-  $("g-fiche").addEventListener("input", function (e) { if (e.target.id === "gf-ag-on" || e.target.id === "gf-sa-on") e.target.dataset.touche = "1"; if (e.target.closest("#gf-conditions")) dessinerConditions(); });
+  $("g-fiche").addEventListener("input", function (e) { if (/^(gf-ag-on|gf-sa-on|gf-pts|gf-pu|gf-ag-pu|gf-sa-pu)$/.test(e.target.id)) e.target.dataset.touche = "1"; if (e.target.closest("#gf-conditions")) dessinerConditions(); });
   /* Nombre d'agents : ceux de la commune qui ont accès à l'agenda (onglet Agents), suspendus exclus. */
   $("g-fiche").addEventListener("click", function (e) {
     if (e.target.id !== "gf-ag-compter") return;
@@ -1862,10 +1928,10 @@
     var lu = lireConditions(), c = Object.assign({}, gClient(com), G_AUTO || {}, lu);
     var opts = gLireOptions(lu.options), off = {}; String(lu.options_offertes || "").split(";").forEach(function (k) { if (k) off[k] = 1; });
     var ct = (G.communes || []).filter(function (x) { return x.commune === com; })[0] || {};
-    var pt = gPotentiel(com), ab = gAbonnement(pt.points, c, ct), r2 = function (n) { return Math.round(n * 100) / 100; };
+    var pt0 = gPotentiel(com), pt = { points: gPointsOffre(com, c), estime: !gSaisi(c.points_offre) && pt0.estime }, ab = gAbonnement(pt.points, c, ct), r2 = function (n) { return Math.round(n * 100) / 100; };
     var lignes = [], payant = 0, nom = gNomCommune(com);
     if (pt.points && ab.brut) {
-      var forfait = /forfait/.test(ab.source);
+      var forfait = /^forfait/.test(ab.unite);
       lignes.push({ designation: "Abonnement suivi des points de collecte — 1re année, " + pt.points + " point(s)" + (pt.estime ? " (estimation)" : "") + " — " + ab.source, site_code: "", quantite: forfait ? 1 : pt.points, prix_unitaire_ht: r2(forfait ? ab.brut : ab.brut / pt.points) });
       payant += ab.brut;
     }
@@ -1904,6 +1970,10 @@
     var ht = lignes.reduce(function (s, l) { return s + l.quantite * l.prix_unitaire_ht; }, 0);
     return { lignes: lignes, ht: ht };
   }
+  $("g-fiche").addEventListener("click", function (e) {
+    var rz = e.target.closest("[data-raz]"); if (!rz) return;
+    var el = $(rz.dataset.raz); if (el) { el.dataset.touche = ""; dessinerConditions(); }
+  });
   $("g-fiche").addEventListener("click", function (e) {
     if (e.target.id !== "gf-devis") return;
     try { genererDevis(); } catch (er) { msg("msg-fiche", er.message, "ko"); }
