@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnostic réseau PAV</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;max-width:640px}li{margin:8px 0}b.ok{color:#0a7a3e}b.ko{color:#b3261e}small{color:#666;word-break:break-all}button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid #888;background:#fff}</style></head>
+<body>
+<h1>Diagnostic réseau</h1>
+<p>Teste la liaison entre cet appareil et le serveur n8n. Aucune donnée n'est envoyée ni enregistrée.</p>
+<button id="go">Lancer le test</button>
+<ol id="res"></ol>
+<script>
+var N8N = "https://n8n.srv1040760.hstgr.cloud";
+var tests = [
+  ["Serveur n8n en lecture simple (GET, sans CORS)", function () { return fetch(N8N + "/healthz?t=" + Date.now(), { mode: "no-cors", cache: "no-store" }).then(function (r) { return "réponse reçue (" + r.type + ")"; }); }],
+  ["Appli Salles : appel normal (POST JSON, avec contrôle CORS préalable)", function () { return fetch(N8N + "/webhook/pav-salles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "session", code: "TEST-DIAG" }) }).then(function (r) { return r.text().then(function (t) { return r.status + " " + t.slice(0, 80); }); }); }],
+  ["Appli Salles : appel simple (POST texte, sans contrôle préalable)", function () { return fetch(N8N + "/webhook/pav-salles", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "session", code: "TEST-DIAG" }) }).then(function (r) { return r.text().then(function (t) { return r.status + " " + t.slice(0, 80); }); }); }],
+  ["Console : appel normal (POST JSON)", function () { return fetch(N8N + "/webhook/pav-console-api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "ping" }) }).then(function (r) { return r.text().then(function (t) { return r.status + " " + t.slice(0, 80); }); }); }],
+  ["GitHub (pour comparer)", function () { return fetch("https://api.github.com/zen", { cache: "no-store" }).then(function (r) { return r.status + " " + "ok"; }); }]
+];
+document.getElementById("go").onclick = function () {
+  var ol = document.getElementById("res"); ol.innerHTML = "";
+  var info = document.createElement("li"); info.innerHTML = "<small>" + navigator.userAgent + " · en ligne : " + navigator.onLine + (navigator.connection ? " · réseau : " + (navigator.connection.effectiveType || "") : "") + "</small>"; ol.appendChild(info);
+  tests.reduce(function (p, t) {
+    return p.then(function () {
+      var li = document.createElement("li"); li.textContent = t[0] + " … "; ol.appendChild(li);
+      var t0 = Date.now();
+      return t[1]().then(function (m) { li.innerHTML = t[0] + " : <b class='ok'>OK</b> en " + (Date.now() - t0) + " ms<br><small>" + m.replace(/</g, "&lt;") + "</small>"; },
+        function (e) { li.innerHTML = t[0] + " : <b class='ko'>ÉCHEC</b> après " + (Date.now() - t0) + " ms<br><small>" + String(e).replace(/</g, "&lt;") + "</small>"; });
+    });
+  }, Promise.resolve());
+};
+</script>
+</body></html>
