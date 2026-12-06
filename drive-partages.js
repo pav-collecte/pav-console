@@ -12,13 +12,13 @@
 
   var st = document.createElement("style");
   st.textContent = ".dp-d{border:1px solid var(--trait);border-radius:10px;padding:10px 12px;margin-top:12px;background:#fff}"
-    + ".dp-t{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.dp-t b{font-size:15px}"
-    + ".dp-t a.second{padding:4px 10px;font-size:13px;text-decoration:none;width:auto;margin:0}"
+    + ".dp-t{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.dp-t b{font-size:15px;flex:1;min-width:0}"
+    + ".dp-o{flex:none;padding:5px 12px;border:1px solid var(--trait);border-radius:9px;background:#fff;font:600 13px system-ui;color:var(--vert);text-decoration:none;white-space:nowrap}.dp-o:active{transform:scale(.96)}"
     + ".dp-l{list-style:none;margin:8px 0;padding:0}.dp-l li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #F0ECE3;font-size:14px}"
-    + ".dp-l li span.e{flex:1;word-break:break-all}.dp-l li i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;background:#EEF1EF}"
+    + ".dp-l li span.e{flex:1;min-width:0;overflow-wrap:anywhere}.dp-l li i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;background:#EEF1EF}"
     + ".dp-l li i.w{background:#E7F3EC;color:var(--ok)}.dp-l li i.o{background:#F3EEDF}"
     + ".dp-l li button{width:auto!important;margin:0!important;padding:2px 8px!important;font-size:12px!important;color:var(--ko)}"
-    + ".dp-a{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.dp-a input{flex:1;min-width:180px;margin:0}.dp-a select{width:auto;margin:0}.dp-a button{width:auto!important;margin:0!important}";
+    + ".dp-a{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.dp-a input{flex:1 1 100%;min-width:0;margin:0}.dp-a select{flex:1}.dp-a select{width:auto;margin:0}.dp-a button{width:auto!important;margin:0!important}";
   document.head.appendChild(st);
 
   function charger(op, extra) {
@@ -43,7 +43,7 @@
           + (p.role === "owner" ? "" : '<button type="button" class="second" data-retirer="' + esc(p.id) + '" data-dossier="' + esc(d.id) + '" data-qui="' + esc(qui) + '">Retirer</button>') + "</li>";
       }).join("");
       var public_ = d.partages.some(function (p) { return p.type === "anyone"; }) ? '<p class="petit" style="color:var(--ko)">⚠️ Ce dossier est ouvert à toute personne ayant le lien.</p>' : "";
-      return '<div class="dp-d"><div class="dp-t"><b>📁 ' + esc(d.nom) + '</b><a class="second" href="' + esc(d.lien) + '" target="_blank" rel="noopener">Ouvrir</a></div>'
+      return '<div class="dp-d"><div class="dp-t"><b>📁 ' + esc(d.nom) + '</b><a class="dp-o" href="' + esc(d.lien) + '" target="_blank" rel="noopener">📂 Ouvrir</a></div>'
         + (d.note ? '<p class="petit">' + esc(d.note) + "</p>" : "")
         + (d.erreur ? '<p class="petit" style="color:var(--ko)">' + esc(d.erreur) + "</p>" : '<ul class="dp-l">' + lignes + "</ul>" + public_)
         + '<div class="dp-a"><input type="email" placeholder="adresse@gmail.com" data-email="' + esc(d.id) + '">'
