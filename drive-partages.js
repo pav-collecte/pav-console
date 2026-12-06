@@ -43,6 +43,7 @@
           + (p.role === "owner" ? "" : '<button type="button" class="second" data-retirer="' + esc(p.id) + '" data-dossier="' + esc(d.id) + '" data-qui="' + esc(qui) + '">Retirer</button>') + "</li>";
       }).join("");
       var public_ = d.partages.some(function (p) { return p.type === "anyone"; }) ? '<p class="petit" style="color:var(--ko)">⚠️ Ce dossier est ouvert à toute personne ayant le lien.</p>' : "";
+      if (!d.id) return '<div class="dp-d"><div class="dp-t"><b>📁 ' + esc(d.nom) + '</b></div><p class="petit">' + esc(d.note || "Pas encore de dossier.") + "</p></div>";
       return '<div class="dp-d"><div class="dp-t"><b>📁 ' + esc(d.nom) + '</b><a class="dp-o" href="' + esc(d.lien) + '" target="_blank" rel="noopener">📂 Ouvrir</a></div>'
         + (d.note ? '<p class="petit">' + esc(d.note) + "</p>" : "")
         + (d.erreur ? '<p class="petit" style="color:var(--ko)">' + esc(d.erreur) + "</p>" : '<ul class="dp-l">' + lignes + "</ul>" + public_)
