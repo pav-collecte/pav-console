@@ -152,6 +152,48 @@
       };
     };
   }
+  /* ── Registre des traitements pré-rempli (une fiche par appli), modifiable avant impression ── */
+  function registre() {
+    var com = sel.value, nomC = (sel.options[sel.selectedIndex] || {}).text || com, c = (CONS && CONS.commune === com ? CONS.conservation : null) || {};
+    var m = function (k, defaut) { var v = parseInt(c[k], 10); return v ? v + " mois" : defaut; };
+    var AC = "<span class=ac>à compléter</span>";
+    var fiches = [
+      { t: "Tournée des points d'apport volontaire (appli Collecte)", f: "Suivi de la propreté et du remplissage des points d'apport volontaire : photos prises par les agents pendant leur tournée, signalements, note de propreté publiée (page météo).", b: "Mission d'intérêt public (article 6.1.e du RGPD) : gestion de la salubrité et des déchets.",
+        p: "Agents et élus de la commune disposant d'un code d'accès.", d: "Nom, code d'accès, rôle ; photos des points (sans personne identifiable recherchée), date, heure et position du relevé, observations.", r: "Agents habilités de la mairie ; public pour la note de propreté (sans donnée personnelle).",
+        u: "Accès : tant que la personne est en fonction. Photos et relevés : " + AC + ".", s: "Accès par code personnel, désactivable par la mairie ; codes masqués dans la console ; photos sans visage recherché." },
+      { t: "Réservation des salles municipales (appli Salles)", f: "Gestion des demandes et des réservations de salles : planning, contacts des demandeurs, dossier de location (convention, état des lieux, caution, clés, pièces justificatives), bilan d'occupation et des recettes.", b: "Exécution d'un contrat ou de mesures précontractuelles (article 6.1.b du RGPD) ; obligations légales comptables pour les montants.",
+        p: "Demandeurs (particuliers, associations, entreprises) et leurs représentants ; agents et élus gestionnaires.", d: "Nom, coordonnées (téléphone, e-mail, adresse), numéro RNA pour les associations, objet et dates de la réservation, montants, signatures, attestation d'assurance et autres pièces fournies.", r: "Gestionnaires des salles à la mairie ; le demandeur pour son propre dossier ; trésorerie pour les encaissements.",
+        u: "Réservations : anonymisées " + m("reservations", "— (non réglé)") + " après leur date (dates, salles et montants gardés pour les bilans). Contacts : anonymisés après " + m("contacts", "— (non réglé)") + " sans réservation.", s: "Accès par code personnel (consultation ou gestion) ; lien de dépôt des pièces propre à chaque dossier, désactivé à la clôture ; documents sur un Drive partagé avec la mairie seulement ; journal des effacements." },
+      { t: "Agenda de la mairie (appli Agenda)", f: "Agenda partagé des élus, adjoints et agents : réunions, conseils, permanences, événements, pièces jointes ; abonnement personnel depuis un agenda externe.", b: "Mission d'intérêt public (article 6.1.e du RGPD) : organisation des services et de la vie municipale.",
+        p: "Élus, adjoints et agents disposant d'un code d'accès ; personnes citées dans les événements.", d: "Nom, code d'accès, groupes ; titre, date, lieu, description et participants des événements ; pièces jointes.", r: "Utilisateurs de l'agenda selon les groupes de chaque événement (un événement privé n'est visible que de son créateur et de ses participants).",
+        u: "Événements : " + m("evenements", "conservés (aucune durée réglée)") + (c.evenements && +c.evenements ? " après leur date" : "") + ". Accès : tant que la personne est en fonction.", s: "Accès par code personnel ; lien d'abonnement personnel et révocable ; pièces jointes sur un Drive partagé avec la mairie seulement." },
+      { t: "Aide en ligne des applis (assistant 💡)", f: "Répondre aux questions des utilisateurs sur l'utilisation des applis.", b: "Intérêt légitime / mission d'intérêt public (assistance aux utilisateurs des services).",
+        p: "Utilisateurs des applis disposant d'un code d'accès.", d: "Question posée et historique récent de la conversation ; commune ; aucune donnée de dossier n'est transmise.", r: "Prestataire de l'appli ; fournisseur du modèle d'IA qui produit la réponse (sous-traitant ultérieur).",
+        u: "Non conservé par l'appli au-delà de la conversation ; conservation chez le fournisseur d'IA : " + AC + ".", s: "Accès réservé aux codes de la commune ; consigne de ne répondre que sur l'appli." }
+    ];
+    var w = window.open("", "_blank");
+    if (!w) { PAV.msg("msg-rgpd", "Le navigateur a bloqué la fenêtre : autorisez les fenêtres pour la console.", "ko"); return; }
+    var ligne = function (k, v) { return "<tr><th>" + k + "</th><td contenteditable>" + v + "</td></tr>"; };
+    w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Registre des traitements — ' + esc(nomC) + '</title><style>body{font:13px/1.5 Helvetica,Arial,sans-serif;margin:28px;color:#111;max-width:900px}h1{font-size:21px;margin:0 0 4px}h2{font-size:15px;margin:26px 0 8px;page-break-after:avoid}table{border-collapse:collapse;width:100%;page-break-inside:avoid}th,td{border:1px solid #ccc;padding:6px 8px;vertical-align:top;text-align:left}th{width:26%;background:#f6f4ef;font-weight:600}.p{color:#555}.ac{background:#fff3c4;padding:0 4px}[contenteditable]:focus{outline:2px solid #e0a800}.barre{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid #ddd;margin-bottom:12px}@media print{.barre{display:none}}</style></head><body>'
+      + '<div class="barre"><button onclick="window.print()">🖨️ Imprimer ou enregistrer en PDF</button> <span class="p">Les cases sont modifiables : complétez les zones jaunes avant d\'imprimer.</span></div>'
+      + "<h1>Registre des activités de traitement — commune de " + esc(nomC) + "</h1>"
+      + '<p class="p">Modèle pré-rempli par les applis PAV le ' + esc(new Date().toLocaleDateString("fr-FR")) + ". À relire et à faire valider par le délégué à la protection des données (DPO) de la commune.</p>"
+      + "<h2>Responsable du traitement et intervenants</h2><table>"
+      + ligne("Responsable du traitement", "Commune de " + esc(nomC) + ", représentée par son maire — adresse : " + AC)
+      + ligne("Délégué à la protection des données (DPO)", AC)
+      + ligne("Sous-traitant", "Prestataire des applis PAV (installation, hébergement des applis, maintenance) — " + AC)
+      + ligne("Sous-traitants ultérieurs", "Google (classeurs et dossiers Drive : données de la commune) ; hébergeur du serveur d'automatisation (n8n) : " + AC + " ; GitHub (pages des applis, fichiers anciens) ; fournisseur d'IA de l'assistant 💡.")
+      + ligne("Transferts hors de l'Union européenne", "Possibles chez les fournisseurs américains (Google, GitHub, fournisseur d'IA), encadrés par le cadre de protection des données UE–États-Unis ou des clauses contractuelles types — " + AC)
+      + ligne("Exercice des droits", "Demandes reçues par la mairie ; recherche, export et effacement depuis la console PAV ; chaque effacement est noté au journal RGPD de la commune.")
+      + "</table>"
+      + fiches.map(function (x, i) { return "<h2>" + (i + 1) + ". " + x.t + "</h2><table>" + ligne("Finalité", x.f) + ligne("Base légale", x.b) + ligne("Personnes concernées", x.p) + ligne("Données traitées", x.d) + ligne("Destinataires", x.r) + ligne("Durées de conservation", x.u) + ligne("Mesures de sécurité", x.s) + "</table>"; }).join("")
+      + "</body></html>");
+    w.document.close();
+  }
+  var bReg = document.createElement("div"); bReg.className = "rg-a"; bReg.innerHTML = '<button type="button" class="second" id="rg-reg">📄 Registre des traitements (pré-rempli)</button>';
+  zc.parentNode.appendChild(bReg);
+  $("rg-reg").onclick = function () { if (!sel.value) return PAV.msg("msg-rgpd", "Choisissez une commune.", "ko"); registre(); };
+
   sel.addEventListener("change", chargerCons);
   var btAcces = document.querySelector('nav button[data-onglet="acces"]');
   if (btAcces) btAcces.addEventListener("click", function () { if (sel.value && (!CONS || CONS.commune !== sel.value)) chargerCons(); });
