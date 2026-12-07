@@ -249,7 +249,7 @@
     </div>
     <div class="carte" id="carte-rgpd">
       <h2>Protection des données (RGPD)</h2>
-      <p class="petit">Retrouver tout ce que les applis d'une commune détiennent sur une personne (Collecte, Agenda, Salles), pour répondre à une demande d'accès. Recherche par nom, e-mail ou téléphone. Rien n'est modifié ; les codes d'accès et les signatures ne sont pas recopiés.</p>
+      <p class="petit">Retrouver tout ce que les applis d'une commune détiennent sur une personne (Collecte, Agenda, Salles), pour répondre à une demande d'accès ou d'effacement. Recherche par nom, e-mail ou téléphone. La recherche ne modifie rien ; l'effacement demande une confirmation et est noté au journal de la commune (onglet RGPD_Journal).</p>
       <label for="commune-rgpd"><b>Commune</b></label>
       <select id="commune-rgpd" class="choix-commune"></select>
       <label for="rgpd-q"><b>Personne</b></label>
@@ -3641,7 +3641,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="agenda-mairie.js?v=10" defer></script>
 <script src="salles-mairie.js?v=8" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
-<script src="rgpd.js?v=1" defer></script>
+<script src="rgpd.js?v=2" defer></script>
 <script>
 /* Icônes PAV sur les onglets et en tête de chaque page de la console : les
    mêmes dessins que dans l'appli de tournée (agents, point de collecte…). */

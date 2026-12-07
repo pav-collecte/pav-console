@@ -1,6 +1,6 @@
 /* Console PAV — Protection des données (RGPD), onglet Accès.
-   Étape 1 : rechercher une personne dans le classeur d'une commune (Collecte, Agenda, Salles), puis exporter ou imprimer
-   ce qui a été trouvé (droit d'accès). Lecture seule.
+   Rechercher une personne dans le classeur d'une commune (Collecte, Agenda, Salles), exporter ou imprimer ce qui a été
+   trouvé (droit d'accès), puis, sur confirmation, l'effacer ou l'anonymiser (droit à l'effacement), avec un journal.
    Serveur : workflow « PAV — agenda mairie », webhook pav-agenda-admin, action agenda-rgpd. */
 (function () {
   "use strict";
@@ -16,6 +16,7 @@
     + ".rg-i summary{cursor:pointer;list-style:none;padding:9px 12px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.rg-i summary::-webkit-details-marker{display:none}"
     + ".rg-i summary b{font-size:14px}.rg-i summary i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:999px;background:#EEF1EF}.rg-i summary span{font-size:13px;opacity:.75;flex-basis:100%}"
     + ".rg-d{margin:0;padding:0 12px 10px;font-size:13px}.rg-d table{border-collapse:collapse;width:100%}.rg-d td{border-top:1px solid #F0ECE3;padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}.rg-d td:first-child{color:#666;width:34%}"
+    + ".rg-c{width:18px;height:18px;margin:0 2px 0 0;flex:none;align-self:center}.rg-z{border:1px solid var(--ko);border-radius:10px;padding:12px;margin-top:12px;background:#FFF8F6}.rg-n{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:400}.rg-n input{width:auto;margin:3px 0 0}"
     + ".rg-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.rg-a button{width:auto!important;margin:0!important}";
   document.head.appendChild(st);
 
@@ -38,12 +39,42 @@
     j.resultats.forEach(function (r) { (groupes[r.appli] = groupes[r.appli] || []).push(r); });
     zone.innerHTML = Object.keys(groupes).map(function (g) {
       return '<div class="rg-g"><h3>' + esc(g) + " (" + groupes[g].length + ")</h3>" + groupes[g].map(function (r) {
-        return '<details class="rg-i"><summary><i>' + esc(r.type) + "</i><b>" + esc(r.titre || "—") + "</b><span>" + esc(r.detail || "") + '</span></summary><div class="rg-d">' + tableau(r.donnees || {}) + "</div></details>";
+        return '<details class="rg-i"><summary><input type="checkbox" class="rg-c" data-cle="' + esc(r.cle) + '" checked aria-label="Inclure dans l\'effacement" onclick="event.stopPropagation()"><i>' + esc(r.type) + "</i><b>" + esc(r.titre || "—") + "</b><span>" + esc(r.detail || "") + '</span></summary><div class="rg-d">' + tableau(r.donnees || {}) + "</div></details>";
       }).join("") + "</div>";
     }).join("")
-      + '<div class="rg-a"><button type="button" class="second" id="rg-json">⬇️ Exporter (fichier)</button><button type="button" class="second" id="rg-print">🖨️ Imprimer le relevé</button></div>';
+      + '<div class="rg-a"><button type="button" class="second" id="rg-json">⬇️ Exporter (fichier)</button><button type="button" class="second" id="rg-print">🖨️ Imprimer le relevé</button><button type="button" class="second" id="rg-eff" style="color:var(--ko)">🗑️ Effacer…</button></div><div id="rg-zeff"></div>';
     $("rg-json").onclick = exporter;
     $("rg-print").onclick = imprimer;
+    $("rg-eff").onclick = panneauEffacer;
+  }
+
+  /* Effacement : seuls les éléments cochés ; le serveur refait la recherche et n'efface que ce qu'elle retrouve. */
+  function panneauEffacer() {
+    var cles = [].map.call(zone.querySelectorAll(".rg-c:checked"), function (c) { return c.dataset.cle; });
+    var z = $("rg-zeff");
+    if (!cles.length) { z.innerHTML = '<p class="petit" style="color:var(--ko)">Cochez au moins un élément à effacer.</p>'; return; }
+    z.innerHTML = '<div class="rg-z"><p><b>Effacer ' + cles.length + " élément(s)</b> pour « " + esc(DERNIER.q) + " » (" + esc(DERNIER.nom) + ")</p>"
+      + '<label class="rg-n"><input type="radio" name="rg-niv" value="anonymiser" checked> <span><b>Anonymiser</b> — nom, coordonnées, signatures et fichiers effacés ; les réservations restent (date, salle, montant) pour les bilans.</span></label>'
+      + '<label class="rg-n"><input type="radio" name="rg-niv" value="tout"> <span><b>Tout supprimer</b> — contact et réservations supprimés (les bilans ne les compteront plus).</span></label>'
+      + '<p class="petit">Accès (agents, élus) : nom et coordonnées retirés, accès désactivé. Événements de l\'agenda : la personne est retirée des participants et son nom remplacé par « [effacé] ». Les fichiers du Drive vont à la corbeille (vidée par Google après 30 jours). Irréversible.</p>'
+      + '<label for="rg-conf"><b>Tapez EFFACER pour confirmer</b></label><input id="rg-conf" autocomplete="off" autocapitalize="characters">'
+      + '<div class="rg-a"><button type="button" class="second" id="rg-ann">Annuler</button><button type="button" class="principal" id="rg-ok" style="background:var(--ko)">Effacer définitivement</button></div></div>';
+    $("rg-ann").onclick = function () { z.innerHTML = ""; };
+    $("rg-ok").onclick = function () {
+      var conf = $("rg-conf").value.trim(), niveau = (z.querySelector('[name="rg-niv"]:checked') || {}).value;
+      if (conf !== "EFFACER") { PAV.msg("msg-rgpd", "Tapez EFFACER en majuscules pour confirmer.", "ko"); $("rg-conf").focus(); return; }
+      this.disabled = true; PAV.msg("msg-rgpd", "Effacement en cours…", "info");
+      var q = DERNIER.q, com = sel.value;
+      api("agenda-rgpd", { commune: com, q: q, op: "effacer", niveau: niveau, cles: cles, confirmation: "EFFACER" }).then(function (j) {
+        var e = j.efface, l = [];
+        if (e.acces) l.push(e.acces + " accès"); if (e.contacts) l.push(e.contacts + " contact(s)"); if (e.reservations) l.push(e.reservations + " réservation(s)"); if (e.evenements) l.push(e.evenements + " événement(s)");
+        if (e.fichiersDrive) l.push(e.fichiersCorbeille + "/" + e.fichiersDrive + " fichier(s) Drive à la corbeille");
+        PAV.msg("msg-rgpd", "✓ Effacé (" + (e.niveau === "tout" ? "suppression" : "anonymisation" + (e.anonyme ? " : « " + e.anonyme + " »" : "")) + ") : " + l.join(", ") + "."
+          + (e.fichiersAnciens ? " " + e.fichiersAnciens + " fichier(s) ancien(s) déposé(s) avant le Drive restent dans le dépôt privé : ils ne sont plus reliés à la personne." : "") + " Noté au journal RGPD de la commune.", "ok");
+        z.innerHTML = "";
+        return api("agenda-rgpd", { commune: com, q: q }).then(function (k) { dessiner(k); });
+      }, function (er) { PAV.msg("msg-rgpd", er.message, "ko"); $("rg-ok").disabled = false; });
+    };
   }
 
   function nomFichier(ext) { return "RGPD " + DERNIER.nom + " " + DERNIER.q.replace(/[^\p{L}\p{N} ._@-]/gu, "").slice(0, 40) + " " + DERNIER.quand.slice(0, 10) + "." + ext; }
