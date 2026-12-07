@@ -16,6 +16,8 @@
     + ".rg-i summary{cursor:pointer;list-style:none;padding:9px 12px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.rg-i summary::-webkit-details-marker{display:none}"
     + ".rg-i summary b{font-size:14px}.rg-i summary i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:999px;background:#EEF1EF}.rg-i summary span{font-size:13px;opacity:.75;flex-basis:100%}"
     + ".rg-d{margin:0;padding:0 12px 10px;font-size:13px}.rg-d table{border-collapse:collapse;width:100%}.rg-d td{border-top:1px solid #F0ECE3;padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}.rg-d td:first-child{color:#666;width:34%}"
+    + ".rg-sug{position:absolute;left:0;right:0;top:100%;z-index:20;list-style:none;margin:4px 0 0;padding:4px;background:#fff;border:1px solid var(--trait);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:320px;overflow:auto}"
+    + ".rg-sug li{padding:8px 10px;border-radius:7px;cursor:pointer;display:flex;flex-direction:column}.rg-sug li span{font-size:12px;color:#666}.rg-sug li:hover,.rg-sug li.on{background:#EEF1EF}"
     + ".rg-o{margin:2px 0 6px;font-size:12.5px;color:#555}.rg-ls{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}"
     + ".rg-l{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid var(--trait);border-radius:8px;background:#fff;font:600 12.5px system-ui;color:var(--vert);text-decoration:none;width:auto!important;margin:0!important;cursor:pointer}.rg-l.off{color:#999;cursor:default}"
     + ".rg-c{width:18px;height:18px;margin:0 2px 0 0;flex:none;align-self:center}.rg-z{border:1px solid var(--ko);border-radius:10px;padding:12px;margin-top:12px;background:#FFF8F6}.rg-n{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:400}.rg-n input{width:auto;margin:3px 0 0}"
@@ -223,6 +225,39 @@
   sel.addEventListener("change", chargerCons);
   var btAcces = document.querySelector('nav button[data-onglet="acces"]');
   if (btAcces) btAcces.addEventListener("click", function () { if (sel.value && (!CONS || CONS.commune !== sel.value)) chargerCons(); });
+
+  /* ── Complétion : les noms connus de la commune (accès, contacts, « Pour qui » des réservations), chargés une fois par commune ── */
+  var sug = $("rgpd-sug"), NOMS = {}, choix = -1;
+  var sansAccent = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+  function chargerNoms() {
+    var com = sel.value; if (!com || NOMS[com]) return;
+    NOMS[com] = [];
+    api("agenda-rgpd", { commune: com, op: "noms" }).then(function (j) { NOMS[com] = j.noms || []; if (document.activeElement === champ) proposer(); }, function () { delete NOMS[com]; });
+  }
+  function fermerSug() { sug.hidden = true; champ.setAttribute("aria-expanded", "false"); choix = -1; }
+  function proposer() {
+    var l = NOMS[sel.value] || [], t = sansAccent(champ.value.trim()), mots = t.split(/\s+/).filter(Boolean);
+    if (t.length < 2 || /@|^\+?\d[\d .]{4,}$/.test(t)) return fermerSug();
+    var r = l.filter(function (x) { var n = sansAccent(x.nom + " " + x.info); return mots.every(function (m) { return n.indexOf(m) >= 0; }); })
+      .sort(function (a, b) { var A = sansAccent(a.nom).indexOf(mots[0]) === 0 ? 0 : 1, B = sansAccent(b.nom).indexOf(mots[0]) === 0 ? 0 : 1; return A - B; }).slice(0, 8);
+    if (!r.length) return fermerSug();
+    choix = -1;
+    sug.innerHTML = r.map(function (x, i) { return '<li role="option" data-i="' + i + '" data-nom="' + esc(x.nom) + '"><b>' + esc(x.nom) + "</b>" + (x.info || x.applis ? "<span>" + esc([x.info, x.applis].filter(Boolean).join(" — ")) + "</span>" : "") + "</li>"; }).join("");
+    sug.hidden = false; champ.setAttribute("aria-expanded", "true");
+  }
+  function prendre(li) { champ.value = li.dataset.nom; fermerSug(); chercher(); }
+  champ.addEventListener("input", proposer);
+  champ.addEventListener("focus", function () { chargerNoms(); proposer(); });
+  champ.addEventListener("blur", function () { setTimeout(fermerSug, 150); });
+  champ.addEventListener("keydown", function (e) {
+    if (sug.hidden) return;
+    var items = sug.querySelectorAll("li");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); choix = (choix + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length; items.forEach(function (li, i) { li.classList.toggle("on", i === choix); }); }
+    else if (e.key === "Enter" && choix >= 0) { e.preventDefault(); e.stopImmediatePropagation(); prendre(items[choix]); }
+    else if (e.key === "Escape") fermerSug();
+  }, true);
+  sug.addEventListener("mousedown", function (e) { var li = e.target.closest("li"); if (li) { e.preventDefault(); prendre(li); } });
+  sel.addEventListener("change", function () { fermerSug(); chargerNoms(); });
 
   bouton.addEventListener("click", chercher);
   champ.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); chercher(); } });
