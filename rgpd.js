@@ -17,6 +17,8 @@
     + ".rg-i summary b{font-size:14px}.rg-i summary i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:999px;background:#EEF1EF}.rg-i summary span{font-size:13px;opacity:.75;flex-basis:100%}"
     + ".rg-d{margin:0;padding:0 12px 10px;font-size:13px}.rg-d table{border-collapse:collapse;width:100%}.rg-d td{border-top:1px solid #F0ECE3;padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}.rg-d td:first-child{color:#666;width:34%}"
     + ".rg-c{width:18px;height:18px;margin:0 2px 0 0;flex:none;align-self:center}.rg-z{border:1px solid var(--ko);border-radius:10px;padding:12px;margin-top:12px;background:#FFF8F6}.rg-n{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:400}.rg-n input{width:auto;margin:3px 0 0}"
+    + ".rg-ms{display:flex;flex-direction:column;gap:6px}.rg-m{display:flex;align-items:center;gap:8px;font-weight:400;margin:0}.rg-m span{flex:1}.rg-m input{width:84px!important;margin:0!important;text-align:right}"
+    + ".rg-j{border-collapse:collapse;width:100%;font-size:13px}.rg-j th,.rg-j td{text-align:left;border-top:1px solid #F0ECE3;padding:4px 6px}#rgpd-cons h4{margin:16px 0 6px;font-size:14px}"
     + ".rg-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.rg-a button{width:auto!important;margin:0!important}";
   document.head.appendChild(st);
 
@@ -105,6 +107,55 @@
       dessiner(j);
     }, function (e) { PAV.msg("msg-rgpd", e.message, "ko"); }).then(function () { bouton.disabled = false; });
   }
+  /* ── Durées de conservation : réglage, aperçu, application (manuelle ou chaque semaine), journal ── */
+  var zc = $("rgpd-cons"), CONS = null;
+  function chargerCons() {
+    var com = sel.value; if (!zc) return;
+    if (!com) { zc.innerHTML = '<p class="petit">Choisissez une commune.</p>'; return; }
+    zc.innerHTML = '<p class="petit">Lecture…</p>';
+    return api("agenda-rgpd", { commune: com, op: "conservation", sous: "lire" }).then(function (j) { if (sel.value === com) { CONS = j; dessinerCons(); } }, function (e) { zc.innerHTML = '<p class="petit" style="color:var(--ko)">' + esc(e.message) + "</p>"; });
+  }
+  function dessinerCons(msg, cl) {
+    var j = CONS, c = j.conservation, a = j.apercu, L = j.limites;
+    var champ = function (k, lib) { return '<label class="rg-m"><span>' + lib + '</span><input type="number" min="0" max="600" step="1" data-k="' + k + '" value="' + esc(c[k]) + '"> mois</label>'; };
+    var ligne = function (n, quoi, lim) { return n ? "<li><b>" + n + "</b> " + quoi + (lim ? " (avant le " + esc(new Date(lim).toLocaleDateString("fr-FR")) + ")" : "") + "</li>" : ""; };
+    var ap = ligne(a.reservations, "réservation(s) à anonymiser", L.reservations) + ligne(a.contacts, "contact(s) à anonymiser", L.contacts) + ligne(a.evenements, "événement(s) de l'agenda à supprimer", L.evenements);
+    zc.innerHTML = '<div class="rg-ms">' + champ("reservations", "Réservations de salles, après leur date") + champ("contacts", "Contacts sans réservation depuis") + champ("evenements", "Événements de l'agenda, après leur date") + "</div>"
+      + '<label class="rg-n"><input type="checkbox" id="rg-auto"' + (c.auto === "oui" ? " checked" : "") + '> <span>Appliquer automatiquement chaque semaine (le lundi vers 3 h), avec une ligne au journal.</span></label>'
+      + '<div class="rg-a"><button type="button" class="second" id="rg-cons-ok">Enregistrer les durées</button></div>'
+      + '<div class="msg' + (msg ? " " + (cl || "ok") : "") + '" style="' + (msg ? "" : "display:none") + '">' + esc(msg || "") + "</div>"
+      + "<h4>Aujourd'hui, avec ces durées</h4>" + (ap ? "<ul class=\"petit\">" + ap + "</ul>"
+        + (j.exemples.length ? '<details class="petit"><summary>Voir les éléments concernés</summary><ul>' + j.exemples.map(function (e) { return "<li>" + esc(e.type) + " — " + esc(e.titre || "") + " <span style=\"opacity:.7\">(" + esc(e.detail || "") + ")</span></li>"; }).join("") + (a.reservations + a.contacts + a.evenements > j.exemples.length ? "<li>…</li>" : "") + "</ul></details>" : "")
+        + '<div class="rg-a"><button type="button" class="second" id="rg-cons-app" style="color:var(--ko)">🗑️ Appliquer maintenant…</button></div><div id="rg-cons-z"></div>'
+        : '<p class="petit">Rien n\'a dépassé sa durée de conservation.</p>')
+      + "<h4>Journal RGPD de la commune</h4>" + (j.journal.length ? '<table class="rg-j"><tr><th>Date</th><th>Origine</th><th>Action</th><th>Éléments</th></tr>' + j.journal.map(function (r) {
+          var n = (+r.acces || 0) + (+r.evenements || 0) + (+r.contacts || 0) + (+r.reservations || 0);
+          return "<tr><td>" + esc(new Date(r.le).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })) + "</td><td>" + esc(r.par) + "</td><td>" + esc(r.niveau) + "</td><td>" + (n ? n + (+r.fichiers ? " + " + r.fichiers + " fichier(s)" : "") : "—") + "</td></tr>"; }).join("") + "</table>"
+        : '<p class="petit">Aucune opération pour le moment.</p>');
+    $("rg-cons-ok").onclick = function () {
+      var r = {}; zc.querySelectorAll("[data-k]").forEach(function (i) { r[i.dataset.k] = String(Math.max(0, parseInt(i.value, 10) || 0)); });
+      r.auto = $("rg-auto").checked ? "oui" : "non"; this.disabled = true;
+      api("agenda-rgpd", { commune: sel.value, op: "conservation", sous: "enregistrer", reglages: r }).then(function () { return chargerCons(); }).then(function () { dessinerCons("✓ Durées enregistrées" + (r.auto === "oui" ? " ; application automatique chaque semaine." : "."), "ok"); }, function (e) { dessinerCons(e.message, "ko"); });
+    };
+    var bapp = $("rg-cons-app");
+    if (bapp) bapp.onclick = function () {
+      $("rg-cons-z").innerHTML = '<div class="rg-z"><p><b>Appliquer les durées maintenant</b> : ' + (a.reservations + a.contacts + a.evenements) + " élément(s) effacé(s) ou anonymisé(s), fichiers du Drive à la corbeille. Irréversible.</p>"
+        + '<label for="rg-cons-conf"><b>Tapez EFFACER pour confirmer</b></label><input id="rg-cons-conf" autocomplete="off" autocapitalize="characters">'
+        + '<div class="rg-a"><button type="button" class="second" id="rg-cons-ann">Annuler</button><button type="button" class="principal" id="rg-cons-go" style="background:var(--ko)">Appliquer</button></div></div>';
+      $("rg-cons-ann").onclick = function () { $("rg-cons-z").innerHTML = ""; };
+      $("rg-cons-go").onclick = function () {
+        if ($("rg-cons-conf").value.trim() !== "EFFACER") { $("rg-cons-conf").focus(); return; }
+        this.disabled = true;
+        api("agenda-rgpd", { commune: sel.value, op: "conservation", sous: "appliquer", confirmation: "EFFACER" }).then(function (k) {
+          var e = k.efface || {}; return chargerCons().then(function () { dessinerCons("✓ Appliqué : " + (e.reservations || 0) + " réservation(s), " + (e.contacts || 0) + " contact(s), " + (e.evenements || 0) + " événement(s)" + (e.fichiersDrive ? ", " + e.fichiersCorbeille + " fichier(s) à la corbeille" : "") + ". Noté au journal.", "ok"); });
+        }, function (er) { dessinerCons(er.message, "ko"); });
+      };
+    };
+  }
+  sel.addEventListener("change", chargerCons);
+  var btAcces = document.querySelector('nav button[data-onglet="acces"]');
+  if (btAcces) btAcces.addEventListener("click", function () { if (sel.value && (!CONS || CONS.commune !== sel.value)) chargerCons(); });
+
   bouton.addEventListener("click", chercher);
   champ.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); chercher(); } });
   sel.addEventListener("change", function () { zone.innerHTML = ""; PAV.cacher("msg-rgpd"); });
