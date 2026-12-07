@@ -16,6 +16,8 @@
     + ".rg-i summary{cursor:pointer;list-style:none;padding:9px 12px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.rg-i summary::-webkit-details-marker{display:none}"
     + ".rg-i summary b{font-size:14px}.rg-i summary i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:999px;background:#EEF1EF}.rg-i summary span{font-size:13px;opacity:.75;flex-basis:100%}"
     + ".rg-d{margin:0;padding:0 12px 10px;font-size:13px}.rg-d table{border-collapse:collapse;width:100%}.rg-d td{border-top:1px solid #F0ECE3;padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}.rg-d td:first-child{color:#666;width:34%}"
+    + ".rg-o{margin:2px 0 6px;font-size:12.5px;color:#555}.rg-ls{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}"
+    + ".rg-l{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid var(--trait);border-radius:8px;background:#fff;font:600 12.5px system-ui;color:var(--vert);text-decoration:none;width:auto!important;margin:0!important;cursor:pointer}.rg-l.off{color:#999;cursor:default}"
     + ".rg-c{width:18px;height:18px;margin:0 2px 0 0;flex:none;align-self:center}.rg-z{border:1px solid var(--ko);border-radius:10px;padding:12px;margin-top:12px;background:#FFF8F6}.rg-n{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:400}.rg-n input{width:auto;margin:3px 0 0}"
     + ".rg-ms{display:flex;flex-direction:column;gap:6px}.rg-m{display:flex;align-items:center;gap:8px;font-weight:400;margin:0}.rg-m span{flex:1}.rg-m input{width:84px!important;margin:0!important;text-align:right}"
     + ".rg-j{border-collapse:collapse;width:100%;font-size:13px}.rg-j th,.rg-j td{text-align:left;border-top:1px solid #F0ECE3;padding:4px 6px}#rgpd-cons h4{margin:16px 0 6px;font-size:14px}"
@@ -34,6 +36,30 @@
       return "<tr><td>" + esc(k) + "</td><td>" + esc(lisible(o[k])) + "</td></tr>"; }).join("") + "</table>";
   }
 
+  /* Origine de l'élément (appli, onglet, ligne, création, modification) et liens : appli ouverte en administrateur commun sur
+     l'élément lui-même, ou ligne du classeur de la commune. */
+  function lienAppli(r) {
+    var v = r.voir || {}, com = sel.value, base = v.appli === "salles" ? (PAV.sallesLien ? PAV.sallesLien(com) : "") : v.appli === "agenda" ? (PAV.agendaLien ? PAV.agendaLien(com) : "") : "";
+    if (!base) return "";
+    return base + (base.indexOf("#") >= 0 ? "&" : "#") + "voir=" + encodeURIComponent(v.cle);
+  }
+  function origine(r) {
+    var o = r.origine || {}, v = r.voir || {}, l = [];
+    l.push("Onglet <b>" + esc(o.onglet || "") + "</b>, ligne " + esc(o.ligne || "") + " du classeur de la commune");
+    if (o.cree_le || o.cree_par) l.push("créé" + (o.cree_le ? " le " + esc(o.cree_le) : "") + (o.cree_par ? " par " + esc(o.cree_par) : ""));
+    if (o.modifie_le || o.modifie_par) l.push("modifié" + (o.modifie_le ? " le " + esc(o.modifie_le) : "") + (o.modifie_par ? " par " + esc(o.modifie_par) : ""));
+    var lien = lienAppli(r), nomAppli = v.appli === "salles" ? "Salles" : v.appli === "agenda" ? "l'Agenda" : "";
+    var bt = (lien ? '<a class="rg-l" href="' + esc(lien) + '" target="_blank" rel="noopener" title="Ouvre l\'appli en administrateur commun, directement sur cet élément">↗ Ouvrir dans ' + nomAppli + " 🔑</a>"
+        : v.appli === "salles" || v.appli === "agenda" ? '<span class="rg-l off" title="Appli pas en service pour cette commune, ou code administrateur commun absent">' + nomAppli + " indisponible</span>" : "")
+      + (v.appli === "console" ? '<button type="button" class="rg-l" data-rg-onglet="agents">↗ Voir dans l\'onglet Agents</button>' : "")
+      + (o.classeur ? '<a class="rg-l" href="' + esc(o.classeur) + '" target="_blank" rel="noopener">📄 Ligne du classeur</a>' : "");
+    return '<p class="rg-o">' + l.join(" · ") + '</p><div class="rg-ls">' + bt + "</div>";
+  }
+  zone.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rg-onglet]"); if (!b) return;
+    var t = document.querySelector('nav button[data-onglet="' + b.dataset.rgOnglet + '"]'); if (t) { t.click(); window.scrollTo(0, 0); }
+  });
+
   function dessiner(j) {
     DERNIER = j;
     if (!j.resultats.length) { zone.innerHTML = '<p class="petit">Rien trouvé pour « ' + esc(j.q) + ' » dans les données de ' + esc(j.nom) + ".</p>"; return; }
@@ -41,7 +67,7 @@
     j.resultats.forEach(function (r) { (groupes[r.appli] = groupes[r.appli] || []).push(r); });
     zone.innerHTML = Object.keys(groupes).map(function (g) {
       return '<div class="rg-g"><h3>' + esc(g) + " (" + groupes[g].length + ")</h3>" + groupes[g].map(function (r) {
-        return '<details class="rg-i"><summary><input type="checkbox" class="rg-c" data-cle="' + esc(r.cle) + '" checked aria-label="Inclure dans l\'effacement" onclick="event.stopPropagation()"><i>' + esc(r.type) + "</i><b>" + esc(r.titre || "—") + "</b><span>" + esc(r.detail || "") + '</span></summary><div class="rg-d">' + tableau(r.donnees || {}) + "</div></details>";
+        return '<details class="rg-i"><summary><input type="checkbox" class="rg-c" data-cle="' + esc(r.cle) + '" checked aria-label="Inclure dans l\'effacement" onclick="event.stopPropagation()"><i>' + esc(r.type) + "</i><b>" + esc(r.titre || "—") + "</b><span>" + esc(r.detail || "") + '</span></summary><div class="rg-d">' + origine(r) + tableau(r.donnees || {}) + "</div></details>";
       }).join("") + "</div>";
     }).join("")
       + '<div class="rg-a"><button type="button" class="second" id="rg-json">⬇️ Exporter (fichier)</button><button type="button" class="second" id="rg-print">🖨️ Imprimer le relevé</button><button type="button" class="second" id="rg-eff" style="color:var(--ko)">🗑️ Effacer…</button></div><div id="rg-zeff"></div>';
@@ -81,7 +107,7 @@
 
   function nomFichier(ext) { return "RGPD " + DERNIER.nom + " " + DERNIER.q.replace(/[^\p{L}\p{N} ._@-]/gu, "").slice(0, 40) + " " + DERNIER.quand.slice(0, 10) + "." + ext; }
   function exporter() {
-    var j = DERNIER, data = { commune: j.nom, recherche: j.q, date: j.quand, elements: j.resultats.map(function (r) { return { appli: r.appli, type: r.type, titre: r.titre, detail: r.detail, donnees: r.donnees }; }) };
+    var j = DERNIER, data = { commune: j.nom, recherche: j.q, date: j.quand, elements: j.resultats.map(function (r) { var o = r.origine || {}; return { appli: r.appli, type: r.type, titre: r.titre, detail: r.detail, origine: { onglet: o.onglet, ligne: o.ligne, cree_le: o.cree_le, cree_par: o.cree_par, modifie_le: o.modifie_le, modifie_par: o.modifie_par }, donnees: r.donnees }; }) };
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = nomFichier("json"); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
