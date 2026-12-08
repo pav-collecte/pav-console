@@ -1,0 +1,27 @@
+const fs = require('fs');
+const code = fs.readFileSync('calcul.js', 'utf8');
+const now = new Date('2026-12-08T07:00:00Z');
+const iso = (j, h = 8) => new Date(now.getTime() - j * 864e5 + (h - 7) * 3600e3).toISOString();
+const vr = [
+  { values: [['cle', 'valeur'], ['terrain.alerteMailJours', '7'], ['commune.nom', 'Albon'], ['adresses.application', 'https://collecte.mairie-albon.fr/']] },
+  { values: [['code', 'nom', 'actif', 'role', 'agenda', 'id', 'groupes', 'jeton', 'salles', 'points', 'email', 'pseudo'],
+    ['ALB-AAA', 'Laurent', 'oui', 'admin', 'oui', '', '', '', 'gestion', 'ALB-02,ALB-06', 'l@x.fr', ''],
+    ['ALB-BBB', 'Marie', 'oui', '', '', '', '', '', '', 'ALB-01', 'm@x.fr', 'Fée verte'],
+    ['ALB-CCC', 'Paul', 'oui', '', '', '', '', '', '', '', '', '']] },
+  { values: [['site_code', 'nom', 'actif'], ['ALB-01', 'Îlot École Louise Michel', 'oui'], ['ALB-02', 'Îlot Saint-Martin-des-Rosiers', 'oui'], ['ALB-06', 'Îlot Creux de la Thine', 'oui'], ['ALB-09', 'Îlot Orphelin', 'oui']] },
+  { values: [['uuid', 'horodatage', 'site_code', 'releveur', 'pleines'],
+    ['1', iso(9), 'ALB-02', 'ALB-AAA', '0'], ['2', iso(7), 'ALB-01', 'ALB-BBB', '1'], ['3', iso(1), 'ALB-01', 'ALB-BBB', '0'], ['3b', iso(1, 9), 'ALB-01', 'ALB-BBB', '0'],
+    ['4', iso(3), 'ALB-06', 'ALB-CCC', '0'], ['5', iso(20), 'ALB-06', 'ALB-AAA', '0'], ['6', iso(30), 'ALB-09', 'ALB-CCC', '0']] }
+];
+const etat = {};
+const mk = (essai, dest) => new Function('$', '$input', '$getWorkflowStaticData', code)(
+  (n) => ({ first: () => ({ json: n === 'Alertes : depart' ? { essai, destinataire: dest, maintenant: now.toISOString() } : {} }), all: () => [{ json: { commune: 'albon', nom: 'Albon', site: 'https://collecte.mairie-albon.fr/', alertes: 'mairie@x.fr' } }] }),
+  { all: () => [{ json: { valueRanges: vr } }] }, () => etat);
+let r = mk(true, '');
+const b = r[r.length - 1].json;
+console.log(JSON.stringify(b, null, 1).slice(0, 2500));
+r = mk(false, '');
+console.log('envoyés:', r.filter(x => !x.json.bilan).map(x => x.json.a + ' | ' + x.json.objet));
+fs.writeFileSync('/tmp/mail.html', Buffer.from(Buffer.from(r[0].json.raw.replace(/-/g,'+').replace(/_/g,'/'), 'base64').toString().split('\r\n\r\n')[1].replace(/\r\n/g,''), 'base64').toString());
+r = mk(false, '');
+console.log('relance immédiate:', r.filter(x => !x.json.bilan).length, JSON.stringify(r[r.length-1].json.detail.filter(d=>d.attente)));
