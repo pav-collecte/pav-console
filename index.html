@@ -2263,6 +2263,41 @@
   }
   var NOMS_PTS = {};
   function nomPoint(code) { return NOMS_PTS[code] || code; }
+  /* Alertes du matin « point sans relevé » (n8n, 7 h) : aperçu, et envoi d'essai à une adresse. */
+  function outilAlertes(box, com) {
+    var d = document.createElement("details"); d.style.cssText = "margin:6px 0 10px;border:1px solid var(--trait);border-radius:9px;padding:6px 10px;background:#FCFBF8";
+    d.innerHTML = '<summary style="cursor:pointer;font-weight:600;font-size:14px">🔔 Alertes du matin « point sans relevé »</summary>'
+      + '<p class="petit" style="margin:6px 0">Chaque matin à 7 h, chaque agent reçoit un mail pour ses <b>points suivis</b> restés sans relevé au-delà du délai de la commune, avec le classement provisoire du mois. Rappel tous les 3 jours au plus. '
+      + 'Les points que personne ne suit sont signalés aux e-mails d’alerte de la commune. Activation : Communes → Modifier → Réglages de la tournée → « Mail aux agents après X jours » (0 = désactivé).</p>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="second al-ap" style="padding:6px 10px;font-size:13px">Aperçu de demain</button>'
+      + '<input type="email" class="al-dest" placeholder="votre e-mail" style="flex:1;min-width:180px;margin:0;padding:6px 8px;font-size:14px">'
+      + '<button type="button" class="second al-es" style="padding:6px 10px;font-size:13px">M’envoyer les mails d’essai</button></div>'
+      + '<div class="al-res petit" style="margin-top:6px"></div>';
+    box.appendChild(d);
+    var res = d.querySelector(".al-res");
+    function lancer(dest) {
+      res.textContent = "Calcul en cours…";
+      api("alertes-releve", { commune: com, essai: true, destinataire: dest || "" }).then(function (j) {
+        var det = (j.detail || []).filter(function (x) { return x.commune === com; });
+        var h = "";
+        det.forEach(function (x) {
+          if (x.motif && !x.points) h += "<div>⚠️ " + echapH(x.motif) + "</div>";
+          else if (x.motif) h += "<div>⚠️ " + echapH((x.agent ? x.agent + " : " : "") + x.motif + " — " + x.points.join(", ")) + "</div>";
+          if (x.attente) h += "<div>⏳ " + echapH(x.agent + " : " + x.attente) + "</div>";
+          if (x.enRetard) h += "<div>Points en retard (seuil " + x.seuil + " j) : " + echapH(x.enRetard.join(", ") || "aucun") + "</div><div>Classement : " + echapH((x.classement || []).join(" · ") || "—") + "</div>";
+        });
+        (j.mails || []).forEach(function (m) { h += "<div>" + (m.envoye ? "✉️ envoyé à " : "✉️ partirait à ") + echapH(m.a) + " — « " + echapH(m.objet) + " »</div>"; });
+        if (!(j.mails || []).length && !h) h = "Aucun mail demain matin.";
+        res.innerHTML = h;
+      }).catch(function (er) { res.textContent = er.message; });
+    }
+    d.querySelector(".al-ap").addEventListener("click", function () { lancer(""); });
+    d.querySelector(".al-es").addEventListener("click", function () {
+      var e = d.querySelector(".al-dest").value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { res.textContent = "Indiquez votre e-mail : tous les mails d’essai y partent, avec le destinataire réel en objet."; return; }
+      lancer(e);
+    });
+  }
   function listerAgents() {
     var box = $("liste-agents"), com = $("commune-agent").value;
     if (!com) { box.textContent = "—"; return; }
@@ -2273,6 +2308,7 @@
       box.innerHTML = "";
       if (!j.agents.length) { box.textContent = "Aucun agent pour l'instant."; return; }
       outilsAcces(box, j.agents, com, "collecte"); outilsAcces(box, j.agents, com, "agenda");
+      outilAlertes(box, com);
       j.agents.forEach(function (ag) {
         var inactif = ag.actif && ag.actif !== "oui";
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
