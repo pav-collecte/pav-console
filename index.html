@@ -1877,7 +1877,7 @@
       /* Couleur du pourtour : ajoutée à l'onglet Parametres au premier enregistrement si elle n'y est pas encore. */
       /* Délai de l'alerte « point sans relevé » envoyée aux agents qui suivent le point (0 = pas d'alerte). */
       if (!j.params.some(function (p) { return p.cle === "terrain.alerteMailJours"; }))
-        j.params.push({ cle: "terrain.alerteMailJours", valeur: "7", description: "Mail aux agents après X jours sans relevé d’un de leurs points (0 = jamais)" });
+        j.params.push({ cle: "terrain.alerteMailJours", valeur: "", description: "Mail aux agents après X jours sans relevé d’un de leurs points (7 conseillé ; vide ou 0 = pas d’alerte)" });
       if (!j.params.some(function (p) { return p.cle === "apparence.couleurCadre"; }))
         j.params.push({ cle: "apparence.couleurCadre", valeur: "#E8B000", description: "Couleur du pourtour de l’appli (barres du téléphone et de la fenêtre)" });
       j.params.forEach(function (p) {
