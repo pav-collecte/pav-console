@@ -2366,9 +2366,31 @@
       if (!j.agents.length) { box.textContent = "Aucun agent pour l'instant."; return; }
       outilsAcces(box, j.agents, com, "collecte"); outilsAcces(box, j.agents, com, "agenda");
       outilAlertes(box, com);
+      /* Recherche d'un agent (nom, code, e-mail), avec complétion : la liste se filtre en direct,
+         et choisir un agent l'amène à l'écran. */
+      if (j.agents.length > 3) {
+        var rq = document.createElement("input"); rq.type = "search"; rq.placeholder = "🔍 Rechercher un agent (nom, code, e-mail)…";
+        rq.style.cssText = "margin:4px 0 8px"; box.appendChild(rq);
+        var filtrer = function () {
+          var t = sansAccent(rq.value).trim();
+          box.querySelectorAll("[data-ag-cle]").forEach(function (b) { b.hidden = !!t && b.dataset.agCle.indexOf(t) < 0; });
+        };
+        rq.addEventListener("input", filtrer);
+        completion(rq, function (q) {
+          var t = sansAccent(q).trim(); if (!t) return [];
+          return j.agents.filter(function (a) { return sansAccent([a.nom, a.code, a.email].join(" ")).indexOf(t) >= 0; })
+            .map(function (a) { return { v: a.code, lib: a.nom || "(sans nom)", sous: a.code + (a.email ? " · " + a.email : "") + (a.actif && a.actif !== "oui" ? " · suspendu" : "") }; });
+        }, function (x) {
+          var ag = j.agents.find(function (a) { return a.code === x.v; });
+          rq.value = ag ? (ag.nom || ag.code) : x.v; filtrer();
+          var b = box.querySelector('[data-ag-code="' + x.v.replace(/"/g, "") + '"]');
+          if (b) { b.hidden = false; b.scrollIntoView({ behavior: "smooth", block: "center" }); b.style.transition = "background .6s"; b.style.background = "#FFF4D6"; setTimeout(function () { b.style.background = ""; }, 1800); }
+        });
+      }
       j.agents.forEach(function (ag) {
         var inactif = ag.actif && ag.actif !== "oui";
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
+        bloc.dataset.agCode = ag.code; bloc.dataset.agCle = sansAccent([ag.nom, ag.code, ag.email].join(" "));
         var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
         var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px" + (inactif ? ";opacity:.55" : "");
         var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "");
