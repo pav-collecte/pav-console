@@ -1937,6 +1937,18 @@
       var la = document.createElement("label"); la.htmlFor = "e-alertes"; la.innerHTML = "<b>E-mails des alertes</b> — séparés par des virgules";
       var ia = document.createElement("input"); ia.type = "text"; ia.id = "e-alertes"; ia.value = j.alertes || ""; ia.inputMode = "email";
       groupe("commune.email").appendChild(la); groupe("commune.email").appendChild(ia);
+      /* Complétion avec les e-mails des agents de la commune (liste séparée par des virgules). */
+      var MAILS_ED = [];
+      mailsAgents(COMMUNE_EDIT).then(function (l) { MAILS_ED = l; });
+      completion(ia, function (v) {
+        var parts = v.split(","), t = sansAccent(parts[parts.length - 1]).trim();
+        var deja = parts.slice(0, -1).map(function (x) { return x.trim().toLowerCase(); });
+        return MAILS_ED.filter(function (m) { return deja.indexOf(m.email.toLowerCase()) < 0 && (!t || sansAccent(m.email + " " + m.nom).indexOf(t) >= 0); })
+          .map(function (m) { return { v: m.email, lib: m.email, sous: m.nom }; });
+      }, function (x) {
+        var parts = ia.value.split(","); parts[parts.length - 1] = " " + x.v;
+        ia.value = parts.map(function (p) { return p.trim(); }).filter(Boolean).join(", ") + ", ";
+      });
       var bt = document.createElement("button"); bt.className = "principal"; bt.type = "button"; bt.textContent = "Enregistrer les modifications";
       bt.addEventListener("click", function () { enregistrerCommune(bt); });
       box.appendChild(bt);
@@ -2255,6 +2267,51 @@
       l.appendChild(t); l.appendChild(x); box.appendChild(l);
     });
   }
+  /* Complétion sous un champ : fournir(texte) → [{ v, lib, sous }] ; choisir(item) à l'appui
+     (clic, Entrée). Flèches haut/bas pour naviguer, Échap pour fermer. */
+  function completion(inp, fournir, choisir) {
+    var box = document.createElement("div"), liste = [], sel = -1;
+    box.className = "compl"; box.hidden = true; box.setAttribute("role", "listbox");
+    inp.setAttribute("autocomplete", "off"); inp.parentNode.insertBefore(box, inp.nextSibling);
+    if (!document.getElementById("compl-css")) {
+      var st = document.createElement("style"); st.id = "compl-css";
+      st.textContent = ".compl{position:relative;z-index:30;margin:-6px 0 8px;background:#fff;border:1px solid var(--trait);border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-height:240px;overflow:auto}"
+        + ".compl div{padding:7px 10px;cursor:pointer;font-size:14px;line-height:1.3}.compl div small{display:block;color:#6b6b6b;font-size:12px}"
+        + ".compl div.on,.compl div:hover{background:#F1EFE9}"
+        + ".puce-pt{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:#E3F3E8;color:#1F6B3A;font-size:13px;font-weight:600}"
+        + ".puce-pt button{border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:0 5px;margin:0;width:auto;cursor:pointer}";
+      document.head.appendChild(st);
+    }
+    function dessiner() {
+      box.innerHTML = liste.map(function (x, i) { return '<div role="option" data-i="' + i + '"' + (i === sel ? ' class="on"' : '') + '>' + echapH(x.lib) + (x.sous ? '<small>' + echapH(x.sous) + '</small>' : '') + '</div>'; }).join("");
+      box.hidden = !liste.length;
+    }
+    function maj() { liste = (fournir(inp.value) || []).slice(0, 12); sel = liste.length ? 0 : -1; dessiner(); }
+    function prendre(i) { var x = liste[i]; if (!x) return; choisir(x); liste = []; dessiner(); inp.focus(); }
+    inp.addEventListener("input", maj);
+    inp.addEventListener("focus", maj);
+    inp.addEventListener("keydown", function (e) {
+      if (box.hidden) return;
+      if (e.key === "ArrowDown") { sel = Math.min(liste.length - 1, sel + 1); dessiner(); e.preventDefault(); }
+      else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); dessiner(); e.preventDefault(); }
+      else if (e.key === "Enter") { if (sel >= 0) { prendre(sel); e.preventDefault(); } }
+      else if (e.key === "Escape") { liste = []; dessiner(); }
+    });
+    box.addEventListener("mousedown", function (e) { var d = e.target.closest("[data-i]"); if (d) { e.preventDefault(); prendre(Number(d.dataset.i)); } });
+    inp.addEventListener("blur", function () { setTimeout(function () { liste = []; dessiner(); }, 150); });
+    return { maj: maj };
+  }
+  var sansAccent = function (t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+  /* E-mails connus des agents d'une commune (pour compléter les champs d'adresses). */
+  var MAILS_CACHE = {};
+  function mailsAgents(com) {
+    if (!MAILS_CACHE[com]) MAILS_CACHE[com] = api("agents", { commune: com }).then(function (j) {
+      return (j.agents || []).filter(function (a) { return a.email; }).map(function (a) { return { email: a.email, nom: a.nom || a.code }; });
+    }).catch(function () { delete MAILS_CACHE[com]; return []; });
+    return MAILS_CACHE[com];
+  }
+  PAV.mailsAgents = mailsAgents;
+
   /* Points de la commune pour la fiche agent (mis en cache par commune). */
   var PTS_CACHE = {};
   function pointsCommune(com) {
@@ -2415,7 +2472,8 @@
           + '<label><b>E-mail</b> <span class="petit">— pour envoyer ses accès et le prévenir quand un de ses points n’a pas été relevé</span></label><input type="email" class="ag-email" inputmode="email" placeholder="prenom.nom@mairie-…">'
           + SEC("♻️ Collecte PAV")
           + '<div style="font-size:13px;margin:4px 0 2px"><b>Points suivis</b> <span class="petit">— il reçoit un mail si l’un d’eux reste sans relevé au-delà du délai réglé pour la commune (Communes → Modifier → Réglages de la tournée)</span></div>'
-          + '<div class="ag-pts petit" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 6px">Chargement des points…</div>'
+          + '<div class="ag-pts" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px"></div>'
+          + '<input type="text" class="ag-pt-q" placeholder="Rechercher un point à ajouter (nom ou code)…" style="margin-bottom:8px">'
           + '<label ' + CK + '><input type="checkbox" class="ag-admin" ' + IN + '> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
           + SEC("📅 Agenda")
           + '<label ' + CK + '><input type="checkbox" class="ag-ag-acces" ' + IN + '> Accès à l’agenda de la mairie</label>'
@@ -2426,18 +2484,23 @@
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-email").value = ag.email || "";
-        pointsCommune(com).then(function (pts) {
-          var z = ed.querySelector(".ag-pts");
-          if (!pts.length) { z.textContent = "Aucun point dans cette commune."; return; }
-          z.innerHTML = pts.map(function (p) {
-            return '<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:400;color:var(--encre)"><input type="checkbox" class="ag-pt" value="' + echapH(p.code) + '"' + (ptsAg.indexOf(p.code) >= 0 ? " checked" : "") + ' style="width:18px;height:18px;margin:0"> ' + echapH(p.nom || p.code) + '</label>';
-          }).join("");
-        });
-        var valPts = function () {
-          var c = ed.querySelectorAll(".ag-pt");
-          if (!c.length) return ag.points || "";   // points pas encore chargés : on ne touche à rien
-          return Array.prototype.filter.call(c, function (x) { return x.checked; }).map(function (x) { return x.value; }).join(",");
-        };
+        /* Points suivis : des puces (× pour retirer) et une recherche avec complétion pour en ajouter. */
+        var choisis = ptsAg.slice(), PTS = [];
+        var zp = ed.querySelector(".ag-pts"), qp = ed.querySelector(".ag-pt-q");
+        function dessinerPts() {
+          zp.innerHTML = choisis.length ? choisis.map(function (c) {
+            return '<span class="puce-pt">' + echapH(nomPoint(c)) + '<button type="button" data-ret="' + echapH(c) + '" aria-label="Retirer ' + echapH(nomPoint(c)) + '">×</button></span>';
+          }).join("") : '<span class="petit">Aucun point suivi.</span>';
+        }
+        zp.addEventListener("click", function (e) { var b = e.target.closest("[data-ret]"); if (!b) return; choisis = choisis.filter(function (c) { return c !== b.dataset.ret; }); dessinerPts(); });
+        dessinerPts();
+        pointsCommune(com).then(function (pts) { PTS = pts; dessinerPts(); });
+        completion(qp, function (q) {
+          var t = sansAccent(q).trim();
+          return PTS.filter(function (p) { return choisis.indexOf(p.code) < 0 && (!t || sansAccent(p.nom + " " + p.code).indexOf(t) >= 0); })
+            .map(function (p) { return { v: p.code, lib: p.nom || p.code, sous: p.code }; });
+        }, function (x) { choisis.push(x.v); qp.value = ""; dessinerPts(); });
+        var valPts = function () { return choisis.join(","); };
         ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
         var ckAcc = ed.querySelector(".ag-ag-acces"), ckAdm = ed.querySelector(".ag-ag-admin");
         ckAcc.checked = ag.agenda === "oui" || ag.agenda === "admin"; ckAdm.checked = ag.agenda === "admin";
