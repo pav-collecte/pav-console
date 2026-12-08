@@ -320,6 +320,7 @@
       <select id="agenda-agent"><option value="non">Pas d’accès à l’agenda (agent de collecte)</option><option value="oui">Accès à l’agenda (élu, adjoint, administratif)</option><option value="admin">Accès, administrateur de l’agenda (étiquettes, réglages)</option></select>
       <label for="email-agent"><b>E-mail de l'agent</b> <span class="petit">(facultatif : envoi des accès, alertes « point sans relevé »)</span></label>
       <input id="email-agent" type="email" inputmode="email" placeholder="prenom.nom@mairie-…">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="podium-agent" style="width:20px;height:20px;flex:none;margin:0"> <span><b>🏆 Jeu podium</b> <span class="petit">— l’agent participe au classement du mois et reçoit les mails « point sans relevé » (sans la coche : ni podium, ni mail)</span></span></label>
       <label for="salles-agent"><b>🏛️ Salles</b></label>
       <select id="salles-agent"><option value="non">Pas d’accès à l’appli Salles</option><option value="oui">Consultation du planning des salles</option><option value="gestion">Gestionnaire des salles (réservations, liste des salles)</option></select>
       <button class="principal" id="ajouter-agent">Créer le code</button>
@@ -2400,7 +2401,7 @@
         /* E-mail de l'agent (envoi des accès, alertes « sans relevé ») et points qu'il suit. */
         var ptsAg = String(ag.points || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
         var info = document.createElement("span"); info.className = "petit"; info.style.cssText = "display:block;margin-top:2px";
-        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi");
+        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi") + " · " + (ag.podium === "oui" ? "🏆 joue au podium" : "pas de podium ni d’alerte");
         t.appendChild(info);
         var m = document.createElement("button"); m.type = "button"; m.className = "second"; m.textContent = "Modifier";
         m.style.cssText = "padding:6px 10px;font-size:13px";
@@ -2421,7 +2422,7 @@
         su.addEventListener("click", function () {
           if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Il ne pourra plus utiliser la collecte ni l'agenda, mais son code reste le même : il suffira de le réactiver.")) return;
           su.disabled = true;
-          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non", salles: ag.salles || "non", email: ag.email || "", points: ag.points || "" }).then(function () {
+          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non", salles: ag.salles || "non", email: ag.email || "", points: ag.points || "", podium: ag.podium === "oui" ? "oui" : "non" }).then(function () {
             msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok"); listerAgents();
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
         });
@@ -2493,7 +2494,8 @@
           + '<label ' + CK + '><input type="checkbox" class="ag-code" ' + IN + '> Générer un nouveau code (l’ancien ne fonctionnera plus, ni en collecte ni dans l’agenda)</label>'
           + '<label><b>E-mail</b> <span class="petit">— pour envoyer ses accès et le prévenir quand un de ses points n’a pas été relevé</span></label><input type="email" class="ag-email" inputmode="email" placeholder="prenom.nom@mairie-…">'
           + SEC("♻️ Collecte PAV")
-          + '<div style="font-size:13px;margin:4px 0 2px"><b>Points suivis</b> <span class="petit">— il reçoit un mail si l’un d’eux reste sans relevé au-delà du délai réglé pour la commune (Communes → Modifier → Réglages de la tournée)</span></div>'
+          + '<label ' + CK + '><input type="checkbox" class="ag-podium" ' + IN + '> 🏆 Jeu podium : participe au classement du mois (pseudo dans l’appli) et reçoit les mails « point sans relevé ». Sans la coche : ni podium, ni mail.</label>'
+          + '<div style="font-size:13px;margin:4px 0 2px"><b>Points suivis</b> <span class="petit">— s’il joue au podium, il reçoit un mail si l’un d’eux reste sans relevé au-delà du délai réglé pour la commune (Communes → Modifier → Réglages de la tournée) ; sinon, c’est la mairie qui est prévenue</span></div>'
           + '<div class="ag-pts" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px"></div>'
           + '<input type="text" class="ag-pt-q" placeholder="Rechercher un point à ajouter (nom ou code)…" style="margin-bottom:8px">'
           + '<label ' + CK + '><input type="checkbox" class="ag-admin" ' + IN + '> Administrateur terrain : peut modifier les points (nom, position, conteneurs) depuis l’appli de tournée</label>'
@@ -2523,7 +2525,7 @@
             .map(function (p) { return { v: p.code, lib: p.nom || p.code, sous: p.code }; });
         }, function (x) { choisis.push(x.v); qp.value = ""; dessinerPts(); });
         var valPts = function () { return choisis.join(","); };
-        ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin;
+        ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin; ed.querySelector(".ag-podium").checked = ag.podium === "oui";
         var ckAcc = ed.querySelector(".ag-ag-acces"), ckAdm = ed.querySelector(".ag-ag-admin");
         ckAcc.checked = ag.agenda === "oui" || ag.agenda === "admin"; ckAdm.checked = ag.agenda === "admin";
         var majAg = function () { if (!ckAcc.checked) ckAdm.checked = false; ed.querySelector(".ag-ag-admin-l").style.opacity = ckAcc.checked ? "" : ".5"; };
@@ -2550,7 +2552,7 @@
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
             actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
-            agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts()
+            agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non"
           }).then(function (r) {
             var agv = valAg(), sav = valSa();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
@@ -2589,7 +2591,7 @@
     msg("msg-agent", "Création du code…");
     var agv = $("agenda-agent").value;
     var sav = $("salles-agent").value;
-    api("agent", { commune: $("commune-agent").value, nom: $("nom-agent").value.trim(), agenda: agv, salles: sav, email: $("email-agent").value.trim() }).then(function (j) {
+    api("agent", { commune: $("commune-agent").value, nom: $("nom-agent").value.trim(), agenda: agv, salles: sav, email: $("email-agent").value.trim(), podium: $("podium-agent").checked ? "oui" : "non" }).then(function (j) {
       /* Serveur pas encore à jour pour l'agenda : il ne renvoie pas le droit, on le dit. */
       var agNote = (agv !== "non" && j.agenda === undefined ? " Attention : le droit Agenda n'a pas été enregistré (serveur n8n à mettre à jour)." : "")
         + (sav !== "non" && j.salles === undefined ? " Attention : le droit Salles n'a pas été enregistré (serveur n8n à mettre à jour)." : "");
@@ -2598,7 +2600,7 @@
       $("resultat-agent").appendChild(d);
       if (j.code) $("resultat-agent").appendChild(boutonQR(j.code, j.nom, $("commune-agent").value));
       var cp = boutonCopier(j.code, "Copier le code"); cp.style.width = "100%"; $("resultat-agent").appendChild(cp);
-      $("nom-agent").value = ""; $("agenda-agent").value = "non"; $("salles-agent").value = "non"; $("email-agent").value = "";
+      $("nom-agent").value = ""; $("agenda-agent").value = "non"; $("salles-agent").value = "non"; $("email-agent").value = ""; $("podium-agent").checked = false;
       listerAgents();
     }).catch(function (er) { msg("msg-agent", er.message, "ko"); })
       .then(function () { b.disabled = false; });

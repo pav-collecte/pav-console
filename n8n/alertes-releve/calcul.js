@@ -55,11 +55,13 @@ communes.forEach((c, k) => {
   const appli = params['adresses.application'] || c.site || '';
   if (!(seuil > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées (réglage terrain.alerteMailJours absent ou 0)' }); return; }
 
-  /* Agents (Releveurs : A code, B nom, C actif, … J points, K email, L pseudo). */
+  /* Agents (Releveurs : A code, B nom, C actif, … J points, K email, L pseudo, M podium).
+     Seuls les agents « Jeu podium » (case cochée dans la console) reçoivent un mail et figurent au classement ;
+     les points suivis par un agent non joueur sont traités comme sans agent (mail à la mairie). */
   const agents = tableau(vr[1]).slice(1).map(r => ({
     code: txt(r[0]).toUpperCase(), nom: txt(r[1]), actif: norm(r[2]) !== 'non',
-    points: txt(r[9]).toUpperCase().split(/[,;\s]+/).filter(Boolean), email: txt(r[10]), pseudo: txt(r[11])
-  })).filter(a => a.code && a.actif && !/^code/i.test(a.code));
+    points: txt(r[9]).toUpperCase().split(/[,;\s]+/).filter(Boolean), email: txt(r[10]), pseudo: txt(r[11]), joue: ['oui', 'true', '1', 'x', 'vrai'].includes(norm(r[12]))
+  })).filter(a => a.code && a.actif && a.joue && !/^code/i.test(a.code));
   agents.forEach(a => { if (!a.pseudo) a.pseudo = pseudoDe(a.code); });
 
   /* Points actifs (Referentiel). */

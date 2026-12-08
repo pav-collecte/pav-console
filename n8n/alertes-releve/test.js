@@ -5,8 +5,8 @@ const iso = (j, h = 8) => new Date(now.getTime() - j * 864e5 + (h - 7) * 3600e3)
 const vr = [
   { values: [['cle', 'valeur'], ['terrain.alerteMailJours', '7'], ['commune.nom', 'Albon'], ['adresses.application', 'https://collecte.mairie-albon.fr/']] },
   { values: [['code', 'nom', 'actif', 'role', 'agenda', 'id', 'groupes', 'jeton', 'salles', 'points', 'email', 'pseudo'],
-    ['ALB-AAA', 'Laurent', 'oui', 'admin', 'oui', '', '', '', 'gestion', 'ALB-02,ALB-06', 'l@x.fr', ''],
-    ['ALB-BBB', 'Marie', 'oui', '', '', '', '', '', '', 'ALB-01', 'm@x.fr', 'Fée verte'],
+    ['ALB-AAA', 'Laurent', 'oui', 'admin', 'oui', '', '', '', 'gestion', 'ALB-02,ALB-06', 'l@x.fr', '', 'oui'],
+    ['ALB-BBB', 'Marie', 'oui', '', '', '', '', '', '', 'ALB-01', 'm@x.fr', 'Fée verte', 'oui'],
     ['ALB-CCC', 'Paul', 'oui', '', '', '', '', '', '', '', '', '']] },
   { values: [['site_code', 'nom', 'actif'], ['ALB-01', 'Îlot École Louise Michel', 'oui'], ['ALB-02', 'Îlot Saint-Martin-des-Rosiers', 'oui'], ['ALB-06', 'Îlot Creux de la Thine', 'oui'], ['ALB-09', 'Îlot Orphelin', 'oui']] },
   { values: [['uuid', 'horodatage', 'site_code', 'releveur', 'pleines'],
