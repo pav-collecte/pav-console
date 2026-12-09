@@ -130,7 +130,7 @@
   function auj() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function blocTeamup(com) {
     var t = TU[com], r = t.res;
-    var h = '<div class="agm-p sal-tu"><b>📥 Reprendre les réservations Teamup</b>'
+    var h = '<div class="agm-p sal-tu"><b>📥 Reprise data Teamup</b>'
       + '<p class="petit" style="margin:4px 0">Lien de partage Teamup <b>en lecture seule</b> (Teamup → Paramètres → Partager → Ajouter un utilisateur → Lien). '
       + 'Il est gardé après la première reprise : laissez vide pour relancer avec le même.</p>'
       + '<label><b>Lien Teamup</b></label><input type="text" class="tu-lien" value="' + esc(t.lien || "") + '" placeholder="' + (r && r.dernier ? "lien gardé — laisser vide" : "https://teamup.com/ks…") + '" autocomplete="off">'
@@ -185,8 +185,8 @@
         + '<div class="agm-bt">'
         + (dep ? '<a href="' + esc(lienAdmin(a)) + '" target="_blank" rel="noopener">🏛️ Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>'
           + (SA.derniere && a.version !== SA.derniere ? '<button class="second" type="button" data-sal="maj">Mettre à jour</button>' : '')
-          + '<button class="second" type="button" data-sal="tu" title="Reprend les réservations d\'un calendrier Teamup (relançable : met à jour sans doublon)">' + (TU[c.commune] ? "Fermer Teamup" : "📥 Reprendre Teamup") + '</button>'
-          + '<button class="second" type="button" data-sal="retirer" style="color:var(--ko)" title="Coupe le site ; les réservations restent dans le classeur">Retirer</button>'
+          + '<button class="second" type="button" data-sal="tu" title="Reprend les réservations d\'un calendrier Teamup (relançable : met à jour sans doublon)">' + (TU[c.commune] ? "Fermer la reprise Teamup" : "📥 Reprise data Teamup") + '</button>'
+          + '<button class="second" type="button" data-sal="retirer" style="color:var(--ko)" title="Met l\'appli Salles de la commune hors service : le site est coupé, plus de mises à jour, les codes sont refusés. Rien n\'est effacé ; « Mettre en service » la remet en route avec ses salles et réservations.">Retirer</button>'
           : '<button class="second" type="button" data-sal="dep"' + (SA.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] ? "Fermer" : "Mettre en service") + '</button>')
         + '</div>'
         + (OUVERT[c.commune] && !dep ? '<div class="agm-p"><b>Mettre en service l\'appli Salles de ' + esc(c.nom || c.commune) + '</b>'
