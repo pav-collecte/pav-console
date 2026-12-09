@@ -3101,19 +3101,30 @@
   }
   function rgAff(s, v) {
     if (s.type === "choix") { var c = (s.choix || []).filter(function (x) { return x[0] === v; })[0]; return c ? c[1] : v; }
+    if (s.type === "html" || s.type === "texte") return v ? "le texte" : "(vide)";
     return s.type === "ouinon" ? (v === "non" ? "non" : "oui") : (v === "" ? "(vide)" : v + (s.unite ? " " + s.unite : ""));
   }
   function rgDessiner() {
     var box = $("rg-form"), propre = RG.communeVals ? RG.communeVals : RG.modele || {}, grp = "";
     box.innerHTML = "";
     RG.spec.forEach(function (s) {
-      if (s.groupe !== grp) { grp = s.groupe; var h = document.createElement("h3"); h.style.cssText = "margin:14px 0 4px;font-size:15px;color:var(--texte,#222)"; h.textContent = (grp === "Jeu podium" ? "🏆 " : grp === "Règlement" ? "📜 " : grp === "Appli Collecte" ? "📱 " : "🔔 ") + grp; box.appendChild(h); }
+      if (s.groupe !== grp) { grp = s.groupe; var h = document.createElement("h3"); h.style.cssText = "margin:14px 0 4px;font-size:15px;color:var(--texte,#222)"; h.textContent = (grp === "Jeu podium" ? "🏆 " : grp === "Règlement" ? "📜 " : grp === "Appli Collecte" ? "📱 " : grp === "Mails" ? "✉️ " : "🔔 ") + grp; box.appendChild(h); }
       var her = rgHerite(s), val = propre[s.cle] || "";
       var l = document.createElement("label"); l.style.cssText = "display:block;margin:8px 0 2px";
       l.innerHTML = "<b>" + echapH(s.lib) + "</b>" + (s.aide ? ' <span class="petit">— ' + echapH(s.aide) + "</span>" : "");
       var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
       var inp;
-      if (s.type === "choix") {
+      var ed = null;
+      if (s.type === "html") {
+        /* Éditeur de mail : le texte se modifie tel qu'il apparaîtra (gras, italique, lien) ; les repères {…} sont remplis à l'envoi. */
+        inp = document.createElement("input"); inp.type = "hidden"; inp.value = val;
+        ed = document.createElement("div"); ed.contentEditable = "true"; ed.spellcheck = true; ed.className = "rg-mail";
+        ed.style.cssText = "flex:1 1 100%;border:1px dashed #C9B98F;border-radius:10px;background:#fff;padding:12px 14px;min-height:90px;max-height:520px;overflow:auto;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1A1F1C";
+        ed.innerHTML = val || her.v || "";
+        ed.addEventListener("input", function () { inp.value = ed.innerHTML; majBadge(); });
+      } else if (s.type === "ligne") {
+        inp = document.createElement("input"); inp.type = "text"; inp.maxLength = s.max; inp.value = val; inp.placeholder = her.v || "";
+      } else if (s.type === "choix") {
         inp = document.createElement("select");
         inp.innerHTML = '<option value="">Hériter (' + echapH(rgAff(s, her.v)) + " — " + her.d + ')</option>' + (s.choix || []).map(function (c) { return '<option value="' + echapH(c[0]) + '">' + echapH(c[1]) + "</option>"; }).join("");
         inp.value = val;
@@ -3128,8 +3139,8 @@
         inp = document.createElement("input"); inp.type = "number"; inp.min = s.min; inp.max = s.max; inp.step = 1; inp.value = val; inp.inputMode = "numeric";
         inp.placeholder = her.v; inp.title = "Vide = hérite : " + rgAff(s, her.v) + " (" + her.d + ")";
       }
-      inp.dataset.cle = s.cle; inp.style.margin = "0"; inp.style.flex = s.type === "texte" ? "1 1 100%" : "0 1 260px";
-      row.appendChild(inp);
+      inp.dataset.cle = s.cle; inp.style.margin = "0"; inp.style.flex = /^(texte|ligne)$/.test(s.type) ? "1 1 100%" : "0 1 260px";
+      row.appendChild(inp); if (ed) row.appendChild(ed);
       if (s.unite && s.type === "entier") { var u = document.createElement("span"); u.textContent = s.unite; row.appendChild(u); }
       var badge = document.createElement("span"); badge.className = "petit";
       function majBadge() {
@@ -3138,8 +3149,40 @@
         $("rg-ok").style.display = ""; rgRegle();
       }
       inp.addEventListener("input", majBadge); inp.addEventListener("change", majBadge);
-      if (s.type !== "texte") row.appendChild(badge);
+      if (!/^(texte|html|ligne)$/.test(s.type)) row.appendChild(badge);
       box.appendChild(l); box.appendChild(row);
+      if (/^(html|ligne)$/.test(s.type)) {
+        /* Repères à insérer au curseur, mise en forme simple et retour au texte hérité. */
+        var ot = document.createElement("div"); ot.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 2px";
+        var sel = null;
+        if (ed) ["mouseup", "keyup", "focus"].forEach(function (ev) { ed.addEventListener(ev, function () { var g = window.getSelection(); if (g.rangeCount && ed.contains(g.anchorNode)) sel = g.getRangeAt(0).cloneRange(); }); });
+        var inserer = function (t) {
+          if (ed) {
+            ed.focus(); var g = window.getSelection(); if (sel) { g.removeAllRanges(); g.addRange(sel); }
+            document.execCommand("insertText", false, t); inp.value = ed.innerHTML; majBadge();
+          } else {
+            var a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, z = inp.selectionEnd != null ? inp.selectionEnd : a;
+            if (!inp.value) { inp.value = her.v || ""; a = z = inp.value.length; }
+            inp.value = inp.value.slice(0, a) + t + inp.value.slice(z); inp.focus(); inp.selectionStart = inp.selectionEnd = a + t.length; majBadge();
+          }
+        };
+        if (ed) [["B", "bold", "font-weight:700"], ["I", "italic", "font-style:italic"]].forEach(function (f) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "second"; b.textContent = f[0]; b.title = f[1] === "bold" ? "Gras" : "Italique";
+          b.style.cssText = "width:auto;margin:0;padding:4px 10px;font-size:13px;" + f[2];
+          b.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.addEventListener("click", function () { document.execCommand(f[1]); inp.value = ed.innerHTML; majBadge(); });
+          ot.appendChild(b);
+        });
+        (s.reperes || []).forEach(function (k) {
+          var c = document.createElement("button"); c.type = "button"; c.className = "second";
+          c.style.cssText = "width:auto;margin:0;padding:4px 8px;font-size:12px;font-family:monospace"; c.textContent = "{" + k + "}";
+          c.addEventListener("mousedown", function (e) { e.preventDefault(); }); c.addEventListener("click", function () { inserer("{" + k + "}"); });
+          ot.appendChild(c);
+        });
+        var vid2 = document.createElement("button"); vid2.type = "button"; vid2.className = "second"; vid2.style.cssText = "width:auto;margin:0 0 0 auto;padding:4px 10px;font-size:12px";
+        vid2.textContent = "↺ Reprendre le texte hérité"; vid2.addEventListener("click", function () { inp.value = ""; if (ed) ed.innerHTML = her.v || ""; majBadge(); });
+        ot.appendChild(vid2);
+        box.appendChild(ot); badge.style.display = "block"; box.appendChild(badge);
+      }
       if (s.type === "texte") {
         /* Éditeur du règlement : repères cliquables (insérés au curseur) et reprise du texte hérité pour le modifier. */
         var outils = document.createElement("div"); outils.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 2px";
@@ -3176,6 +3219,23 @@
       av.textContent = "Les essais utilisent les réglages enregistrés : enregistrez d’abord vos changements. Tous les mails d’essai partent à votre adresse, avec le vrai destinataire en objet.";
       tb.appendChild(av); outilAlertes(tb, RG.commune);
       var dt = tb.querySelector("details"); if (dt) { dt.open = true; var lr = dt.querySelector("p.petit a"); if (lr) lr.parentNode.remove(); }
+      /* Mail des champions (envoyé le 1er du mois à 8 h) : essai à son adresse, pour le mois écoulé. */
+      var ch = document.createElement("div"); ch.style.cssText = "margin:10px 0 0;border:2px solid #E8B000;border-radius:10px;padding:10px 12px;background:#FFF8E1";
+      ch.innerHTML = '<b style="font-size:14px">🏆 Mail des champions</b> <span class="petit">— envoyé automatiquement le 1er du mois à 8 h aux joueurs, avec le podium du mois écoulé</span>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><input type="email" class="ch-dest" placeholder="votre e-mail" style="flex:1;min-width:180px;margin:0;padding:6px 8px;font-size:14px">'
+        + '<button type="button" class="second ch-es" style="padding:6px 10px;font-size:13px">M’envoyer le mail des champions</button></div><div class="ch-res petit" style="margin-top:6px"></div>';
+      tb.appendChild(ch);
+      if (MAILS_VUS[0]) ch.querySelector(".ch-dest").value = MAILS_VUS[0];
+      ch.querySelector(".ch-es").addEventListener("click", function () {
+        var e = ch.querySelector(".ch-dest").value.trim(), res = ch.querySelector(".ch-res"), bt = this;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { res.textContent = "Indiquez votre e-mail : les mails d’essai y partent, avec le destinataire réel en objet."; return; }
+        memoMails(e); bt.disabled = true; res.textContent = "Préparation…";
+        api("champions-releve", { commune: RG.commune, essai: true, destinataire: e }).then(function (j) {
+          var h = (j.detail || []).filter(function (x) { return x.commune === RG.commune; }).map(function (x) { return "<div>" + (x.motif ? "⚠️ " + echapH((x.agent ? x.agent + " : " : "") + x.motif) : x.podium ? "🏆 Podium de " + echapH(x.champions) + " : " + echapH(x.podium.join(" · ")) : x.attente ? "⏳ " + echapH(x.agent + " : " + x.attente) : "") + "</div>"; }).join("");
+          h += (j.mails || []).map(function (m) { return "<div>" + (m.envoye ? "✉️ envoyé à " : "✉️ partirait à ") + echapH(m.a) + " — « " + echapH(m.objet) + " »</div>"; }).join("");
+          res.innerHTML = h || "Aucun mail.";
+        }).catch(function (er) { res.textContent = er.message; }).then(function () { bt.disabled = false; });
+      });
     }
   }
   function rgValeurs() {
