@@ -2323,8 +2323,8 @@
   function nomPoint(code) { return NOMS_PTS[code] || code; }
   /* Alertes du matin « point sans relevé » (n8n, 7 h) : aperçu, et envoi d'essai à une adresse. */
   function outilAlertes(box, com) {
-    var d = document.createElement("details"); d.style.cssText = "margin:6px 0 10px;border:1px solid var(--trait);border-radius:9px;padding:6px 10px;background:#FCFBF8";
-    d.innerHTML = '<summary style="cursor:pointer;font-weight:600;font-size:14px">🔔 Alertes du matin « point sans relevé »</summary>'
+    var d = document.createElement("details"); d.style.cssText = "margin:6px 0 12px;border:2px solid #E8B000;border-radius:10px;padding:10px 12px;background:#FFF8E1";
+    d.innerHTML = '<summary style="cursor:pointer;font-weight:700;font-size:15px">🔔 Alertes du matin et 🏆 podium — aperçu et mails d’essai <span class="petit" style="font-weight:400">(cliquer pour ouvrir)</span></summary>'
       + '<p class="petit" style="margin:6px 0">Chaque matin à 7 h, chaque agent reçoit un mail pour ses <b>points suivis</b> restés sans relevé au-delà du délai de la commune, avec le classement provisoire du mois. Rappel tous les 3 jours au plus. '
       + 'Les points que personne ne suit sont signalés aux e-mails d’alerte de la commune. Activation : Communes → Modifier → Réglages de la tournée → « Mail aux agents après X jours » (0 = désactivé).</p>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="second al-ap" style="padding:6px 10px;font-size:13px">Aperçu de demain</button>'
@@ -2365,8 +2365,8 @@
     .then(function () { return api("agents", { commune: com }); }).then(function (j) {
       box.innerHTML = "";
       if (!j.agents.length) { box.textContent = "Aucun agent pour l'instant."; return; }
-      outilsAcces(box, j.agents, com, "collecte"); outilsAcces(box, j.agents, com, "agenda");
       outilAlertes(box, com);
+      outilsAcces(box, j.agents, com, "collecte"); outilsAcces(box, j.agents, com, "agenda");
       /* Recherche d'un agent (nom, code, e-mail), avec complétion : la liste se filtre en direct,
          et choisir un agent l'amène à l'écran. */
       if (j.agents.length > 3) {
