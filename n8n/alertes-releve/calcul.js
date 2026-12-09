@@ -5,8 +5,38 @@
 const txt = (v) => (v === undefined || v === null) ? '' : String(v).trim();
 const norm = (v) => txt(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const JOUR = 864e5;
-const BAREME = { releve: 100, signal: 25, rattrapage: 50, semaine: 150 };
-const RAPPEL_JOURS = 3;
+let BAREME = { releve: 100, signal: 25, rattrapage: 50, semaine: 150 };
+let RAPPEL_JOURS = 3;
+/* Réglages Collecte (alertes du matin et jeu podium) : modèle commun + surcharge par commune.
+   Modèle : onglet Admin du classeur commun, clés « modele.<clé> ». Commune : onglet Parametres
+   de son classeur, clé « <clé> ». Valeur vide = hérite (commune → modèle → défaut ci-dessous).
+   Ce bloc est recopié tel quel dans : console (onglet Réglages Collecte), n8n « Params : calcul »,
+   « Alertes : calcul » et « Podium : calcul ». */
+const SPEC_COLLECTE = [
+  { cle: 'terrain.alerteMailJours', groupe: 'Alertes du matin', lib: "Mail aux agents après X jours sans relevé d'un de leurs points", aide: '0 = pas d’alerte ; 7 conseillé', defaut: '0', type: 'entier', min: 0, max: 99, unite: 'jours' },
+  { cle: 'alertes.rappelJours', groupe: 'Alertes du matin', lib: 'Pas plus d’un rappel au même agent tous les', aide: 'le mail ne revient pas chaque matin', defaut: '3', type: 'entier', min: 1, max: 30, unite: 'jours' },
+  { cle: 'podium.actif', groupe: 'Jeu podium', lib: 'Jeu podium dans l’appli Collecte', aide: 'pour les agents dont la case « Jeu podium » est cochée', defaut: 'oui', type: 'ouinon' },
+  { cle: 'podium.releve', groupe: 'Jeu podium', lib: 'Point relevé', aide: 'une fois par point et par jour', defaut: '100', type: 'entier', min: 0, max: 10000, unite: 'pts' },
+  { cle: 'podium.rattrapage', groupe: 'Jeu podium', lib: 'Bonus de rattrapage', aide: 'le point attendait depuis le délai d’alerte ou plus', defaut: '50', type: 'entier', min: 0, max: 10000, unite: 'pts' },
+  { cle: 'podium.seuilRattrapage', groupe: 'Jeu podium', lib: 'Délai du rattrapage si les alertes sont coupées', aide: 'sinon, c’est le délai des alertes', defaut: '7', type: 'entier', min: 1, max: 99, unite: 'jours' },
+  { cle: 'podium.signal', groupe: 'Jeu podium', lib: 'Signalement', aide: 'conteneur plein ou dépôt sauvage', defaut: '25', type: 'entier', min: 0, max: 10000, unite: 'pts' },
+  { cle: 'podium.semaine', groupe: 'Jeu podium', lib: 'Bonus du lundi', aide: 'aucun point suivi en retard la semaine passée', defaut: '150', type: 'entier', min: 0, max: 10000, unite: 'pts' },
+  { cle: 'podium.reglement', groupe: 'Jeu podium', lib: 'Mot de la mairie dans le règlement', aide: 'lots, remise des prix… (facultatif)', defaut: '', type: 'texte', max: 600 }
+];
+/* Valeur en vigueur : commune (non vide) → modèle (non vide) → défaut. */
+function reglagesCollecte(modele, commune) {
+  const v = (x) => (x === undefined || x === null) ? '' : String(x).trim();
+  const r = {};
+  SPEC_COLLECTE.forEach(s => { const c = v((commune || {})[s.cle]), m = v((modele || {})[s.cle]); r[s.cle] = c !== '' ? c : (m !== '' ? m : s.defaut); });
+  return r;
+}
+/* Modèle lu dans les lignes de l'onglet Admin (clé « modele.x » → x). */
+function modeleDepuisAdmin(lignes) {
+  const m = {};
+  (lignes || []).forEach(l => { const k = String((l || [])[0] || '').trim(); if (k.startsWith('modele.')) m[k.slice(7)] = String((l || [])[1] || '').trim(); });
+  return m;
+}
+const MODELE_C = (() => { try { return modeleDepuisAdmin(((($('Alertes : lire Admin et Communes').first().json.valueRanges || [])[0] || {}).values) || []); } catch (e) { return {}; } })();
 
 const depart = (() => { try { return $('Alertes : depart').first().json; } catch (e) { return {}; } })();
 const ESSAI = !!depart.essai, DEST_TEST = txt(depart.destinataire), SEULE = norm(depart.commune);
@@ -48,12 +78,16 @@ communes.forEach((c, k) => {
   if (!c.commune || (SEULE && norm(c.commune) !== SEULE)) return;
   const vr = (lus[k] && lus[k].valueRanges) || [];
   const params = Object.fromEntries(tableau(vr[0]).map(r => [txt(r[0]), txt(r[1])]));
+  /* Réglages en vigueur : commune → modèle commun → défaut (console, onglet Réglages Collecte). */
+  const R = reglagesCollecte(MODELE_C, params);
+  BAREME = { releve: Number(R['podium.releve']), signal: Number(R['podium.signal']), rattrapage: Number(R['podium.rattrapage']), semaine: Number(R['podium.semaine']) };
+  RAPPEL_JOURS = Number(R['alertes.rappelJours']) || 3;
   /* Alertes activées commune par commune : le réglage doit avoir été enregistré dans la console
      (Communes → Modifier → Réglages de la tournée). Absent ou 0 : aucune alerte. */
-  const seuil = Number(params['terrain.alerteMailJours'] || 0);
+  const seuil = Number(R['terrain.alerteMailJours'] || 0);
   const nomCommune = params['commune.nom'] || c.nom || c.commune;
   const appli = params['adresses.application'] || c.site || '';
-  if (!(seuil > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées (réglage terrain.alerteMailJours absent ou 0)' }); return; }
+  if (!(seuil > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées : délai à 0 (console → Réglages Collecte, pour la commune ou le modèle commun)' }); return; }
 
   /* Agents (Releveurs : A code, B nom, C actif, … J points, K email, L pseudo, M podium).
      Seuls les agents « Jeu podium » (case cochée dans la console) reçoivent un mail et figurent au classement ;
