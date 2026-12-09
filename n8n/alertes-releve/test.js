@@ -25,3 +25,12 @@ console.log('envoyés:', r.filter(x => !x.json.bilan).map(x => x.json.a + ' | ' 
 fs.writeFileSync('/tmp/mail.html', Buffer.from(Buffer.from(r[0].json.raw.replace(/-/g,'+').replace(/_/g,'/'), 'base64').toString().split('\r\n\r\n')[1].replace(/\r\n/g,''), 'base64').toString());
 r = mk(false, '');
 console.log('relance immédiate:', r.filter(x => !x.json.bilan).length, JSON.stringify(r[r.length-1].json.detail.filter(d=>d.attente)));
+/* Mail des champions : le 1er janvier, pour décembre. */
+const mkC = (essai, dest, quand) => new Function('$', '$input', '$getWorkflowStaticData', code)(
+  (n) => ({ first: () => ({ json: n === 'Alertes : depart' ? { mode: 'champions', essai, destinataire: dest, maintenant: quand } : {} }), all: () => [{ json: { commune: 'albon', nom: 'Albon', site: 'https://collecte.mairie-albon.fr/', alertes: 'mairie@x.fr' } }] }),
+  { all: () => [{ json: { valueRanges: vr } }] }, () => etat);
+let rc = mkC(false, '', '2026-12-31T23:30:00Z'.replace('2026-12-31T23:30','2027-01-01T07:00'));
+console.log('champions:', rc.filter(x => !x.json.bilan).map(x => x.json.a + ' | ' + x.json.objet + ' | rang ' + x.json.rang), JSON.stringify(rc[rc.length - 1].json.detail));
+fs.writeFileSync('/tmp/mail_ch.html', Buffer.from(Buffer.from(rc[0].json.raw.replace(/-/g,'+').replace(/_/g,'/'), 'base64').toString().split('\r\n\r\n')[1].replace(/\r\n/g,''), 'base64').toString());
+rc = mkC(false, '', '2027-01-01T07:00:00Z');
+console.log('2e passage:', rc.filter(x => !x.json.bilan).length);

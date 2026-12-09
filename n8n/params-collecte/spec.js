@@ -4,6 +4,13 @@
    Ce bloc est recopié tel quel dans : console (onglet Réglages Collecte), n8n « Params : calcul »,
    « Alertes : calcul » et « Podium : calcul ». */
 const REGLEMENT_DEFAUT = "Classement remis à zéro le 1er de chaque mois.\n+{releve} pts par point relevé (une fois par point et par jour).\n+{rattrapage} pts de plus si le point attendait depuis {seuil} jours ou plus.\n+{signal} pts par signalement confirmé (conteneur plein, dépôt sauvage).\n+{semaine} pts chaque lundi si aucun de tes points suivis n'a pris de retard la semaine passée.\nSeul ton pseudo apparaît dans le classement.";
+/* Mails modifiables (console, onglet « 🏆 Jeu & alertes ») : HTML simple avec repères, remplis par le serveur.
+   Repères communs : {prenom} {pseudo} {commune} {de_commune} {mois} {mois_passe} {bouton} {logo} {lien}. */
+const MAIL_SIGNATURE_DEFAUT = '<p style="margin:18px 0 0;padding-top:10px;border-top:1px solid #E2DED5;font-size:13px;color:#1A1F1C">{logo}<b>L’équipe Collecte</b><br>Mairie {de_commune}</p>';
+const MAIL_ALERTE_OBJET_DEFAUT = '{objet_auto}';
+const MAIL_ALERTE_DEFAUT = '<p>Bonjour {prenom},</p>\n<p>{phrase_points} C’est le moment de marquer des points !</p>\n{liste_points}\n<p style="font-size:16px"><b>{elan}</b></p>\n<h3 style="margin:22px 0 6px;font-size:16px">🏆 Classement provisoire de {mois}</h3>\n{classement}\n{bouton}\n<p>Merci pour ta tournée !</p>';
+const MAIL_CHAMPIONS_OBJET_DEFAUT = '🏆 Les champions de {mois_passe} sont connus !';
+const MAIL_CHAMPIONS_DEFAUT = '<p>Bonjour {prenom},</p>\n<p>Le classement de {mois_passe} est terminé. Bravo aux champions !</p>\n{podium}\n<p style="font-size:16px"><b>{ton_resultat}</b></p>\n<p>Nouveau mois, nouveau classement : tout le monde repart à zéro. À toi de jouer !</p>\n{bouton}';
 const SPEC_COLLECTE = [
   { cle: 'terrain.alerteMailJours', groupe: 'Alertes du matin', lib: "Mail aux agents après X jours sans relevé d'un de leurs points", aide: '0 = pas d’alerte ; 7 conseillé', defaut: '0', type: 'entier', min: 0, max: 99, unite: 'jours' },
   { cle: 'alertes.rappelJours', groupe: 'Alertes du matin', lib: 'Pas plus d’un rappel au même agent tous les', aide: 'le mail ne revient pas chaque matin', defaut: '3', type: 'entier', min: 1, max: 30, unite: 'jours' },
@@ -14,7 +21,12 @@ const SPEC_COLLECTE = [
   { cle: 'podium.seuilRattrapage', groupe: 'Jeu podium', lib: 'Délai du rattrapage si les alertes sont coupées', aide: 'sinon, c’est le délai des alertes', defaut: '7', type: 'entier', min: 1, max: 99, unite: 'jours' },
   { cle: 'podium.signal', groupe: 'Jeu podium', lib: 'Signalement', aide: 'conteneur plein ou dépôt sauvage', defaut: '25', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.semaine', groupe: 'Jeu podium', lib: 'Bonus du lundi', aide: 'aucun point suivi en retard la semaine passée', defaut: '150', type: 'entier', min: 0, max: 10000, unite: 'pts' },
-  { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 }
+  { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 },
+  { cle: 'mails.alerte.objet', groupe: 'Mails', lib: 'Mail d’alerte — objet', aide: '{objet_auto} = objet calculé (« 🏆 Saint-Martin t’attend — +150 pts à gagner »)', defaut: MAIL_ALERTE_OBJET_DEFAUT, type: 'ligne', max: 200, reperes: ['objet_auto', 'premier_point', 'nb_points', 'gain', 'prenom', 'pseudo', 'commune'] },
+  { cle: 'mails.alerte.corps', groupe: 'Mails', lib: 'Mail d’alerte du matin — texte', aide: 'envoyé à l’agent quand un de ses points attend un relevé', defaut: MAIL_ALERTE_DEFAUT, type: 'html', max: 20000, reperes: ['prenom', 'pseudo', 'phrase_points', 'liste_points', 'elan', 'mois', 'classement', 'rang', 'score', 'bouton', 'commune', 'de_commune', 'logo'] },
+  { cle: 'mails.champions.objet', groupe: 'Mails', lib: 'Mail des champions — objet', aide: 'envoyé le 1er du mois à 8 h aux joueurs', defaut: MAIL_CHAMPIONS_OBJET_DEFAUT, type: 'ligne', max: 200, reperes: ['mois_passe', 'prenom', 'pseudo', 'commune'] },
+  { cle: 'mails.champions.corps', groupe: 'Mails', lib: 'Mail des champions — texte', aide: 'podium du mois écoulé, résultat de l’agent', defaut: MAIL_CHAMPIONS_DEFAUT, type: 'html', max: 20000, reperes: ['prenom', 'pseudo', 'mois_passe', 'podium', 'ton_resultat', 'rang', 'score', 'bouton', 'commune', 'de_commune', 'logo'] },
+  { cle: 'mails.signature', groupe: 'Mails', lib: 'Signature des mails', aide: 'commune à tous ces mails ; {logo} = logo de la commune', defaut: MAIL_SIGNATURE_DEFAUT, type: 'html', max: 5000, reperes: ['logo', 'commune', 'de_commune'] }
 ];
 /* Valeur en vigueur : commune (non vide) → modèle (non vide) → défaut. */
 function reglagesCollecte(modele, commune) {
@@ -36,3 +48,15 @@ function rendreReglement(R) {
     seuil: al > 0 ? al : (Number(R['podium.seuilRattrapage']) || 7), alerte: al, rappel: R['alertes.rappelJours'] };
   return String(R['podium.reglement'] || REGLEMENT_DEFAUT).replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
 }
+/* HTML d'un mail modifiable : on retire ce qui pourrait s'exécuter, puis on remplit les repères.
+   Les valeurs sont échappées ; les blocs (liste, classement, bouton, logo…) sont du HTML préparé par le serveur. */
+function nettoyerHtml(h) {
+  return String(h || '').replace(/<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+}
+function remplirMail(modele, valeurs, blocs) {
+  const e = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return nettoyerHtml(modele).replace(/\{(\w+)\}/g, (m, k) => (blocs && k in blocs) ? blocs[k] : (valeurs && k in valeurs) ? e(valeurs[k]) : m);
+}
+function remplirTexte(modele, valeurs) { return String(modele || '').replace(/\{(\w+)\}/g, (m, k) => (valeurs && k in valeurs) ? String(valeurs[k]) : m); }

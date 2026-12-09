@@ -13,16 +13,29 @@ let RAPPEL_JOURS = 3;
    Ce bloc est recopié tel quel dans : console (onglet Réglages Collecte), n8n « Params : calcul »,
    « Alertes : calcul » et « Podium : calcul ». */
 const REGLEMENT_DEFAUT = "Classement remis à zéro le 1er de chaque mois.\n+{releve} pts par point relevé (une fois par point et par jour).\n+{rattrapage} pts de plus si le point attendait depuis {seuil} jours ou plus.\n+{signal} pts par signalement confirmé (conteneur plein, dépôt sauvage).\n+{semaine} pts chaque lundi si aucun de tes points suivis n'a pris de retard la semaine passée.\nSeul ton pseudo apparaît dans le classement.";
+/* Mails modifiables (console, onglet « 🏆 Jeu & alertes ») : HTML simple avec repères, remplis par le serveur.
+   Repères communs : {prenom} {pseudo} {commune} {de_commune} {mois} {mois_passe} {bouton} {logo} {lien}. */
+const MAIL_SIGNATURE_DEFAUT = '<p style="margin:18px 0 0;padding-top:10px;border-top:1px solid #E2DED5;font-size:13px;color:#1A1F1C">{logo}<b>L’équipe Collecte</b><br>Mairie {de_commune}</p>';
+const MAIL_ALERTE_OBJET_DEFAUT = '{objet_auto}';
+const MAIL_ALERTE_DEFAUT = '<p>Bonjour {prenom},</p>\n<p>{phrase_points} C’est le moment de marquer des points !</p>\n{liste_points}\n<p style="font-size:16px"><b>{elan}</b></p>\n<h3 style="margin:22px 0 6px;font-size:16px">🏆 Classement provisoire de {mois}</h3>\n{classement}\n{bouton}\n<p>Merci pour ta tournée !</p>';
+const MAIL_CHAMPIONS_OBJET_DEFAUT = '🏆 Les champions de {mois_passe} sont connus !';
+const MAIL_CHAMPIONS_DEFAUT = '<p>Bonjour {prenom},</p>\n<p>Le classement de {mois_passe} est terminé. Bravo aux champions !</p>\n{podium}\n<p style="font-size:16px"><b>{ton_resultat}</b></p>\n<p>Nouveau mois, nouveau classement : tout le monde repart à zéro. À toi de jouer !</p>\n{bouton}';
 const SPEC_COLLECTE = [
   { cle: 'terrain.alerteMailJours', groupe: 'Alertes du matin', lib: "Mail aux agents après X jours sans relevé d'un de leurs points", aide: '0 = pas d’alerte ; 7 conseillé', defaut: '0', type: 'entier', min: 0, max: 99, unite: 'jours' },
   { cle: 'alertes.rappelJours', groupe: 'Alertes du matin', lib: 'Pas plus d’un rappel au même agent tous les', aide: 'le mail ne revient pas chaque matin', defaut: '3', type: 'entier', min: 1, max: 30, unite: 'jours' },
+  { cle: 'terrain.vuePoints', groupe: 'Appli Collecte', lib: 'Points visibles pour un agent qui a des points suivis', aide: 'chaque agent peut avoir son propre réglage (Agents → Modifier)', defaut: 'tous', type: 'choix', choix: [['tous', 'Tous les points de la commune, les siens en premier ⭐'], ['siens', 'Seulement ses points suivis']] },
   { cle: 'podium.actif', groupe: 'Jeu podium', lib: 'Jeu podium dans l’appli Collecte', aide: 'pour les agents dont la case « Jeu podium » est cochée', defaut: 'oui', type: 'ouinon' },
   { cle: 'podium.releve', groupe: 'Jeu podium', lib: 'Point relevé', aide: 'une fois par point et par jour', defaut: '100', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.rattrapage', groupe: 'Jeu podium', lib: 'Bonus de rattrapage', aide: 'le point attendait depuis le délai d’alerte ou plus', defaut: '50', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.seuilRattrapage', groupe: 'Jeu podium', lib: 'Délai du rattrapage si les alertes sont coupées', aide: 'sinon, c’est le délai des alertes', defaut: '7', type: 'entier', min: 1, max: 99, unite: 'jours' },
   { cle: 'podium.signal', groupe: 'Jeu podium', lib: 'Signalement', aide: 'conteneur plein ou dépôt sauvage', defaut: '25', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.semaine', groupe: 'Jeu podium', lib: 'Bonus du lundi', aide: 'aucun point suivi en retard la semaine passée', defaut: '150', type: 'entier', min: 0, max: 10000, unite: 'pts' },
-  { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 }
+  { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 },
+  { cle: 'mails.alerte.objet', groupe: 'Mails', lib: 'Mail d’alerte — objet', aide: '{objet_auto} = objet calculé (« 🏆 Saint-Martin t’attend — +150 pts à gagner »)', defaut: MAIL_ALERTE_OBJET_DEFAUT, type: 'ligne', max: 200, reperes: ['objet_auto', 'premier_point', 'nb_points', 'gain', 'prenom', 'pseudo', 'commune'] },
+  { cle: 'mails.alerte.corps', groupe: 'Mails', lib: 'Mail d’alerte du matin — texte', aide: 'envoyé à l’agent quand un de ses points attend un relevé', defaut: MAIL_ALERTE_DEFAUT, type: 'html', max: 20000, reperes: ['prenom', 'pseudo', 'phrase_points', 'liste_points', 'elan', 'mois', 'classement', 'rang', 'score', 'bouton', 'commune', 'de_commune', 'logo'] },
+  { cle: 'mails.champions.objet', groupe: 'Mails', lib: 'Mail des champions — objet', aide: 'envoyé le 1er du mois à 8 h aux joueurs', defaut: MAIL_CHAMPIONS_OBJET_DEFAUT, type: 'ligne', max: 200, reperes: ['mois_passe', 'prenom', 'pseudo', 'commune'] },
+  { cle: 'mails.champions.corps', groupe: 'Mails', lib: 'Mail des champions — texte', aide: 'podium du mois écoulé, résultat de l’agent', defaut: MAIL_CHAMPIONS_DEFAUT, type: 'html', max: 20000, reperes: ['prenom', 'pseudo', 'mois_passe', 'podium', 'ton_resultat', 'rang', 'score', 'bouton', 'commune', 'de_commune', 'logo'] },
+  { cle: 'mails.signature', groupe: 'Mails', lib: 'Signature des mails', aide: 'commune à tous ces mails ; {logo} = logo de la commune', defaut: MAIL_SIGNATURE_DEFAUT, type: 'html', max: 5000, reperes: ['logo', 'commune', 'de_commune'] }
 ];
 /* Valeur en vigueur : commune (non vide) → modèle (non vide) → défaut. */
 function reglagesCollecte(modele, commune) {
@@ -44,9 +57,22 @@ function rendreReglement(R) {
     seuil: al > 0 ? al : (Number(R['podium.seuilRattrapage']) || 7), alerte: al, rappel: R['alertes.rappelJours'] };
   return String(R['podium.reglement'] || REGLEMENT_DEFAUT).replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
 }
+/* HTML d'un mail modifiable : on retire ce qui pourrait s'exécuter, puis on remplit les repères.
+   Les valeurs sont échappées ; les blocs (liste, classement, bouton, logo…) sont du HTML préparé par le serveur. */
+function nettoyerHtml(h) {
+  return String(h || '').replace(/<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+}
+function remplirMail(modele, valeurs, blocs) {
+  const e = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return nettoyerHtml(modele).replace(/\{(\w+)\}/g, (m, k) => (blocs && k in blocs) ? blocs[k] : (valeurs && k in valeurs) ? e(valeurs[k]) : m);
+}
+function remplirTexte(modele, valeurs) { return String(modele || '').replace(/\{(\w+)\}/g, (m, k) => (valeurs && k in valeurs) ? String(valeurs[k]) : m); }
 const MODELE_C = (() => { try { return modeleDepuisAdmin(((($('Alertes : lire Admin et Communes').first().json.valueRanges || [])[0] || {}).values) || []); } catch (e) { return {}; } })();
 
 const depart = (() => { try { return $('Alertes : depart').first().json; } catch (e) { return {}; } })();
+const MODE = depart.mode === 'champions' ? 'champions' : 'alertes';
 const ESSAI = !!depart.essai, DEST_TEST = txt(depart.destinataire), SEULE = norm(depart.commune);
 const maintenant = depart.maintenant ? new Date(depart.maintenant) : new Date();
 const etat = $getWorkflowStaticData('global');
@@ -95,7 +121,10 @@ communes.forEach((c, k) => {
   const seuil = Number(R['terrain.alerteMailJours'] || 0);
   const nomCommune = params['commune.nom'] || c.nom || c.commune;
   const appli = params['adresses.application'] || c.site || '';
-  if (!(seuil > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées : délai à 0 (console → Réglages Collecte, pour la commune ou le modèle commun)' }); return; }
+  if (MODE === 'alertes' && !(seuil > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées : délai à 0 (console → Jeu & alertes, pour la commune ou le modèle commun)' }); return; }
+  if (MODE === 'champions' && R['podium.actif'] === 'non') { bilan.push({ commune: c.commune, motif: 'jeu podium coupé pour cette commune' }); return; }
+  /* Délai du bonus de rattrapage : celui des alertes, ou le réglage dédié quand les alertes sont coupées. */
+  const seuilR = seuil > 0 ? seuil : (Number(R['podium.seuilRattrapage']) || 7);
 
   /* Agents (Releveurs : A code, B nom, C actif, … J points, K email, L pseudo, M podium).
      Seuls les agents « Jeu podium » (case cochée dans la console) reçoivent un mail et figurent au classement ;
@@ -129,32 +158,35 @@ communes.forEach((c, k) => {
   const parSite = {}; liste.forEach(o => { (parSite[o.site] = parSite[o.site] || []).push(o.t); });
   const retardA = (site, t) => { const l = parSite[site] || []; let d = null; for (const x of l) { if (x <= t) d = x; else break; } return d === null ? Infinity : Math.floor((t - d) / JOUR); };
 
-  /* Score du mois en cours. */
-  const mois = moisParis(maintenant), score = {}, deja = new Set();
-  agents.forEach(a => { score[a.code] = 0; });
-  liste.forEach((o, i) => {
-    if (moisParis(o.t) !== mois || !(o.qui in score)) return;
-    const cle = o.qui + '|' + o.site + '|' + jourParis(o.t);
-    if (deja.has(cle)) return; deja.add(cle);
-    score[o.qui] += BAREME.releve;
-    if (o.signal) score[o.qui] += BAREME.signal;
-    const avant = retardA(o.site, o.t - 1);
-    if (avant !== Infinity && avant >= seuil) score[o.qui] += BAREME.rattrapage;
-  });
-  /* Bonus « tournée à jour » : chaque lundi du mois, pour la semaine écoulée sans aucun point suivi en retard. */
-  const debutMois = new Date(mois + '-01T12:00:00');
-  for (let d = new Date(debutMois); d <= maintenant; d = new Date(d.getTime() + JOUR)) {
-    if (d.getDay() !== 1) continue;
-    agents.forEach(a => {
-      if (!a.points.length) return;
-      let ok = true;
-      for (let j = 1; j <= 7 && ok; j++) { const t = d.getTime() - j * JOUR; a.points.forEach(p => { if (points[p] && retardA(p, t) >= seuil) ok = false; }); }
-      if (ok) score[a.code] += BAREME.semaine;
+  /* Score d'un mois (jusqu'à « fin ») : relevés, signalements, rattrapages, bonus du lundi. */
+  function classer(moisX, fin) {
+    const score = {}, deja = new Set();
+    agents.forEach(a => { score[a.code] = 0; });
+    liste.forEach(o => {
+      if (o.t > fin || moisParis(o.t) !== moisX || !(o.qui in score)) return;
+      const cle = o.qui + '|' + o.site + '|' + jourParis(o.t);
+      if (deja.has(cle)) return; deja.add(cle);
+      score[o.qui] += BAREME.releve;
+      if (o.signal) score[o.qui] += BAREME.signal;
+      const avant = retardA(o.site, o.t - 1);
+      if (avant !== Infinity && avant >= seuilR) score[o.qui] += BAREME.rattrapage;
     });
+    for (let d = new Date(moisX + '-01T12:00:00Z'); d.getTime() <= fin && moisParis(d) === moisX; d = new Date(d.getTime() + JOUR)) {
+      if (d.getUTCDay() !== 1) continue;
+      agents.forEach(a => {
+        if (!a.points.length) return;
+        let ok = true;
+        for (let j = 1; j <= 7 && ok; j++) { const t = d.getTime() - j * JOUR; a.points.forEach(p => { if (points[p] && retardA(p, t) >= seuilR) ok = false; }); }
+        if (ok) score[a.code] += BAREME.semaine;
+      });
+    }
+    const cl = agents.filter(a => score[a.code] > 0 || a.points.length).map(a => ({ code: a.code, pseudo: a.pseudo, score: score[a.code] }))
+      .sort((a, b) => b.score - a.score || a.pseudo.localeCompare(b.pseudo, 'fr'));
+    cl.forEach((x, i) => { x.rang = i > 0 && cl[i - 1].score === x.score ? cl[i - 1].rang : i + 1; });
+    return cl;
   }
-  const classement = agents.filter(a => score[a.code] > 0 || a.points.length).map(a => ({ code: a.code, pseudo: a.pseudo, score: score[a.code] }))
-    .sort((a, b) => b.score - a.score || a.pseudo.localeCompare(b.pseudo, 'fr'));
-  classement.forEach((x, i) => { x.rang = i > 0 && classement[i - 1].score === x.score ? classement[i - 1].rang : i + 1; });
+  const mois = moisParis(maintenant);
+  const classement = classer(mois, maintenant.getTime());
 
   /* Points en retard aujourd'hui. */
   const retards = Object.values(points).map(p => ({ ...p, jours: dernier[p.code] ? Math.floor((maintenant - dernier[p.code]) / JOUR) : null }))
@@ -168,6 +200,43 @@ communes.forEach((c, k) => {
   const bouton = appli ? `<p style="margin:22px 0"><a href="${esc(appli)}" style="display:inline-block;background:#E8B000;color:#1A1F1C;padding:13px 22px;border-radius:10px;font-weight:700;text-decoration:none">♻️ Ouvrir l'appli Collecte</a></p>` : '';
   const pied = `<p style="color:#6b6b6b;font-size:13px;margin-top:26px">Collecte — ${esc(nomCommune)}. Règlement : ${esc(rendreReglement(R)).replace(/\n/g, ' ')}</p>`;
   const cadre = (corps) => `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;color:#1A1F1C;max-width:560px;margin:auto;padding:8px 4px;line-height:1.45">${corps}</div>`;
+  /* Mails modifiables : repères communs, logo de la commune (publié avec son appli) et signature. */
+  const deCommune = /^[aeiouyhâéèêîôû]/i.test(nomCommune) ? "d'" + nomCommune : 'de ' + nomCommune;
+  const dPrec = new Date(mois + '-01T12:00:00Z'); dPrec.setUTCDate(0);
+  const moisPrec = moisParis(dPrec), nomMoisPrec = dPrec.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+  const logoUrl = appli ? appli.replace(/\/+$/, '') + '/' + (params['commune.logo'] || 'logo.png').replace(/^\/+/, '') : '';
+  const VALS = { commune: nomCommune, de_commune: deCommune, mois: nomMois, mois_passe: nomMoisPrec, lien: appli };
+  const BLOCS = { logo: logoUrl ? `<img src="${esc(logoUrl)}" width="64" alt="${esc(nomCommune)}" style="width:64px;height:auto;display:block;margin:0 0 6px;border-radius:6px">` : '', bouton };
+  const signature = remplirMail(R['mails.signature'], VALS, BLOCS);
+  const medailleC = (r) => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r + 'ᵉ';
+
+  /* Le 1er du mois (ou essai depuis la console) : mail des champions du mois écoulé à chaque joueur. */
+  if (MODE === 'champions') {
+    const finPrec = new Date(mois + '-01T00:00:00+01:00').getTime() - 1;
+    const clP = classer(moisPrec, finPrec), haut = clP.filter(x => x.score > 0);
+    if (!haut.length) { bilan.push({ commune: c.commune, motif: 'aucun point marqué en ' + nomMoisPrec + ' : pas de mail des champions' }); return; }
+    etat.champions = etat.champions || {};
+    const podiumHtml = '<table style="border-collapse:collapse;width:100%;max-width:420px;font-size:16px;margin:8px 0">'
+      + haut.slice(0, 3).map(x => `<tr><td style="padding:8px;font-size:26px;width:44px">${medailleC(x.rang)}</td><td style="padding:8px;font-weight:700">${esc(x.pseudo)}</td><td style="padding:8px;text-align:right;font-size:20px;font-weight:700;white-space:nowrap">${fmt(x.score)} pts</td></tr>`).join('') + '</table>';
+    agents.forEach(a => {
+      if (!a.email) { bilan.push({ commune: c.commune, agent: a.nom || a.code, motif: 'pas d’e-mail' }); return; }
+      const cle = c.commune + '|' + a.code;
+      if (!ESSAI && etat.champions[cle] === moisPrec) { bilan.push({ commune: c.commune, agent: a.nom || a.code, attente: 'déjà envoyé pour ' + nomMoisPrec }); return; }
+      const moi = clP.find(x => x.code === a.code) || { score: 0, rang: clP.length + 1 };
+      const ton = moi.score > 0 && moi.rang === 1 ? `Tu remportes le classement de ${nomMoisPrec} avec ${fmt(moi.score)} pts ! 🎉`
+        : moi.score > 0 && moi.rang <= 3 ? `Tu montes sur le podium : ${medailleC(moi.rang)} avec ${fmt(moi.score)} pts ! 🎉`
+        : moi.score > 0 ? `Tu termines ${moi.rang}ᵉ avec ${fmt(moi.score)} pts. Merci pour ta participation !`
+        : `Pas de points en ${nomMoisPrec} : ce mois-ci, chaque relevé compte (+${fmt(BAREME.releve)} pts) !`;
+      const v = Object.assign({}, VALS, { prenom: a.nom || a.pseudo, pseudo: a.pseudo, rang: moi.score > 0 ? moi.rang : '', score: fmt(moi.score), ton_resultat: ton });
+      const html = cadre(remplirMail(R['mails.champions.corps'], v, Object.assign({}, BLOCS, { podium: podiumHtml })) + signature + pied);
+      const objet = remplirTexte(R['mails.champions.objet'], v).replace(/\s+/g, ' ').trim() || '🏆 Les champions de ' + nomMoisPrec;
+      const vers = DEST_TEST || a.email;
+      const o2 = (DEST_TEST && vers !== a.email ? '[Test → ' + a.email + '] ' : '') + objet;
+      sorties.push({ envoyer: !ESSAI || !!DEST_TEST, a: vers, objet: o2, raw: mime(vers, o2, html), cle, champions: moisPrec, agent: a.nom || a.code, pseudo: a.pseudo, rang: moi.rang, score: moi.score, commune: c.commune });
+    });
+    bilan.push({ commune: c.commune, champions: nomMoisPrec, podium: haut.slice(0, 3).map(x => x.rang + '. ' + x.pseudo + ' ' + x.score) });
+    return;
+  }
 
   function envoyer(cle, a, objet, html, info) {
     const prec = etat.alertesReleve[cle];
@@ -193,11 +262,11 @@ communes.forEach((c, k) => {
     else { const ecart = devant.score - moi.score + 1; elan = gain >= ecart ? `Avec ${siens.length > 1 ? 'ces points' : 'ce point'} (+${fmt(gain)} pts), tu passes devant ${esc(devant.pseudo)} et tu prends la ${medaille(devant.rang)} place !` : `Plus que ${fmt(ecart)} pts pour passer devant ${esc(devant.pseudo)} : ${siens.length > 1 ? 'ces points t’en rapportent' : 'ce point t’en rapporte'} déjà ${fmt(gain)}.`; }
     const liste = siens.map(p => `<li style="margin:4px 0"><b>${esc(p.nom)}</b> — ${p.jours === null ? 'pas encore de relevé' : 'sans relevé depuis ' + p.jours + ' jours'} · <b style="color:#1F6B3A">+${BAREME.releve + BAREME.rattrapage} pts</b></li>`).join('');
     const premier = siens[0].nom.replace(/^Îlot\s+/i, '');
-    const objet = siens.length > 1 ? `🏆 ${siens.length} points t'attendent — jusqu'à +${fmt(gain)} pts` : `🏆 ${premier} t'attend — +${fmt(gain)} pts à gagner`;
-    const html = cadre(`<p>Bonjour ${esc(a.nom || a.pseudo)},</p>`
-      + `<p>${siens.length > 1 ? 'Ces points attendent' : 'Ce point attend'} un relevé : c'est le moment de marquer des points !</p><ul style="padding-left:20px">${liste}</ul>`
-      + `<p style="font-size:16px"><b>${elan}</b></p>`
-      + `<h3 style="margin:22px 0 6px;font-size:16px">🏆 Classement provisoire de ${nomMois}</h3>${tableauHtml(a.code)}${bouton}<p>Merci pour ta tournée !<br>L'équipe Collecte de la mairie ${esc(/^[aeiouyhâéèêîôû]/i.test(nomCommune) ? "d'" + nomCommune : 'de ' + nomCommune)}</p>${pied}`);
+    const objetAuto = siens.length > 1 ? `🏆 ${siens.length} points t'attendent — jusqu'à +${fmt(gain)} pts` : `🏆 ${premier} t'attend — +${fmt(gain)} pts à gagner`;
+    const v = Object.assign({}, VALS, { prenom: a.nom || a.pseudo, pseudo: a.pseudo, rang: moi.rang, score: fmt(moi.score), objet_auto: objetAuto, premier_point: premier, nb_points: siens.length, gain: fmt(gain),
+      phrase_points: siens.length > 1 ? 'Ces points attendent un relevé.' : 'Ce point attend un relevé.' });
+    const objet = remplirTexte(R['mails.alerte.objet'], v).replace(/\s+/g, ' ').trim() || objetAuto;
+    const html = cadre(remplirMail(R['mails.alerte.corps'], v, Object.assign({}, BLOCS, { liste_points: `<ul style="padding-left:20px">${liste}</ul>`, elan, classement: tableauHtml(a.code) })) + signature + pied);
     envoyer(cle, a.email, objet, html, { agent: a.nom || a.code, pseudo: a.pseudo, rang: moi.rang, score: moi.score, points: siens.map(p => p.code) });
   });
 
@@ -210,13 +279,13 @@ communes.forEach((c, k) => {
     const html = cadre(`<p>Bonjour,</p><p>${orphelins.length > 1 ? 'Ces points n’ont' : 'Ce point n’a'} pas été relevé${orphelins.length > 1 ? 's' : ''} depuis ${seuil} jours ou plus, et aucun agent ne ${orphelins.length > 1 ? 'les' : 'le'} suit :</p>`
       + `<ul style="padding-left:20px">${orphelins.map(p => `<li><b>${esc(p.nom)}</b> — ${p.jours === null ? 'pas encore de relevé' : p.jours + ' jours'}</li>`).join('')}</ul>`
       + `<p>Pour qu'un agent soit prévenu directement : console → Agents → Modifier → <b>Points suivis</b>.</p>`
-      + `<h3 style="margin:22px 0 6px;font-size:16px">🏆 Classement provisoire de ${nomMois}</h3>${tableauHtml('')}${pied}`);
+      + `<h3 style="margin:22px 0 6px;font-size:16px">🏆 Classement provisoire de ${nomMois}</h3>${tableauHtml('')}${signature}${pied}`);
     envoyer(cleM, c.alertes, `Collecte ${nomCommune} : ${orphelins.length} point${orphelins.length > 1 ? 's' : ''} sans relevé ni agent`, html, { agent: 'mairie', points: orphelins.map(p => p.code) });
   }
   bilan.push({ commune: c.commune, seuil, enRetard: retards.map(p => p.code + (p.jours === null ? '' : ' (' + p.jours + ' j)')), classement: classement.slice(0, 5).map(x => x.rang + '. ' + x.pseudo + ' ' + x.score), colonnes: { site: oSite, horodatage: oTs, releveur: oRel, signaux: oSig } });
 });
 
 /* Mémoriser les envois réels (pas en essai sans destinataire). */
-sorties.forEach(s => { if (s.envoyer && !DEST_TEST && !ESSAI) etat.alertesReleve[s.cle] = maintenant.toISOString(); });
+sorties.forEach(s => { if (s.envoyer && !DEST_TEST && !ESSAI) { if (s.champions) { etat.champions = etat.champions || {}; etat.champions[s.cle] = s.champions; } else etat.alertesReleve[s.cle] = maintenant.toISOString(); } });
 return sorties.filter(s => s.envoyer).map(s => ({ json: s }))
   .concat([{ json: { bilan: true, essai: ESSAI, destinataire: DEST_TEST || '', mails: sorties.map(s => ({ a: s.a, objet: s.objet, agent: s.agent, envoye: s.envoyer })), detail: bilan } }]);

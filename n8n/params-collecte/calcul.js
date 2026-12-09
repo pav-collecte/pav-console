@@ -23,10 +23,11 @@ let n = cible.length;
 const erreurs = [];
 SPEC_COLLECTE.forEach(s => {
   if (!(s.cle in vals)) return;
-  let v = s.type === 'texte' ? txt(vals[s.cle]).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]+/g, ' ') : txt(vals[s.cle]).replace(/[\u0000-\u001f]+/g, ' ');
+  let v = (s.type === 'texte' || s.type === 'html') ? txt(vals[s.cle]).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]+/g, ' ') : txt(vals[s.cle]).replace(/[\u0000-\u001f]+/g, ' ');
   if (v !== '') {
     if (s.type === 'entier') { if (!/^\d+$/.test(v) || Number(v) < s.min || Number(v) > s.max) erreurs.push(s.lib + ' : un nombre entre ' + s.min + ' et ' + s.max); else v = String(Number(v)); }
     else if (s.type === 'ouinon') { v = v.toLowerCase(); if (!['oui', 'non'].includes(v)) erreurs.push(s.lib + ' : oui ou non'); }
+    else if (s.type === 'html' || s.type === 'ligne') { if (v.length > s.max) erreurs.push(s.lib + ' : ' + s.max + ' caractères au plus'); if (s.type === 'html') v = nettoyerHtml(v); else v = v.replace(/\n+/g, ' '); }
     else if (s.type === 'choix') { if (!s.choix.some(c => c[0] === v)) erreurs.push(s.lib + ' : choix inconnu'); }
     else if (v.length > s.max) erreurs.push(s.lib + ' : ' + s.max + ' caractères au plus');
   }
