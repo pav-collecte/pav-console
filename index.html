@@ -2443,12 +2443,33 @@
       lancer(e);
     });
   }
+  /* Points visibles dans l'appli, tel que l'agent les a réellement : son réglage, sinon celui de la
+     commune (lui-même hérité du modèle commun). Même règle que le serveur (nœud « Reponse role »). */
+  var VUE_COM = {};
+  function vueCommune(com) {
+    if (VUE_COM[com]) return Promise.resolve(VUE_COM[com]);
+    return api("collecte-params", { commune: com }).then(function (j) {
+      var propre = (j.communeVals || {})["terrain.vuePoints"] || "";
+      VUE_COM[com] = { v: (j.effectif || {})["terrain.vuePoints"] || "tous", source: propre ? (j.nom || com) : "modèle commun" };
+      return VUE_COM[com];
+    }).catch(function () { return { v: "tous", source: "?" }; });
+  }
+  function texteVue(ag, com, ptsAg) {
+    var c = VUE_COM[com] || { v: "tous", source: "commune" }, nomC = (LISTE_COMMUNES.filter(function (x) { return x.commune === com; })[0] || {}).nom || com;
+    var src = c.source === "modèle commun" ? "modèle commun" : nomC;
+    if (ag.vue === "siens") return ptsAg.length ? "📱 ne voit que ses points (réglage de l’agent)" : "📱 voit tous les points (réglé « ses points », mais aucun point suivi)";
+    if (ag.vue === "tous") return "📱 voit tous les points (réglage de l’agent)";
+    if (c.v === "siens" && ag.admin) return "📱 voit tous les points (administrateur terrain ; « ses points » hérité de " + src + " ne s’applique pas)";
+    if (c.v === "siens" && !ptsAg.length) return "📱 voit tous les points (aucun point suivi ; « ses points » hérité de " + src + ")";
+    return c.v === "siens" ? "📱 ne voit que ses points (hérité de " + src + ")" : "📱 voit tous les points (hérité de " + src + ")";
+  }
   function listerAgents() {
     var box = $("liste-agents"), com = $("commune-agent").value;
     if (!com) { box.textContent = "—"; return; }
     if (estBrouillon(com)) return listerAgentsBrouillon(com);
     box.textContent = "Chargement…"; cacher("msg-agents");
     pointsCommune(com).then(function (pts) { pts.forEach(function (p) { NOMS_PTS[p.code] = String(p.nom || p.code).replace(/^Îlot\s+/i, ""); }); })
+    .then(function () { return vueCommune(com); })
     .then(function () { return api("agents", { commune: com }); }).then(function (j) {
       box.innerHTML = "";
       if (!j.agents.length) { box.textContent = "Aucun agent pour l'instant."; return; }
@@ -2488,7 +2509,7 @@
         /* E-mail de l'agent (envoi des accès, alertes « sans relevé ») et points qu'il suit. */
         var ptsAg = String(ag.points || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
         var info = document.createElement("span"); info.className = "petit"; info.style.cssText = "display:block;margin-top:2px";
-        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi") + " · " + (ag.podium === "oui" ? "🏆 joue au podium" : "pas de podium ni d’alerte") + (ag.vue === "siens" ? " · 📱 ne voit que ses points" : ag.vue === "tous" ? " · 📱 voit tous les points" : "");
+        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi") + " · " + (ag.podium === "oui" ? "🏆 joue au podium" : "pas de podium ni d’alerte") + " · " + texteVue(ag, com, ptsAg);
         t.appendChild(info);
         var m = document.createElement("button"); m.type = "button"; m.className = "second"; m.textContent = "Modifier";
         m.style.cssText = "padding:6px 10px;font-size:13px";
@@ -3178,6 +3199,7 @@
     if (!Object.keys(ch).length) { msg("msg-rg", "Rien n’a changé.", "info"); return; }
     bt.disabled = true; msg("msg-rg", "Enregistrement…");
     api("collecte-params-ecrire", { commune: $("rg-portee").value, valeurs: ch }).then(function () {
+      VUE_COM = {};
       return rgCharger().then(function () { msg("msg-rg", "✓ Enregistré (" + Object.keys(ch).length + " réglage" + (Object.keys(ch).length > 1 ? "s" : "") + ").", "ok"); });
     }).catch(function (er) { msg("msg-rg", er.message, "ko"); }).then(function () { bt.disabled = false; });
   });
