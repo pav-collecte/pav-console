@@ -171,10 +171,14 @@ communes.forEach((c, k) => {
 
   /* Observations : site, horodatage, releveur, signaux confirmés par l'analyse. */
   const obs = objets(tableau(vr[3]));
-  const oSite = col(obs.cols, /^site_code$/, /^site$/, /site/), oTs = col(obs.cols, /^horodatage$/, /^ts$/, /horodatage|date/), oRel = col(obs.cols, /^releveur$/, /releveur|code_agent|agent_code/);
+  const oSite = col(obs.cols, /^site_code$/, /^site$/, /site/), oTs = col(obs.cols, /^horodatage$/, /^ts$/, /horodatage|date/), oRel = col(obs.cols, /^releveur_code$/, /^releveur$/, /releveur|code_agent|agent_code/);
   const oSig = obs.cols.filter(x => /plein|depot/.test(x) && !/agent/.test(x));
   const liste = obs.lignes.map(l => ({ site: txt(l[oSite]).toUpperCase(), t: Date.parse(l[oTs]), qui: txt(l[oRel]).toUpperCase(), signal: oSig.some(s => vrai(l[s])) }))
     .filter(o => o.site && isFinite(o.t) && o.t <= maintenant.getTime()).sort((a, b) => a.t - b.t);
+  /* Auteur d'un relevé : code de l'agent (releveur_code) ou, pour les plus anciens, son nom (releveur). */
+  { const tous = tableau(vr[1]).slice(1).map(r => ({ code: txt(r[0]).toUpperCase(), nom: txt(r[1]) })).filter(a => a.code), codes = new Set(tous.map(a => a.code)), parNom = {};
+    tous.forEach(a => { const k = norm(a.nom); if (k) parNom[k] = k in parNom ? null : a.code; });
+    liste.forEach(o => { if (!codes.has(o.qui)) { const c = parNom[norm(o.qui)]; if (c) o.qui = c; } }); }
   const dernier = {}; liste.forEach(o => { dernier[o.site] = o.t; });
 
   /* Retard d'un point à un instant donné (jours depuis le dernier relevé avant cet instant). */

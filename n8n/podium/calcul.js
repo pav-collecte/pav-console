@@ -80,7 +80,7 @@ function pseudoDe(code) { let h = 0; for (const ch of code) h = (h * 31 + ch.cha
 /* Agents : A code, B nom, C actif, … J points, K email, L pseudo, M podium (oui = participe). Ligne de la feuille = indice + 1. */
 const lignesR = tableau(vr[1]);
 const agents = lignesR.slice(1).map((r, i) => ({
-  ligne: i + 2, code: txt(r[0]).toUpperCase(), actif: norm(r[2]) !== 'non',
+  ligne: i + 2, code: txt(r[0]).toUpperCase(), nom: txt(r[1]), actif: norm(r[2]) !== 'non',
   points: txt(r[9]).toUpperCase().split(/[,;\s]+/).filter(Boolean), pseudoPerso: txt(r[11]), joue: ['oui', 'true', '1', 'x', 'vrai'].includes(norm(r[12]))
 })).filter(a => a.code && !/^code/i.test(a.code));
 agents.forEach(a => { a.pseudo = a.pseudoPerso || pseudoDe(a.code); });
@@ -114,10 +114,14 @@ ref.lignes.forEach(l => {
   points.add(c);
 });
 const obs = objets(tableau(vr[3]));
-const oSite = col(obs.cols, /^site_code$/, /^site$/, /site/), oTs = col(obs.cols, /^horodatage$/, /^ts$/, /horodatage|date/), oRel = col(obs.cols, /^releveur$/, /releveur|code_agent|agent_code/);
+const oSite = col(obs.cols, /^site_code$/, /^site$/, /site/), oTs = col(obs.cols, /^horodatage$/, /^ts$/, /horodatage|date/), oRel = col(obs.cols, /^releveur_code$/, /^releveur$/, /releveur|code_agent|agent_code/);
 const oSig = obs.cols.filter(x => /plein|depot/.test(x) && !/agent/.test(x));
 const liste = obs.lignes.map(l => ({ site: txt(l[oSite]).toUpperCase(), t: Date.parse(l[oTs]), qui: txt(l[oRel]).toUpperCase(), signal: oSig.some(s => vrai(l[s])) }))
   .filter(o => o.site && isFinite(o.t) && o.t <= maintenant.getTime()).sort((a, b) => a.t - b.t);
+/* L'auteur d'un relevé est le code de l'agent (colonne releveur_code) ou, pour les relevés plus anciens, son nom (colonne releveur). */
+{ const codes = new Set(agents.map(a => a.code)), parNom = {};
+  agents.forEach(a => { const k = norm(a.nom); if (k) parNom[k] = k in parNom ? null : a.code; });
+  liste.forEach(o => { if (!codes.has(o.qui)) { const c = parNom[norm(o.qui)]; if (c) o.qui = c; } }); }
 const parSite = {}; liste.forEach(o => { (parSite[o.site] = parSite[o.site] || []).push(o.t); });
 const retardA = (site, t) => { const l = parSite[site] || []; let d = null; for (const x of l) { if (x <= t) d = x; else break; } return d === null ? Infinity : Math.floor((t - d) / JOUR); };
 
