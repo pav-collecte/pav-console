@@ -27,6 +27,7 @@ SPEC_COLLECTE.forEach(s => {
   if (v !== '') {
     if (s.type === 'entier') { if (!/^\d+$/.test(v) || Number(v) < s.min || Number(v) > s.max) erreurs.push(s.lib + ' : un nombre entre ' + s.min + ' et ' + s.max); else v = String(Number(v)); }
     else if (s.type === 'ouinon') { v = v.toLowerCase(); if (!['oui', 'non'].includes(v)) erreurs.push(s.lib + ' : oui ou non'); }
+    else if (s.type === 'choix') { if (!s.choix.some(c => c[0] === v)) erreurs.push(s.lib + ' : choix inconnu'); }
     else if (v.length > s.max) erreurs.push(s.lib + ' : ' + s.max + ' caractères au plus');
   }
   const cle = MODELE ? 'modele.' + s.cle : s.cle;

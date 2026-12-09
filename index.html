@@ -2488,7 +2488,7 @@
         /* E-mail de l'agent (envoi des accès, alertes « sans relevé ») et points qu'il suit. */
         var ptsAg = String(ag.points || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
         var info = document.createElement("span"); info.className = "petit"; info.style.cssText = "display:block;margin-top:2px";
-        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi") + " · " + (ag.podium === "oui" ? "🏆 joue au podium" : "pas de podium ni d’alerte");
+        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi") + " · " + (ag.podium === "oui" ? "🏆 joue au podium" : "pas de podium ni d’alerte") + (ag.vue === "siens" ? " · 📱 ne voit que ses points" : ag.vue === "tous" ? " · 📱 voit tous les points" : "");
         t.appendChild(info);
         var m = document.createElement("button"); m.type = "button"; m.className = "second"; m.textContent = "Modifier";
         m.style.cssText = "padding:6px 10px;font-size:13px";
@@ -2582,6 +2582,7 @@
           + '<label><b>E-mail</b> <span class="petit">— pour envoyer ses accès et le prévenir quand un de ses points n’a pas été relevé</span></label><input type="email" class="ag-email" inputmode="email" placeholder="prenom.nom@mairie-…">'
           + SEC("♻️ Collecte PAV")
           + '<label ' + CK + '><input type="checkbox" class="ag-podium" ' + IN + '> 🏆 Jeu podium : participe au classement du mois (pseudo dans l’appli) et reçoit les mails « point sans relevé ». Sans la coche : ni podium, ni mail.</label>'
+          + '<label style="font-size:13px;margin:6px 0 2px;display:block"><b>📱 Points visibles dans l’appli</b></label><select class="ag-vue" style="margin:0 0 8px"><option value="">Hériter du réglage de la commune (onglet 🏆 Jeu &amp; alertes)</option><option value="tous">Tous les points de la commune, les siens en premier ⭐</option><option value="siens">Seulement ses points suivis</option></select>'
           + '<div style="font-size:13px;margin:4px 0 2px"><b>Points suivis</b> <span class="petit">— s’il joue au podium, il reçoit un mail si l’un d’eux reste sans relevé au-delà du délai réglé pour la commune (Communes → Modifier → Réglages de la tournée) ; sinon, c’est la mairie qui est prévenue</span></div>'
           + '<div class="ag-pts" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px"></div>'
           + '<input type="text" class="ag-pt-q" placeholder="Rechercher un point à ajouter (nom ou code)…" style="margin-bottom:8px">'
@@ -2612,7 +2613,7 @@
             .map(function (p) { return { v: p.code, lib: p.nom || p.code, sous: p.code }; });
         }, function (x) { choisis.push(x.v); qp.value = ""; dessinerPts(); });
         var valPts = function () { return choisis.join(","); };
-        ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin; ed.querySelector(".ag-podium").checked = ag.podium === "oui";
+        ed.querySelector(".ag-actif").checked = !inactif; ed.querySelector(".ag-admin").checked = !!ag.admin; ed.querySelector(".ag-podium").checked = ag.podium === "oui"; ed.querySelector(".ag-vue").value = ag.vue || "";
         var ckAcc = ed.querySelector(".ag-ag-acces"), ckAdm = ed.querySelector(".ag-ag-admin");
         ckAcc.checked = ag.agenda === "oui" || ag.agenda === "admin"; ckAdm.checked = ag.agenda === "admin";
         var majAg = function () { if (!ckAcc.checked) ckAdm.checked = false; ed.querySelector(".ag-ag-admin-l").style.opacity = ckAcc.checked ? "" : ".5"; };
@@ -2639,7 +2640,7 @@
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
             actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
-            agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non"
+            agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non", vue: ed.querySelector(".ag-vue").value
           }).then(function (r) {
             var agv = valAg(), sav = valSa();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
@@ -3076,18 +3077,25 @@
     if (RG.communeVals) return { v: s.defaut, d: "défaut" };
     return { v: s.defaut, d: "défaut" };
   }
-  function rgAff(s, v) { return s.type === "ouinon" ? (v === "non" ? "non" : "oui") : (v === "" ? "(vide)" : v + (s.unite ? " " + s.unite : "")); }
+  function rgAff(s, v) {
+    if (s.type === "choix") { var c = (s.choix || []).filter(function (x) { return x[0] === v; })[0]; return c ? c[1] : v; }
+    return s.type === "ouinon" ? (v === "non" ? "non" : "oui") : (v === "" ? "(vide)" : v + (s.unite ? " " + s.unite : ""));
+  }
   function rgDessiner() {
     var box = $("rg-form"), propre = RG.communeVals ? RG.communeVals : RG.modele || {}, grp = "";
     box.innerHTML = "";
     RG.spec.forEach(function (s) {
-      if (s.groupe !== grp) { grp = s.groupe; var h = document.createElement("h3"); h.style.cssText = "margin:14px 0 4px;font-size:15px;color:var(--texte,#222)"; h.textContent = (grp === "Jeu podium" ? "🏆 " : grp === "Règlement" ? "📜 " : "🔔 ") + grp; box.appendChild(h); }
+      if (s.groupe !== grp) { grp = s.groupe; var h = document.createElement("h3"); h.style.cssText = "margin:14px 0 4px;font-size:15px;color:var(--texte,#222)"; h.textContent = (grp === "Jeu podium" ? "🏆 " : grp === "Règlement" ? "📜 " : grp === "Appli Collecte" ? "📱 " : "🔔 ") + grp; box.appendChild(h); }
       var her = rgHerite(s), val = propre[s.cle] || "";
       var l = document.createElement("label"); l.style.cssText = "display:block;margin:8px 0 2px";
       l.innerHTML = "<b>" + echapH(s.lib) + "</b>" + (s.aide ? ' <span class="petit">— ' + echapH(s.aide) + "</span>" : "");
       var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
       var inp;
-      if (s.type === "ouinon") {
+      if (s.type === "choix") {
+        inp = document.createElement("select");
+        inp.innerHTML = '<option value="">Hériter (' + echapH(rgAff(s, her.v)) + " — " + her.d + ')</option>' + (s.choix || []).map(function (c) { return '<option value="' + echapH(c[0]) + '">' + echapH(c[1]) + "</option>"; }).join("");
+        inp.value = val;
+      } else if (s.type === "ouinon") {
         inp = document.createElement("select");
         inp.innerHTML = '<option value="">Hériter (' + rgAff(s, her.v) + " — " + her.d + ')</option><option value="oui">oui</option><option value="non">non</option>';
         inp.value = val;

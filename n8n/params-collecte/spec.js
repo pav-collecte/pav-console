@@ -7,6 +7,7 @@ const REGLEMENT_DEFAUT = "Classement remis à zéro le 1er de chaque mois.\n+{re
 const SPEC_COLLECTE = [
   { cle: 'terrain.alerteMailJours', groupe: 'Alertes du matin', lib: "Mail aux agents après X jours sans relevé d'un de leurs points", aide: '0 = pas d’alerte ; 7 conseillé', defaut: '0', type: 'entier', min: 0, max: 99, unite: 'jours' },
   { cle: 'alertes.rappelJours', groupe: 'Alertes du matin', lib: 'Pas plus d’un rappel au même agent tous les', aide: 'le mail ne revient pas chaque matin', defaut: '3', type: 'entier', min: 1, max: 30, unite: 'jours' },
+  { cle: 'terrain.vuePoints', groupe: 'Appli Collecte', lib: 'Points visibles pour un agent qui a des points suivis', aide: 'chaque agent peut avoir son propre réglage (Agents → Modifier)', defaut: 'tous', type: 'choix', choix: [['tous', 'Tous les points de la commune, les siens en premier ⭐'], ['siens', 'Seulement ses points suivis']] },
   { cle: 'podium.actif', groupe: 'Jeu podium', lib: 'Jeu podium dans l’appli Collecte', aide: 'pour les agents dont la case « Jeu podium » est cochée', defaut: 'oui', type: 'ouinon' },
   { cle: 'podium.releve', groupe: 'Jeu podium', lib: 'Point relevé', aide: 'une fois par point et par jour', defaut: '100', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.rattrapage', groupe: 'Jeu podium', lib: 'Bonus de rattrapage', aide: 'le point attendait depuis le délai d’alerte ou plus', defaut: '50', type: 'entier', min: 0, max: 10000, unite: 'pts' },
