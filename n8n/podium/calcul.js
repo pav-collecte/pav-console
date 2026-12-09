@@ -22,6 +22,7 @@ const params = Object.fromEntries(tableau(vr[0]).map(r => [txt(r[0]), txt(r[1])]
    de son classeur, clé « <clé> ». Valeur vide = hérite (commune → modèle → défaut ci-dessous).
    Ce bloc est recopié tel quel dans : console (onglet Réglages Collecte), n8n « Params : calcul »,
    « Alertes : calcul » et « Podium : calcul ». */
+const REGLEMENT_DEFAUT = "Classement remis à zéro le 1er de chaque mois.\n+{releve} pts par point relevé (une fois par point et par jour).\n+{rattrapage} pts de plus si le point attendait depuis {seuil} jours ou plus.\n+{signal} pts par signalement confirmé (conteneur plein, dépôt sauvage).\n+{semaine} pts chaque lundi si aucun de tes points suivis n'a pris de retard la semaine passée.\nSeul ton pseudo apparaît dans le classement.";
 const SPEC_COLLECTE = [
   { cle: 'terrain.alerteMailJours', groupe: 'Alertes du matin', lib: "Mail aux agents après X jours sans relevé d'un de leurs points", aide: '0 = pas d’alerte ; 7 conseillé', defaut: '0', type: 'entier', min: 0, max: 99, unite: 'jours' },
   { cle: 'alertes.rappelJours', groupe: 'Alertes du matin', lib: 'Pas plus d’un rappel au même agent tous les', aide: 'le mail ne revient pas chaque matin', defaut: '3', type: 'entier', min: 1, max: 30, unite: 'jours' },
@@ -31,7 +32,7 @@ const SPEC_COLLECTE = [
   { cle: 'podium.seuilRattrapage', groupe: 'Jeu podium', lib: 'Délai du rattrapage si les alertes sont coupées', aide: 'sinon, c’est le délai des alertes', defaut: '7', type: 'entier', min: 1, max: 99, unite: 'jours' },
   { cle: 'podium.signal', groupe: 'Jeu podium', lib: 'Signalement', aide: 'conteneur plein ou dépôt sauvage', defaut: '25', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.semaine', groupe: 'Jeu podium', lib: 'Bonus du lundi', aide: 'aucun point suivi en retard la semaine passée', defaut: '150', type: 'entier', min: 0, max: 10000, unite: 'pts' },
-  { cle: 'podium.reglement', groupe: 'Jeu podium', lib: 'Mot de la mairie dans le règlement', aide: 'lots, remise des prix… (facultatif)', defaut: '', type: 'texte', max: 600 }
+  { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 }
 ];
 /* Valeur en vigueur : commune (non vide) → modèle (non vide) → défaut. */
 function reglagesCollecte(modele, commune) {
@@ -46,13 +47,21 @@ function modeleDepuisAdmin(lignes) {
   (lignes || []).forEach(l => { const k = String((l || [])[0] || '').trim(); if (k.startsWith('modele.')) m[k.slice(7)] = String((l || [])[1] || '').trim(); });
   return m;
 }
+/* Règlement : modèle de texte avec repères, rendu avec les valeurs en vigueur. */
+function rendreReglement(R) {
+  const al = Number(R['terrain.alerteMailJours']) || 0;
+  const v = { releve: R['podium.releve'], rattrapage: R['podium.rattrapage'], signal: R['podium.signal'], semaine: R['podium.semaine'],
+    seuil: al > 0 ? al : (Number(R['podium.seuilRattrapage']) || 7), alerte: al, rappel: R['alertes.rappelJours'] };
+  return String(R['podium.reglement'] || REGLEMENT_DEFAUT).replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
+}
 /* Réglages en vigueur : commune → modèle commun (onglet Admin, lu par « Code admin commun ») → défaut. */
 const MODELE_C = (() => { try { return modeleDepuisAdmin($('Code admin commun').first().json.values || []); } catch (e) { return {}; } })();
 const R = reglagesCollecte(MODELE_C, params);
 const BAREME = { releve: Number(R['podium.releve']), signal: Number(R['podium.signal']), rattrapage: Number(R['podium.rattrapage']), semaine: Number(R['podium.semaine']) };
 const ACTIF = R['podium.actif'] !== 'non';
 const SEUIL = Number(R['terrain.alerteMailJours']) > 0 ? Number(R['terrain.alerteMailJours']) : (Number(R['podium.seuilRattrapage']) || 7);
-const MOT = R['podium.reglement'] || '';
+const MOT = '';
+const REGLEMENT = rendreReglement(R);
 
 const jourParis = (d) => new Date(d).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
 const moisParis = (d) => jourParis(d).slice(0, 7);
@@ -152,7 +161,7 @@ const m = cl.find(x => x.code === MOI);
 const devant = m ? cl.filter(x => x.score > m.score).pop() : null;
 const publie = (x) => ({ rang: x.rang, pseudo: x.pseudo, score: x.score, moi: x.code === MOI });
 return [{ json: { ecrire: false, reponse: {
-  ok: true, participe: true, actif: ACTIF, mot: MOT, mois, nomMois: nomMois(mois), bareme: BAREME, seuil: SEUIL,
+  ok: true, participe: true, actif: ACTIF, mot: MOT, reglement: REGLEMENT, mois, nomMois: nomMois(mois), bareme: BAREME, seuil: SEUIL,
   classement: cl.map(publie),
   moi: m ? { rang: m.rang, score: m.score, pseudo: m.pseudo, perso: !!(moi && moi.pseudoPerso), detail: m.detail, sur: cl.length,
     devant: devant ? { pseudo: devant.pseudo, ecart: devant.score - m.score + 1 } : null } : null,

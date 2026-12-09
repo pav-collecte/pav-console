@@ -353,7 +353,9 @@
       <div class="msg" id="msg-rg"></div>
       <button type="button" class="principal" id="rg-ok" style="display:none">Enregistrer</button>
       <h3 style="margin:18px 0 6px;font-size:15px">Règlement affiché dans l’appli</h3>
-      <p class="petit" id="rg-regle" style="background:#FFF8E1;border:1px solid #E8B000;border-radius:9px;padding:10px 12px">—</p>
+      <p class="petit" id="rg-regle" style="background:#FFF8E1;border:1px solid #E8B000;border-radius:9px;padding:10px 12px;white-space:pre-line">—</p>
+      <h3 style="margin:18px 0 6px;font-size:15px">✉️ Tester l’envoi des mails</h3>
+      <div id="rg-test" class="petit">—</div>
     </div>
   </section>
 
@@ -3079,7 +3081,7 @@
     var box = $("rg-form"), propre = RG.communeVals ? RG.communeVals : RG.modele || {}, grp = "";
     box.innerHTML = "";
     RG.spec.forEach(function (s) {
-      if (s.groupe !== grp) { grp = s.groupe; var h = document.createElement("h3"); h.style.cssText = "margin:14px 0 4px;font-size:15px;color:var(--texte,#222)"; h.textContent = (grp === "Jeu podium" ? "🏆 " : "🔔 ") + grp; box.appendChild(h); }
+      if (s.groupe !== grp) { grp = s.groupe; var h = document.createElement("h3"); h.style.cssText = "margin:14px 0 4px;font-size:15px;color:var(--texte,#222)"; h.textContent = (grp === "Jeu podium" ? "🏆 " : grp === "Règlement" ? "📜 " : "🔔 ") + grp; box.appendChild(h); }
       var her = rgHerite(s), val = propre[s.cle] || "";
       var l = document.createElement("label"); l.style.cssText = "display:block;margin:8px 0 2px";
       l.innerHTML = "<b>" + echapH(s.lib) + "</b>" + (s.aide ? ' <span class="petit">— ' + echapH(s.aide) + "</span>" : "");
@@ -3090,7 +3092,8 @@
         inp.innerHTML = '<option value="">Hériter (' + rgAff(s, her.v) + " — " + her.d + ')</option><option value="oui">oui</option><option value="non">non</option>';
         inp.value = val;
       } else if (s.type === "texte") {
-        inp = document.createElement("textarea"); inp.rows = 3; inp.maxLength = s.max; inp.value = val; inp.placeholder = her.v ? "Hérité : " + her.v : "Rien (facultatif)";
+        inp = document.createElement("textarea"); inp.rows = 9; inp.maxLength = s.max; inp.value = val; inp.placeholder = her.v || "";
+        inp.style.fontSize = "14px"; inp.style.lineHeight = "1.45";
       } else {
         inp = document.createElement("input"); inp.type = "number"; inp.min = s.min; inp.max = s.max; inp.step = 1; inp.value = val; inp.inputMode = "numeric";
         inp.placeholder = her.v; inp.title = "Vide = hérite : " + rgAff(s, her.v) + " (" + her.d + ")";
@@ -3107,6 +3110,27 @@
       inp.addEventListener("input", majBadge); inp.addEventListener("change", majBadge);
       if (s.type !== "texte") row.appendChild(badge);
       box.appendChild(l); box.appendChild(row);
+      if (s.type === "texte") {
+        /* Éditeur du règlement : repères cliquables (insérés au curseur) et reprise du texte hérité pour le modifier. */
+        var outils = document.createElement("div"); outils.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 2px";
+        var REP = { releve: "pts d’un relevé", rattrapage: "bonus rattrapage", seuil: "jours avant rattrapage", signal: "pts signalement", semaine: "bonus du lundi", alerte: "délai des alertes", rappel: "jours entre rappels" };
+        Object.keys(REP).forEach(function (k) {
+          var c = document.createElement("button"); c.type = "button"; c.className = "second"; c.title = REP[k];
+          c.style.cssText = "width:auto;margin:0;padding:4px 9px;font-size:12px;font-family:monospace"; c.textContent = "{" + k + "}";
+          c.addEventListener("click", function () {
+            var a = inp.selectionStart != null ? inp.selectionStart : inp.value.length, z = inp.selectionEnd != null ? inp.selectionEnd : a;
+            if (!inp.value) { inp.value = her.v || ""; a = z = inp.value.length; }
+            inp.value = inp.value.slice(0, a) + "{" + k + "}" + inp.value.slice(z); inp.focus(); inp.selectionStart = inp.selectionEnd = a + k.length + 2; majBadge();
+          });
+          outils.appendChild(c);
+        });
+        var rep = document.createElement("button"); rep.type = "button"; rep.className = "second"; rep.style.cssText = "width:auto;margin:0 0 0 auto;padding:4px 10px;font-size:12px";
+        rep.textContent = "✏️ Modifier le texte hérité"; rep.addEventListener("click", function () { inp.value = her.v || ""; inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length; majBadge(); });
+        var vid = document.createElement("button"); vid.type = "button"; vid.className = "second"; vid.style.cssText = "width:auto;margin:0;padding:4px 10px;font-size:12px";
+        vid.textContent = "↺ Reprendre le texte hérité"; vid.addEventListener("click", function () { inp.value = ""; majBadge(); });
+        outils.appendChild(rep); outils.appendChild(vid);
+        box.appendChild(outils); badge.style.display = "block"; box.appendChild(badge);
+      }
       if (s.cle === "terrain.alerteMailJours" && !RG.communeVals) {
         var w = document.createElement("p"); w.className = "petit"; w.style.cssText = "margin:4px 0;color:#9a5b00";
         w.textContent = "⚠️ Une valeur ici s’applique à toutes les communes qui n’ont pas leur propre délai : " + LISTE_COMMUNES.map(function (c) { return c.nom || c.commune; }).join(", ") + ".";
@@ -3115,6 +3139,14 @@
       majBadge();
     });
     $("rg-ok").style.display = "none"; rgRegle();
+    var tb = $("rg-test"); tb.innerHTML = "";
+    if (!RG.communeVals) tb.textContent = "Choisissez une commune dans « Réglages de » pour voir l’aperçu de demain et vous envoyer les mails d’essai.";
+    else {
+      var av = document.createElement("p"); av.className = "petit"; av.style.margin = "0 0 6px";
+      av.textContent = "Les essais utilisent les réglages enregistrés : enregistrez d’abord vos changements. Tous les mails d’essai partent à votre adresse, avec le vrai destinataire en objet.";
+      tb.appendChild(av); outilAlertes(tb, RG.commune);
+      var dt = tb.querySelector("details"); if (dt) { dt.open = true; var lr = dt.querySelector("p.petit a"); if (lr) lr.parentNode.remove(); }
+    }
   }
   function rgValeurs() {
     var v = {}; Array.prototype.forEach.call($("rg-form").querySelectorAll("[data-cle]"), function (i) { v[i.dataset.cle] = i.value.trim(); }); return v;
@@ -3123,11 +3155,12 @@
     if (!RG) return;
     var v = rgValeurs(), e = {};
     RG.spec.forEach(function (s) { e[s.cle] = v[s.cle] !== undefined && v[s.cle] !== "" ? v[s.cle] : rgHerite(s).v; });
-    var al = Number(e["terrain.alerteMailJours"]) || 0, seuil = al > 0 ? al : Number(e["podium.seuilRattrapage"]) || 7;
-    var t = e["podium.actif"] === "non" ? "Jeu podium coupé : l’encart 🏆 n’apparaît pas dans l’appli. " :
-      "Classement remis à zéro le 1er de chaque mois. +" + e["podium.releve"] + " pts par point relevé (une fois par point et par jour) ; +" + e["podium.rattrapage"] + " si le point attendait depuis " + seuil + " jours ou plus ; +" + e["podium.signal"] + " par signalement (conteneur plein, dépôt) confirmé ; +" + e["podium.semaine"] + " chaque lundi si aucun de tes points suivis n’a pris de retard la semaine passée. ";
-    t += al > 0 ? "Alertes : mail à l’agent après " + al + " jours sans relevé d’un de ses points, au plus tous les " + e["alertes.rappelJours"] + " jours." : "Alertes du matin coupées.";
-    if (e["podium.reglement"]) t += " — " + e["podium.reglement"];
+    var al = Number(e["terrain.alerteMailJours"]) || 0;
+    var rep = { releve: e["podium.releve"], rattrapage: e["podium.rattrapage"], signal: e["podium.signal"], semaine: e["podium.semaine"],
+      seuil: al > 0 ? al : (Number(e["podium.seuilRattrapage"]) || 7), alerte: al, rappel: e["alertes.rappelJours"] };
+    var t = String(e["podium.reglement"] || "").replace(/\{(\w+)\}/g, function (m, k) { return k in rep ? String(rep[k]) : m; });
+    if (e["podium.actif"] === "non") t = "⚠️ Jeu podium coupé : l’encart 🏆 n’apparaît pas dans l’appli.\n\n" + t;
+    t += "\n\n🔔 " + (al > 0 ? "Alertes : mail à l’agent après " + al + " jours sans relevé d’un de ses points, au plus tous les " + e["alertes.rappelJours"] + " jours." : "Alertes du matin coupées.");
     $("rg-regle").textContent = t;
   }
   $("rg-ok").addEventListener("click", function () {

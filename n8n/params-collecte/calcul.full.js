@@ -6,6 +6,7 @@
    de son classeur, clé « <clé> ». Valeur vide = hérite (commune → modèle → défaut ci-dessous).
    Ce bloc est recopié tel quel dans : console (onglet Réglages Collecte), n8n « Params : calcul »,
    « Alertes : calcul » et « Podium : calcul ». */
+const REGLEMENT_DEFAUT = "Classement remis à zéro le 1er de chaque mois.\n+{releve} pts par point relevé (une fois par point et par jour).\n+{rattrapage} pts de plus si le point attendait depuis {seuil} jours ou plus.\n+{signal} pts par signalement confirmé (conteneur plein, dépôt sauvage).\n+{semaine} pts chaque lundi si aucun de tes points suivis n'a pris de retard la semaine passée.\nSeul ton pseudo apparaît dans le classement.";
 const SPEC_COLLECTE = [
   { cle: 'terrain.alerteMailJours', groupe: 'Alertes du matin', lib: "Mail aux agents après X jours sans relevé d'un de leurs points", aide: '0 = pas d’alerte ; 7 conseillé', defaut: '0', type: 'entier', min: 0, max: 99, unite: 'jours' },
   { cle: 'alertes.rappelJours', groupe: 'Alertes du matin', lib: 'Pas plus d’un rappel au même agent tous les', aide: 'le mail ne revient pas chaque matin', defaut: '3', type: 'entier', min: 1, max: 30, unite: 'jours' },
@@ -15,7 +16,7 @@ const SPEC_COLLECTE = [
   { cle: 'podium.seuilRattrapage', groupe: 'Jeu podium', lib: 'Délai du rattrapage si les alertes sont coupées', aide: 'sinon, c’est le délai des alertes', defaut: '7', type: 'entier', min: 1, max: 99, unite: 'jours' },
   { cle: 'podium.signal', groupe: 'Jeu podium', lib: 'Signalement', aide: 'conteneur plein ou dépôt sauvage', defaut: '25', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.semaine', groupe: 'Jeu podium', lib: 'Bonus du lundi', aide: 'aucun point suivi en retard la semaine passée', defaut: '150', type: 'entier', min: 0, max: 10000, unite: 'pts' },
-  { cle: 'podium.reglement', groupe: 'Jeu podium', lib: 'Mot de la mairie dans le règlement', aide: 'lots, remise des prix… (facultatif)', defaut: '', type: 'texte', max: 600 }
+  { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 }
 ];
 /* Valeur en vigueur : commune (non vide) → modèle (non vide) → défaut. */
 function reglagesCollecte(modele, commune) {
@@ -30,6 +31,13 @@ function modeleDepuisAdmin(lignes) {
   (lignes || []).forEach(l => { const k = String((l || [])[0] || '').trim(); if (k.startsWith('modele.')) m[k.slice(7)] = String((l || [])[1] || '').trim(); });
   return m;
 }
+/* Règlement : modèle de texte avec repères, rendu avec les valeurs en vigueur. */
+function rendreReglement(R) {
+  const al = Number(R['terrain.alerteMailJours']) || 0;
+  const v = { releve: R['podium.releve'], rattrapage: R['podium.rattrapage'], signal: R['podium.signal'], semaine: R['podium.semaine'],
+    seuil: al > 0 ? al : (Number(R['podium.seuilRattrapage']) || 7), alerte: al, rappel: R['alertes.rappelJours'] };
+  return String(R['podium.reglement'] || REGLEMENT_DEFAUT).replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
+}
 
 const txt = (v) => (v === undefined || v === null) ? '' : String(v).trim();
 const d = $('Params : commune').first().json;
@@ -41,7 +49,7 @@ const communeVals = {};
 if (!MODELE) cible.forEach(l => { const k = txt((l || [])[0]); if (SPEC_COLLECTE.some(s => s.cle === k)) communeVals[k] = txt((l || [])[1]); });
 
 if (d.action !== 'collecte-params-ecrire') {
-  return [{ json: { ecrire: false, reponse: { ok: true, commune: d.commune, nom: d.nom || '', spec: SPEC_COLLECTE, modele, communeVals: MODELE ? null : communeVals, effectif: reglagesCollecte(modele, MODELE ? {} : communeVals) } } }];
+  return [{ json: { ecrire: false, reponse: { ok: true, commune: d.commune, nom: d.nom || '', spec: SPEC_COLLECTE, modele, communeVals: MODELE ? null : communeVals, effectif: reglagesCollecte(modele, MODELE ? {} : communeVals), reglement: rendreReglement(reglagesCollecte(modele, MODELE ? {} : communeVals)) } } }];
 }
 
 /* Écriture : seulement les clés connues, valeurs vérifiées ; vide = hérite. */
@@ -52,7 +60,7 @@ let n = cible.length;
 const erreurs = [];
 SPEC_COLLECTE.forEach(s => {
   if (!(s.cle in vals)) return;
-  let v = txt(vals[s.cle]).replace(/[\u0000-\u001f]+/g, ' ');
+  let v = s.type === 'texte' ? txt(vals[s.cle]).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]+/g, ' ') : txt(vals[s.cle]).replace(/[\u0000-\u001f]+/g, ' ');
   if (v !== '') {
     if (s.type === 'entier') { if (!/^\d+$/.test(v) || Number(v) < s.min || Number(v) > s.max) erreurs.push(s.lib + ' : un nombre entre ' + s.min + ' et ' + s.max); else v = String(Number(v)); }
     else if (s.type === 'ouinon') { v = v.toLowerCase(); if (!['oui', 'non'].includes(v)) erreurs.push(s.lib + ' : oui ou non'); }

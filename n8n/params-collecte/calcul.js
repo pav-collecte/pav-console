@@ -12,7 +12,7 @@ const communeVals = {};
 if (!MODELE) cible.forEach(l => { const k = txt((l || [])[0]); if (SPEC_COLLECTE.some(s => s.cle === k)) communeVals[k] = txt((l || [])[1]); });
 
 if (d.action !== 'collecte-params-ecrire') {
-  return [{ json: { ecrire: false, reponse: { ok: true, commune: d.commune, nom: d.nom || '', spec: SPEC_COLLECTE, modele, communeVals: MODELE ? null : communeVals, effectif: reglagesCollecte(modele, MODELE ? {} : communeVals) } } }];
+  return [{ json: { ecrire: false, reponse: { ok: true, commune: d.commune, nom: d.nom || '', spec: SPEC_COLLECTE, modele, communeVals: MODELE ? null : communeVals, effectif: reglagesCollecte(modele, MODELE ? {} : communeVals), reglement: rendreReglement(reglagesCollecte(modele, MODELE ? {} : communeVals)) } } }];
 }
 
 /* Écriture : seulement les clés connues, valeurs vérifiées ; vide = hérite. */
@@ -23,7 +23,7 @@ let n = cible.length;
 const erreurs = [];
 SPEC_COLLECTE.forEach(s => {
   if (!(s.cle in vals)) return;
-  let v = txt(vals[s.cle]).replace(/[\u0000-\u001f]+/g, ' ');
+  let v = s.type === 'texte' ? txt(vals[s.cle]).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]+/g, ' ') : txt(vals[s.cle]).replace(/[\u0000-\u001f]+/g, ' ');
   if (v !== '') {
     if (s.type === 'entier') { if (!/^\d+$/.test(v) || Number(v) < s.min || Number(v) > s.max) erreurs.push(s.lib + ' : un nombre entre ' + s.min + ' et ' + s.max); else v = String(Number(v)); }
     else if (s.type === 'ouinon') { v = v.toLowerCase(); if (!['oui', 'non'].includes(v)) erreurs.push(s.lib + ' : oui ou non'); }
