@@ -38,7 +38,7 @@
   if (apres && apres.nextSibling) nav.insertBefore(b, apres.nextSibling); else nav.appendChild(b);
   main.insertAdjacentHTML("beforeend",
     '<section id="salles">'
-    + '<div class="carte"><h2>🏛️ Salles des communes <button class="second" id="sal-recharger" type="button" style="float:right;padding:4px 10px;font-size:13px">Actualiser</button></h2>'
+    + '<div class="carte"><h2>🏛️ Salles des communes <button class="second" id="sal-recharger" type="button" title="Relit l’état des communes sur le serveur" style="float:right;padding:4px 10px;font-size:13px">Actualiser</button></h2>'
     + '<p class="petit">L\'appli de gestion des salles municipales (planning par salle, réservations, séances répétées, options). Un site par commune, comme l\'agenda. '
     + 'Ses couleurs sont celles de l\'agenda ; elles se règlent ici (carte « Réglages » en bas) ou dans l\'onglet Agenda mairie. Quand la commune a aussi l\'agenda, la liste des salles est la même dans les deux applis. '
     + '« Ouvrir 🔑 » ouvre l\'appli en gestionnaire avec le code administrateur commun. Pour la personne qui gère les salles : colonne <b>salles</b> de l\'onglet Releveurs de la commune = <code>gestion</code> (consultation : <code>oui</code>).</p>'
@@ -119,7 +119,7 @@
           + '<p class="petit" style="margin:6px 0 0">Le point final de la cible est demandé par OVH ; sans lui, OVH ajoute le domaine à la suite. Comptez ensuite de quelques minutes à une heure (propagation et certificat HTTPS).</p></div>' : '<p class="petit" style="margin:4px 0">Le site est en ligne d\'ici deux ou trois minutes.</p>')
         + (a && PAV.codeCollecte && PAV.codeCollecte() ? '<p class="petit" style="margin:6px 0 2px">Lien gestionnaire (code administrateur commun, ne pas diffuser) :</p>' + PAV.copiable(lienAdmin(a)) : '')
       : '')
-      + '<button class="second" type="button" data-sal="fermer-res" style="margin-top:8px">Fermer</button></div>';
+      + '<button class="second" type="button" data-sal="fermer-res" title="Masque ce compte rendu" style="margin-top:8px">Fermer</button></div>';
   }
 
   /* Reprise Teamup : aperçu (rien n'est écrit) puis import. Le lien de partage en lecture seule et les
@@ -147,8 +147,8 @@
         + (r.conflits.length ? '<div class="petit" style="margin:6px 0;padding:6px 8px;background:#FFF4E5;border-radius:8px"><b>⚠️ ' + r.conflits.length + ' chevauchement(s) avec des réservations faites dans l\'appli</b> (les deux sont gardées) :<br>'
           + r.conflits.map(function (x) { return esc(x.date.split("-").reverse().join("/") + " · " + x.salle + " : Teamup " + x.teamup + " / appli " + x.appli); }).join("<br>") + '</div>' : '');
     }
-    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="second" type="button" data-sal="tu-apercu"' + (t.enCours ? " disabled" : "") + '>👁 Aperçu</button>'
-      + (r && r.apercu ? '<button class="principal" type="button" data-sal="tu-importer" style="width:auto;margin:0"' + (t.enCours ? " disabled" : "") + '>📥 Importer ' + r.total + ' réservations</button>' : '')
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="second" type="button" data-sal="tu-apercu" title="Lit Teamup et montre ce qui serait importé, salle par salle, sans rien écrire"' + (t.enCours ? " disabled" : "") + '>👁 Aperçu</button>'
+      + (r && r.apercu ? '<button class="principal" type="button" data-sal="tu-importer" title="Écrit les réservations Teamup dans l’appli Salles. Relançable : met à jour sans créer de doublon." style="width:auto;margin:0"' + (t.enCours ? " disabled" : "") + '>📥 Importer ' + r.total + ' réservations</button>' : '')
       + (t.enCours ? '<span class="petit">' + esc(t.enCours) + '</span>' : '') + '</div>'
       + '<p class="petit" style="margin:8px 0 0">Les réservations reprises modifiées ensuite dans l\'appli ne sont plus écrasées par une relance ; celles supprimées dans Teamup sont retirées.</p></div>';
     return h;
@@ -173,7 +173,7 @@
     if (!l.length) { box.innerHTML = "Aucune commune."; return; }
     var retard = SA.communes.filter(function (a) { return a.actif !== "non" && SA.derniere && a.version && a.version !== SA.derniere; });
     var h = SA.derniere ? '<p class="petit" style="margin:2px 0 6px">Dernière version de l\'appli : <b>' + esc(SA.derniere) + '</b>'
-      + (retard.length ? ' · <button class="second" type="button" data-sal="maj-tout" style="padding:4px 10px;font-size:13px">Mettre à jour ' + (retard.length > 1 ? "les " + retard.length + " communes en retard" : "la commune en retard") + '</button>' : '') + '</p>' : '';
+      + (retard.length ? ' · <button class="second" type="button" data-sal="maj-tout" title="Installe la dernière version du moteur Salles dans toutes les communes en retard (données inchangées)" style="padding:4px 10px;font-size:13px">Mettre à jour ' + (retard.length > 1 ? "les " + retard.length + " communes en retard" : "la commune en retard") + '</button>' : '') + '</p>' : '';
     l.forEach(function (c) {
       var a = sallesDe(c.commune), dep = a && a.actif !== "non";
       var badge = !dep ? '<span class="agm-badge agm-non">Pas en service</span>'
@@ -184,10 +184,10 @@
         + (dep ? '<span style="display:block;margin-top:2px">' + PAV.copiable(String(a.site || "").replace(/\/+$/, "") + "/") + '</span>' : '') + '</div>'
         + '<div class="agm-bt">'
         + (dep ? '<a href="' + esc(lienAdmin(a)) + '" target="_blank" rel="noopener">🏛️ Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>'
-          + (SA.derniere && a.version !== SA.derniere ? '<button class="second" type="button" data-sal="maj">Mettre à jour</button>' : '')
+          + (SA.derniere && a.version !== SA.derniere ? '<button class="second" type="button" data-sal="maj" title="Installe la dernière version du moteur Salles sur le site de cette commune (données inchangées)">Mettre à jour</button>' : '')
           + '<button class="second" type="button" data-sal="tu" title="Reprend les réservations d\'un calendrier Teamup (relançable : met à jour sans doublon)">' + (TU[c.commune] ? "Fermer la reprise Teamup" : "📥 Reprise data Teamup") + '</button>'
           + '<button class="second" type="button" data-sal="retirer" style="color:var(--ko)" title="Met l\'appli Salles de la commune hors service : le site est coupé, plus de mises à jour, les codes sont refusés. Rien n\'est effacé ; « Mettre en service » la remet en route avec ses salles et réservations.">Retirer</button>'
-          : '<button class="second" type="button" data-sal="dep"' + (SA.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] ? "Fermer" : "Mettre en service") + '</button>')
+          : '<button class="second" type="button" data-sal="dep" title="Ouvre le formulaire de mise en service de l’appli Salles pour cette commune"' + (SA.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] ? "Fermer" : "Mettre en service") + '</button>')
         + '</div>'
         + (OUVERT[c.commune] && !dep ? '<div class="agm-p"><b>Mettre en service l\'appli Salles de ' + esc(c.nom || c.commune) + '</b>'
           + '<p class="petit" style="margin:4px 0">Crée le site <code>pav-collecte/salles-' + esc(c.commune) + '</code>, et dans le classeur de la commune les onglets Agenda_Salles (si l\'agenda ne l\'a pas déjà) et Salles_Reservations, et la colonne « salles » de Releveurs.</p>'
@@ -195,7 +195,7 @@
           + '<input type="text" class="sal-adresse" value="' + esc(ad) + '" placeholder="salles.mairie-' + esc(c.commune) + '.fr">'
           + (ad ? '<p class="petit" style="margin:4px 0">Il faudra un enregistrement DNS chez l\'hébergeur du domaine : sous-domaine ' + PAV.copiable(ad.split(".")[0]) + ', type CNAME, cible ' + PAV.copiable("pav-collecte.github.io.") + '</p>' : '')
           + '<label><b>Titre affiché</b></label><input type="text" class="sal-titre" value="Salles — ' + esc(c.nom || c.commune) + '">'
-          + '<button class="principal" type="button" data-sal="dep-ok" style="margin-top:10px"' + (EN_COURS[c.commune] ? " disabled" : "") + '>' + (EN_COURS[c.commune] ? "Mise en service en cours…" : "Mettre en service") + '</button>'
+          + '<button class="principal" type="button" data-sal="dep-ok" title="Crée le site de la commune, ses onglets dans le classeur et la colonne « salles » des agents. Compter une à deux minutes." style="margin-top:10px"' + (EN_COURS[c.commune] ? " disabled" : "") + '>' + (EN_COURS[c.commune] ? "Mise en service en cours…" : "Mettre en service") + '</button>'
           + '<div class="sal-jauge">' + jauge(c.commune) + '</div></div>' : '')
         + blocResultat(c.commune, a)
         + (dep && TU[c.commune] ? blocTeamup(c.commune) : '')
@@ -276,7 +276,7 @@
     if (REGL_SA === "*") {
       box.innerHTML = '<div class="agm-p" data-com="*"><b>Réglages communs à toutes les communes</b>'
         + REG_SA.map(function (p) { return champSa(p, (SA.defauts || {})[p.k], true); }).join("")
-        + '<button class="principal" type="button" data-salr="ok" style="margin-top:10px"' + (SA.indisponible ? " disabled" : "") + '>Enregistrer les réglages communs</button>'
+        + '<button class="principal" type="button" data-salr="ok" title="Enregistre le modèle commun : chaque commune le reprend, sauf ce qu’elle a réglé elle-même. Les applis en service sont republiées." style="margin-top:10px"' + (SA.indisponible ? " disabled" : "") + '>Enregistrer les réglages communs</button>'
         + '<p class="petit" style="margin:6px 0 0">Les applis déjà en service (Salles et agenda) sont republiées avec les nouvelles valeurs.</p></div>';
     } else {
       var c = dep.filter(function (x) { return x.commune === REGL_SA; })[0], a = sallesDe(REGL_SA), p0 = a.parametres || {};
@@ -285,7 +285,7 @@
         + '<label><b>Titre affiché</b></label><input type="text" class="sal-r-titre" value="' + esc(a.titre || "") + '" placeholder="Salles — ' + esc(c.nom || c.commune) + '">'
         + REG_SA.map(function (p) { return champSa(p, p0[p.k], false); }).join("")
         + blocPageDemande(c, a)
-        + '<button class="principal" type="button" data-salr="ok" style="margin-top:10px">Enregistrer et publier</button></div>';
+        + '<button class="principal" type="button" data-salr="ok" title="Enregistre les réglages de cette commune et republie son appli : pris en compte à la prochaine ouverture." style="margin-top:10px">Enregistrer et publier</button></div>';
       var svg = box.querySelector(".sal-qr"), site = String(a.site || "").replace(/\/+$/, "");
       if (svg && site) import(site + "/qr.js").then(function (m) { if (!m.dessiner(svg, site + "/demande.html")) throw 0; }).catch(function () { svg.outerHTML = '<p class="petit">QR code indisponible (site pas encore en ligne).</p>'; });
     }
