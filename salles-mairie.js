@@ -11,6 +11,8 @@
   if (!nav || !main) return;
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var SA = null, SA_CHARGE = null, OUVERT = {}, RESULTAT = {}, EN_COURS = {};
+  /* Blocs explicatifs des réglages */
+  (function () { var st = document.createElement("style"); st.textContent = ".sal-aide{background:#EEF4FB;border-left:4px solid #2F6DB5;border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13.5px;line-height:1.45}.sal-aide b{font-weight:700}#sal-regl textarea{width:100%;box-sizing:border-box}"; document.head.appendChild(st); })();
 
   /* Toute adresse affichée a son bouton « Copier » (délégation sur le document, réutilisable par les autres onglets). */
   if (!PAV.copiable) {
@@ -42,7 +44,7 @@
     + '« Ouvrir 🔑 » ouvre l\'appli en gestionnaire avec le code administrateur commun. Pour la personne qui gère les salles : colonne <b>salles</b> de l\'onglet Releveurs de la commune = <code>gestion</code> (consultation : <code>oui</code>).</p>'
     + '<div class="msg" id="sal-msg"></div><div id="sal-liste" class="petit">—</div></div>'
     + '<div class="carte" id="sal-regl-carte"><h2>Réglages de l\'appli Salles</h2>'
-    + '<p class="petit">Valeurs à l\'ouverture de l\'appli (chaque personne peut ensuite changer la vue et l\'affichage sur son appareil, menu ☰). Les couleurs sont les mêmes que celles de l\'agenda quand la commune a les deux applis : les changer ici les change aussi dans l\'agenda.</p>'
+    + '<div class="sal-aide"><b>Ce qui se règle ici, et ce qui reste dans l\'appli</b><br>Ici, la console : ce qui se décide au déploiement et engage la commune (apparence, règles des demandes en ligne, page à mettre sur le site). Choisissez « Toutes les communes » pour le modèle commun : chaque commune le reprend, sauf ce qu\'elle règle elle-même.<br>Dans l\'appli Salles, la gestionnaire garde son travail quotidien : les salles et leurs tarifs, l\'ouverture des demandes en ligne, les salles proposées, l\'e-mail d\'alerte, les e-mails au demandeur, les réservations.</div>'
     + '<label for="sal-choix"><b>Réglages de</b></label><select id="sal-choix"></select>'
     + '<div id="sal-regl"></div><div class="msg" id="sal-regl-msg"></div></div>'
     + '</section>');
@@ -205,34 +207,64 @@
 
   /* ── Réglages (onglet Agenda_Parametres de la commune, Agenda_Defauts pour les réglages communs) ── */
   var REG_SA = [
+    { sec: "🎨 Apparence et planning", aide: "Valeurs à l'ouverture de l'appli Salles. Chaque personne peut ensuite changer la vue et l'affichage sur son appareil (menu ☰). Les couleurs sont celles de l'agenda quand la commune a les deux applis." },
     { k: "couleur", lib: "Couleur principale (boutons, éléments mis en avant)", type: "couleur", defaut: "#1F3A2E" },
     { k: "couleur_cadre", lib: "Couleur du pourtour de l'appli (barres du téléphone et de la fenêtre)", type: "couleur", defaut: "#E8B000" },
     { k: "salles_vue_bureau", lib: "Vue à l'ouverture sur ordinateur", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]] },
     { k: "salles_vue_mobile", lib: "Vue à l'ouverture sur téléphone", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]] },
     { k: "salles_affichage", lib: "Affichage du planning", type: "choix", opts: [["colonnes", "Une colonne par salle"], ["chevauchement", "Salles ensemble (chevauchement)"]] },
     { k: "salles_heure_debut", lib: "Heure proposée pour une nouvelle réservation", type: "heure" },
-    { k: "salles_duree_min", lib: "Durée proposée (minutes)", type: "nombre" }
+    { k: "salles_duree_min", lib: "Durée proposée (minutes)", type: "nombre" },
+    { sec: "🌐 Demandes de réservation en ligne", aide: "Une page publique, sans code, où les habitants et associations demandent une salle. La demande arrive dans l'appli Salles, où la gestionnaire l'accepte ou la refuse ; le demandeur reçoit la réponse par e-mail.<br>Ici, les règles fixées par la mairie. <b>Restent dans l'appli Salles</b> (travail de la gestionnaire) : l'ouverture des demandes, les salles proposées, l'e-mail d'alerte et le texte des e-mails envoyés au demandeur." },
+    { k: "salles_demande_calendrier", lib: "Montrer au public le calendrier des créneaux déjà pris", type: "ouinon", defaut: "oui", aide: "Oui : les créneaux pris s'affichent sans aucun nom (rouge = réservé, orange = demande en cours). Non : le demandeur propose un horaire et la mairie lui dit s'il est libre ; rien de l'occupation des salles n'est visible du public." },
+    { k: "salles_demande_delai", lib: "Délai minimum avant la date (jours)", type: "nombre", min: 0, max: 180, pas: 1, defaut: "7", aide: "Le temps de traiter la demande et de préparer la convention. 0 : la veille pour le lendemain." },
+    { k: "salles_demande_horizon", lib: "Demandes possibles jusqu'à (mois)", type: "nombre", min: 1, max: 24, pas: 1, defaut: "12" },
+    { k: "salles_demande_association", lib: "Demander l'association ou l'organisme", type: "ouinon", defaut: "oui" },
+    { k: "salles_demande_personnes", lib: "Demander le nombre de personnes", type: "ouinon", defaut: "oui", aide: "Le nombre est contrôlé avec la capacité de la salle (fiche de la salle dans l'appli)." },
+    { k: "salles_demande_reglement", lib: "Lien du règlement des salles (PDF ou page)", type: "lien", aide: "Adresse en https. Si elle est remplie, le demandeur doit cocher « J'ai lu le règlement » pour envoyer sa demande. Vide : pas de case." },
+    { k: "salles_demande_accueil", lib: "Message d'accueil en haut de la page", type: "zone", aide: "Par exemple : « Les salles sont prêtées aux associations de la commune. Pour un mariage, appelez la mairie. »" }
   ];
+  var CHAMPS_SA = REG_SA.filter(function (p) { return p.k; });
   var REGL_SA = "*";
-  function defSa(k) { var p = REG_SA.filter(function (x) { return x.k === k; })[0], v = (SA && SA.defauts || {})[k]; return v != null && v !== "" ? String(v) : (p && p.defaut) || ""; }
+  function defSa(k) { var p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0], v = (SA && SA.defauts || {})[k]; return v != null && v !== "" ? String(v) : (p && p.defaut) || ""; }
   function libVal(p, v) { var o = (p.opts || []).filter(function (x) { return x[0] === v; })[0]; return o ? o[1] : v; }
   function champSa(p, val, communs) {
+    if (p.sec) return '<h3 style="margin:22px 0 6px;padding-top:12px;border-top:1px solid var(--trait);font-size:16px">' + esc(p.sec) + '</h3>' + (p.aide ? '<div class="sal-aide">' + p.aide + '</div>' : '');
     var v = val == null ? "" : String(val), def = defSa(p.k);
+    var aide = p.aide ? '<p class="petit" style="margin:2px 0 4px;opacity:.8">' + esc(p.aide) + '</p>' : '';
+    if (p.type === "ouinon") return champSa({ k: p.k, lib: p.lib, type: "choix", opts: [["oui", "Oui"], ["non", "Non"]] }, val, communs) + aide;
+    if (p.type === "lien" || p.type === "zone") {
+      var libz = '<label><b>' + esc(p.lib) + '</b>' + (communs ? '' : ' <span class="agm-def">— commun : ' + esc(def || "vide") + '</span>') + '</label>' + aide;
+      var ph = communs ? "" : (def ? "Vide : valeur commune" : "");
+      return libz + (p.type === "zone" ? '<textarea data-k="' + p.k + '" rows="3" maxlength="1500" placeholder="' + esc(ph) + '">' + esc(v) + '</textarea>'
+        : '<input type="text" inputmode="url" data-k="' + p.k + '" maxlength="300" value="' + esc(v) + '" placeholder="' + esc(ph || "https://…") + '">');
+    }
     var lib = '<label><b>' + esc(p.lib) + '</b>' + (communs ? '' : ' <span class="agm-def">— par défaut : ' + esc(def ? libVal(p, def) : "—") + '</span>') + '</label>';
     if (p.type === "choix") return lib + '<select data-k="' + p.k + '">' + (communs ? "" : '<option value="">Par défaut</option>') + p.opts.map(function (o) { return '<option value="' + o[0] + '"' + ((v || (communs ? def : "")) === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>';
     if (p.type === "couleur") { var dv = /^#[0-9a-f]{6}$/i.test(def) ? def : p.defaut;
       return lib + '<div style="display:flex;gap:10px;align-items:center">' + (communs ? "" : '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-kdef="' + p.k + '"' + (v ? "" : " checked") + ' style="width:18px;height:18px"> Par défaut</label>')
         + '<input type="color" data-k="' + p.k + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v) ? v : dv) + '" style="width:64px;height:40px;padding:2px;margin:0"></div>'; }
-    return lib + '<input type="' + (p.type === "heure" ? "time" : "number") + '" data-k="' + p.k + '" value="' + esc(v || (communs ? def : "")) + '"' + (p.type === "nombre" ? ' min="15" step="15"' : "") + (communs ? "" : ' placeholder="' + esc(def) + '"') + '>';
+    return lib + aide + '<input type="' + (p.type === "heure" ? "time" : "number") + '" data-k="' + p.k + '" value="' + esc(v || (communs ? def : "")) + '"' + (p.type === "nombre" ? ' min="' + (p.min != null ? p.min : 15) + '" step="' + (p.pas || 15) + '"' + (p.max ? ' max="' + p.max + '"' : '') : "") + (communs ? "" : ' placeholder="' + esc(def) + '"') + '>';
   }
   function lireRegSa(box, communs) {
     var par = {};
-    REG_SA.forEach(function (p) {
+    CHAMPS_SA.forEach(function (p) {
       var el = box.querySelector('[data-k="' + p.k + '"]'); if (!el) return;
       var d = box.querySelector('[data-kdef="' + p.k + '"]');
       par[p.k] = d && d.checked ? "" : el.value.trim();
     });
     return par;
+  }
+  /* Page publique de demande de la commune : lien, code à coller sur le site, QR code. */
+  function blocPageDemande(c, a) {
+    var site = String(a.site || "").replace(/\/+$/, ""); if (!site) return "";
+    var lien = site + "/demande.html";
+    var integ = '<iframe src="' + lien + '?integre" title="Demande de réservation de salle" style="width:100%;min-height:900px;border:0" loading="lazy"></iframe>\n<script>addEventListener("message",function(e){if(e.data&&e.data.pavSallesHauteur)document.querySelectorAll(\'iframe[src^="' + lien + '"]\').forEach(function(f){f.style.height=e.data.pavSallesHauteur+"px"})})</' + 'script>';
+    return '<h3 style="margin:22px 0 6px;padding-top:12px;border-top:1px solid var(--trait);font-size:16px">🔗 Mettre la page sur le site de ' + esc(c.nom || c.commune) + '</h3>'
+      + '<div class="sal-aide">Trois façons, au choix : <b>un lien</b> (bouton « Réserver une salle » sur le site), <b>la page intégrée</b> dans une page du site (bloc HTML, la hauteur s\'ajuste toute seule), ou <b>le QR code</b> à afficher en mairie ou dans les salles. La page reste fermée tant que la gestionnaire n\'a pas ouvert les demandes dans l\'appli Salles.</div>'
+      + '<label><b>Adresse de la page</b></label><p style="margin:4px 0">' + PAV.copiable(lien) + ' <a href="' + esc(lien) + '" target="_blank" rel="noopener">Ouvrir</a></p>'
+      + '<label><b>Code à coller dans une page du site (bloc HTML)</b></label><p style="margin:4px 0">' + PAV.copiable(integ) + '</p>'
+      + '<div style="display:flex;gap:12px;align-items:center;margin-top:8px"><svg class="sal-qr" role="img" aria-label="QR code de la page de demande" style="width:150px;height:150px;background:#fff;border-radius:10px;padding:6px;border:1px solid var(--trait)"></svg><p class="petit">QR code de la page de demande : clic droit → enregistrer l\'image, ou capture d\'écran, pour l\'imprimer.</p></div>';
   }
   function dessinerReglages() {
     var sel = $("sal-choix"), box = $("sal-regl"); if (!sel || !box || !SA) return;
@@ -252,7 +284,10 @@
         + '<p class="petit" style="margin:4px 0">Classeur de la commune, onglet Agenda_Parametres. Un réglage vide reprend la valeur commune.</p>'
         + '<label><b>Titre affiché</b></label><input type="text" class="sal-r-titre" value="' + esc(a.titre || "") + '" placeholder="Salles — ' + esc(c.nom || c.commune) + '">'
         + REG_SA.map(function (p) { return champSa(p, p0[p.k], false); }).join("")
+        + blocPageDemande(c, a)
         + '<button class="principal" type="button" data-salr="ok" style="margin-top:10px">Enregistrer et publier</button></div>';
+      var svg = box.querySelector(".sal-qr"), site = String(a.site || "").replace(/\/+$/, "");
+      if (svg && site) import(site + "/qr.js").then(function (m) { if (!m.dessiner(svg, site + "/demande.html")) throw 0; }).catch(function () { svg.outerHTML = '<p class="petit">QR code indisponible (site pas encore en ligne).</p>'; });
     }
   }
   $("sal-choix").addEventListener("change", function () { REGL_SA = $("sal-choix").value; PAV.msg("sal-regl-msg", ""); dessinerReglages(); });
@@ -260,6 +295,7 @@
   $("sal-regl").addEventListener("click", function (e) {
     var bt = e.target.closest('[data-salr="ok"]'); if (!bt) return;
     var pan = bt.closest("[data-com]"), com = pan.dataset.com, par = lireRegSa(pan, com === "*");
+    if (par.salles_demande_reglement && !/^https:\/\/\S{4,}$/.test(par.salles_demande_reglement)) { PAV.msg("sal-regl-msg", "Le lien du règlement doit commencer par https://", "ko"); return; }
     var o = { commune: com, parametres: par }; if (com !== "*") o.titre = pan.querySelector(".sal-r-titre").value.trim();
     bt.disabled = true; PAV.msg("sal-regl-msg", "Enregistrement et publication…");
     api("salles-parametres", o).then(function () {
