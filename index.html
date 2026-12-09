@@ -2307,11 +2307,71 @@
   var MAILS_CACHE = {};
   function mailsAgents(com) {
     if (!MAILS_CACHE[com]) MAILS_CACHE[com] = api("agents", { commune: com }).then(function (j) {
-      return (j.agents || []).filter(function (a) { return a.email; }).map(function (a) { return { email: a.email, nom: a.nom || a.code }; });
+      var l = (j.agents || []).filter(function (a) { return a.email; }).map(function (a) { return { email: a.email, nom: a.nom || a.code }; });
+      MAILS_RES[com] = l; return l;
     }).catch(function () { delete MAILS_CACHE[com]; return []; });
     return MAILS_CACHE[com];
   }
   PAV.mailsAgents = mailsAgents;
+
+  /* Complétion de TOUS les champs e-mail de la console (présents ou créés plus tard) :
+     e-mails des agents des communes déjà ouvertes, adresses déjà saisies ici (mémorisées sur cet
+     appareil), et fin d'adresse proposée dès le « @ » (prenom.nom@ → @mairie-albon.fr).
+     Les champs « séparés par des virgules » complètent la dernière adresse. */
+  var MAILS_RES = {}, CLE_MAILS = "pav-console-mails";
+  var MAILS_VUS = (function () { try { return JSON.parse(localStorage.getItem(CLE_MAILS) || "[]"); } catch (e) { return []; } })();
+  var RX_MAIL = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
+  function memoMails(txt) {
+    var neuf = false;
+    String(txt || "").split(/[,;\s]+/).forEach(function (m) {
+      m = m.trim().toLowerCase(); if (!RX_MAIL.test(m)) return;
+      var i = MAILS_VUS.indexOf(m); if (i === 0) return; if (i > 0) MAILS_VUS.splice(i, 1);
+      MAILS_VUS.unshift(m); neuf = true;
+    });
+    if (neuf) { MAILS_VUS = MAILS_VUS.slice(0, 60); try { localStorage.setItem(CLE_MAILS, JSON.stringify(MAILS_VUS)); } catch (e) {} }
+  }
+  function communeCourante() { var ca = $("commune-agent"); return (ca && ca.offsetParent && ca.value) || COMMUNE_EDIT || (ca && ca.value) || ""; }
+  function poolMails() {
+    var vus = {}, out = [], com = communeCourante();
+    function aj(email, nom, prio) { var k = String(email || "").toLowerCase(); if (!k || vus[k]) return; vus[k] = 1; out.push({ email: email, nom: nom || "", prio: prio }); }
+    (MAILS_RES[com] || []).forEach(function (m) { aj(m.email, m.nom, 0); });
+    MAILS_VUS.forEach(function (m) { aj(m, "déjà saisi dans la console", 1); });
+    Object.keys(MAILS_RES).forEach(function (c) { if (c !== com) MAILS_RES[c].forEach(function (m) { aj(m.email, m.nom + " · " + c, 2); }); });
+    return out;
+  }
+  function brancherMail(inp) {
+    if (inp.dataset.complMail || inp.id === "e-alertes" || inp.type === "search") return;
+    inp.dataset.complMail = "1";
+    var multi = inp.type !== "email";
+    var com = communeCourante(); if (com) mailsAgents(com);
+    completion(inp, function (v) {
+      var parts = multi ? v.split(",") : [v], brut = parts[parts.length - 1].trim(), t = sansAccent(brut);
+      var deja = parts.slice(0, -1).map(function (x) { return x.trim().toLowerCase(); });
+      var pool = poolMails().filter(function (m) { return deja.indexOf(m.email.toLowerCase()) < 0 && m.email.toLowerCase() !== t; });
+      var res = pool.filter(function (m) { return !t || sansAccent(m.email + " " + m.nom).indexOf(t) >= 0; })
+        .map(function (m) { return { v: m.email, lib: m.email, sous: m.nom }; });
+      var at = brut.indexOf("@");
+      if (at > 0) {
+        var local = brut.slice(0, at), dom = sansAccent(brut.slice(at + 1)), doms = {};
+        pool.forEach(function (m) { var d = m.email.split("@")[1]; if (d) doms[d.toLowerCase()] = 1; });
+        Object.keys(doms).filter(function (d) { return d.indexOf(dom) === 0 && d !== dom; }).slice(0, 4).forEach(function (d) {
+          var a = local + "@" + d; if (!res.some(function (x) { return x.v.toLowerCase() === a.toLowerCase(); })) res.unshift({ v: a, lib: a, sous: "compléter l’adresse" });
+        });
+      }
+      return res;
+    }, function (x) {
+      if (!multi) inp.value = x.v;
+      else { var parts = inp.value.split(","); parts[parts.length - 1] = " " + x.v; inp.value = parts.map(function (p) { return p.trim(); }).filter(Boolean).join(", ") + ", "; }
+      inp.dispatchEvent(new Event("input", { bubbles: false }));
+    });
+    inp.addEventListener("change", function () { memoMails(inp.value); });
+  }
+  function brancherMails(racine) {
+    (racine.querySelectorAll ? racine : document).querySelectorAll('input[type="email"], input[inputmode="email"]').forEach(brancherMail);
+  }
+  new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches && n.matches('input[type="email"], input[inputmode="email"]')) brancherMail(n); else brancherMails(n); } }); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  setTimeout(function () { brancherMails(document); }, 0);
 
   /* Points de la commune pour la fiche agent (mis en cache par commune). */
   var PTS_CACHE = {};
@@ -2332,6 +2392,7 @@
       + '<button type="button" class="second al-es" style="padding:6px 10px;font-size:13px">M’envoyer les mails d’essai</button></div>'
       + '<div class="al-res petit" style="margin-top:6px"></div>';
     box.appendChild(d);
+    if (MAILS_VUS[0]) d.querySelector(".al-dest").value = MAILS_VUS[0];
     var res = d.querySelector(".al-res");
     function lancer(dest) {
       res.textContent = "Calcul en cours…";
