@@ -208,17 +208,17 @@
   /* ── Réglages (onglet Agenda_Parametres de la commune, Agenda_Defauts pour les réglages communs) ── */
   var REG_SA = [
     { sec: "🎨 Apparence et planning", aide: "Valeurs à l'ouverture de l'appli Salles. Chaque personne peut ensuite changer la vue et l'affichage sur son appareil (menu ☰). Les couleurs sont celles de l'agenda quand la commune a les deux applis." },
-    { k: "couleur", lib: "Couleur principale (boutons, éléments mis en avant)", type: "couleur", defaut: "#1F3A2E" },
-    { k: "couleur_cadre", lib: "Couleur du pourtour de l'appli (barres du téléphone et de la fenêtre)", type: "couleur", defaut: "#E8B000" },
-    { k: "salles_vue_bureau", lib: "Vue à l'ouverture sur ordinateur", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]] },
-    { k: "salles_vue_mobile", lib: "Vue à l'ouverture sur téléphone", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]] },
-    { k: "salles_affichage", lib: "Affichage du planning", type: "choix", opts: [["colonnes", "Une colonne par salle"], ["chevauchement", "Salles ensemble (chevauchement)"]] },
-    { k: "salles_heure_debut", lib: "Heure proposée pour une nouvelle réservation", type: "heure" },
-    { k: "salles_duree_min", lib: "Durée proposée (minutes)", type: "nombre" },
+    { k: "couleur", lib: "Couleur principale (boutons, éléments mis en avant)", type: "couleur", defaut: "#1F3A2E", aide: "Boutons, onglet actif et éléments mis en avant dans l'appli Salles. C'est aussi la couleur de la page de demande en ligne. Quand la commune a l'agenda, la même couleur s'applique aux deux applis." },
+    { k: "couleur_cadre", lib: "Couleur du pourtour de l'appli (barres du téléphone et de la fenêtre)", type: "couleur", defaut: "#E8B000", aide: "Couleur de la barre du haut du téléphone et du bord de la fenêtre quand l'appli est installée. Elle aide à reconnaître l'appli de la commune." },
+    { k: "salles_vue_bureau", lib: "Vue à l'ouverture sur ordinateur", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]], aide: "Ce que voit la gestionnaire en ouvrant l'appli sur un ordinateur. Chacun peut changer de vue ensuite ; son choix est gardé sur son appareil." },
+    { k: "salles_vue_mobile", lib: "Vue à l'ouverture sur téléphone", type: "choix", opts: [["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]], aide: "Même chose sur téléphone. « Jour » est le plus lisible sur un petit écran." },
+    { k: "salles_affichage", lib: "Affichage du planning", type: "choix", opts: [["colonnes", "Une colonne par salle"], ["chevauchement", "Salles ensemble (chevauchement)"]], aide: "Une colonne par salle : on voit d'un coup d'œil quelle salle est libre. Salles ensemble : toutes les réservations sur une même colonne, plus compact quand il y a peu de salles." },
+    { k: "salles_heure_debut", lib: "Heure proposée pour une nouvelle réservation", type: "heure", aide: "Heure déjà remplie quand on crée une réservation. Elle se change à chaque fois." },
+    { k: "salles_duree_min", lib: "Durée proposée (minutes)", type: "nombre", aide: "Durée déjà remplie pour une nouvelle réservation, par exemple 120 = 2 heures." },
     { sec: "🌐 Demandes de réservation en ligne", aide: "Une page publique, sans code, où les habitants et associations demandent une salle. La demande arrive dans l'appli Salles, où la gestionnaire l'accepte ou la refuse ; le demandeur reçoit la réponse par e-mail.<br>Ici, les règles fixées par la mairie. <b>Restent dans l'appli Salles</b> (travail de la gestionnaire) : l'ouverture des demandes, les salles proposées, l'e-mail d'alerte et le texte des e-mails envoyés au demandeur." },
     { k: "salles_demande_calendrier", lib: "Montrer au public le calendrier des créneaux déjà pris", type: "ouinon", defaut: "oui", aide: "Oui : les créneaux pris s'affichent sans aucun nom (rouge = réservé, orange = demande en cours). Non : le demandeur propose un horaire et la mairie lui dit s'il est libre ; rien de l'occupation des salles n'est visible du public." },
     { k: "salles_demande_delai", lib: "Délai minimum avant la date (jours)", type: "nombre", min: 0, max: 180, pas: 1, defaut: "7", aide: "Le temps de traiter la demande et de préparer la convention. 0 : la veille pour le lendemain." },
-    { k: "salles_demande_horizon", lib: "Demandes possibles jusqu'à (mois)", type: "nombre", min: 1, max: 24, pas: 1, defaut: "12" },
+    { k: "salles_demande_horizon", lib: "Demandes possibles jusqu'à (mois)", type: "nombre", min: 1, max: 24, pas: 1, defaut: "12", aide: "Au-delà, le calendrier de la page est fermé. Exemple : 12 = un an à l'avance au plus." },
     { k: "salles_demande_association", lib: "Demander l'association ou l'organisme", type: "ouinon", defaut: "oui", aide: "Oui : le formulaire propose un champ facultatif « Association ou organisme ». S'il est rempli, c'est ce nom qui apparaît sur la réservation dans le planning (sinon le nom de la personne), et la fiche contact créée à l'acceptation est de type association. Non : seul le nom de la personne est demandé, utile si les salles sont réservées aux particuliers." },
     { k: "salles_demande_personnes", lib: "Demander le nombre de personnes", type: "ouinon", defaut: "oui", aide: "Le nombre est contrôlé avec la capacité de la salle (fiche de la salle dans l'appli)." },
     { k: "salles_demande_reglement", lib: "Lien du règlement des salles (PDF ou page)", type: "lien", aide: "Adresse en https. Si elle est remplie, le demandeur doit cocher « J'ai lu le règlement » pour envoyer sa demande. Vide : pas de case." },
@@ -232,7 +232,7 @@
     if (p.sec) return '<h3 style="margin:22px 0 6px;padding-top:12px;border-top:1px solid var(--trait);font-size:16px">' + esc(p.sec) + '</h3>' + (p.aide ? '<div class="sal-aide">' + p.aide + '</div>' : '');
     var v = val == null ? "" : String(val), def = defSa(p.k);
     var aide = p.aide ? '<p class="petit" style="margin:2px 0 4px;opacity:.8">' + esc(p.aide) + '</p>' : '';
-    if (p.type === "ouinon") return champSa({ k: p.k, lib: p.lib, type: "choix", opts: [["oui", "Oui"], ["non", "Non"]] }, val, communs) + aide;
+    if (p.type === "ouinon") return champSa({ k: p.k, lib: p.lib, aide: p.aide, type: "choix", opts: [["oui", "Oui"], ["non", "Non"]] }, val, communs);
     if (p.type === "lien" || p.type === "zone") {
       var libz = '<label><b>' + esc(p.lib) + '</b>' + (communs ? '' : ' <span class="agm-def">— commun : ' + esc(def || "vide") + '</span>') + '</label>' + aide;
       var ph = communs ? "" : (def ? "Vide : valeur commune" : "");
@@ -240,9 +240,9 @@
         : '<input type="text" inputmode="url" data-k="' + p.k + '" maxlength="300" value="' + esc(v) + '" placeholder="' + esc(ph || "https://…") + '">');
     }
     var lib = '<label><b>' + esc(p.lib) + '</b>' + (communs ? '' : ' <span class="agm-def">— par défaut : ' + esc(def ? libVal(p, def) : "—") + '</span>') + '</label>';
-    if (p.type === "choix") return lib + '<select data-k="' + p.k + '">' + (communs ? "" : '<option value="">Par défaut</option>') + p.opts.map(function (o) { return '<option value="' + o[0] + '"' + ((v || (communs ? def : "")) === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>';
+    if (p.type === "choix") return lib + aide + '<select data-k="' + p.k + '">' + (communs ? "" : '<option value="">Par défaut</option>') + p.opts.map(function (o) { return '<option value="' + o[0] + '"' + ((v || (communs ? def : "")) === o[0] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>';
     if (p.type === "couleur") { var dv = /^#[0-9a-f]{6}$/i.test(def) ? def : p.defaut;
-      return lib + '<div style="display:flex;gap:10px;align-items:center">' + (communs ? "" : '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-kdef="' + p.k + '"' + (v ? "" : " checked") + ' style="width:18px;height:18px"> Par défaut</label>')
+      return lib + aide + '<div style="display:flex;gap:10px;align-items:center">' + (communs ? "" : '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:14px"><input type="checkbox" data-kdef="' + p.k + '"' + (v ? "" : " checked") + ' style="width:18px;height:18px"> Par défaut</label>')
         + '<input type="color" data-k="' + p.k + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v) ? v : dv) + '" style="width:64px;height:40px;padding:2px;margin:0"></div>'; }
     return lib + aide + '<input type="' + (p.type === "heure" ? "time" : "number") + '" data-k="' + p.k + '" value="' + esc(v || (communs ? def : "")) + '"' + (p.type === "nombre" ? ' min="' + (p.min != null ? p.min : 15) + '" step="' + (p.pas || 15) + '"' + (p.max ? ' max="' + p.max + '"' : '') : "") + (communs ? "" : ' placeholder="' + esc(def) + '"') + '>';
   }
@@ -281,7 +281,7 @@
     } else {
       var c = dep.filter(function (x) { return x.commune === REGL_SA; })[0], a = sallesDe(REGL_SA), p0 = a.parametres || {};
       box.innerHTML = '<div class="agm-p" data-com="' + esc(c.commune) + '"><b>Réglages de l\'appli Salles de ' + esc(c.nom || c.commune) + '</b>'
-        + '<p class="petit" style="margin:4px 0">Classeur de la commune, onglet Agenda_Parametres. Un réglage vide reprend la valeur commune.</p>'
+        + '<div class="sal-aide"><b>Légende</b><br>« Par défaut » (ou champ vide) : la commune reprend le <b>modèle commun</b>, indiqué en gris à côté de chaque réglage (« par défaut : … »). Si le modèle commun change, la commune suit.<br>Une valeur choisie ici ne vaut que pour cette commune et prend le pas sur le modèle commun.<br>Sous chaque réglage, une ligne explique son effet. Les réglages sont enregistrés dans le classeur de la commune (onglet Agenda_Parametres).</div>'
         + '<label><b>Titre affiché</b></label><input type="text" class="sal-r-titre" value="' + esc(a.titre || "") + '" placeholder="Salles — ' + esc(c.nom || c.commune) + '">'
         + REG_SA.map(function (p) { return champSa(p, p0[p.k], false); }).join("")
         + blocPageDemande(c, a)
