@@ -102,9 +102,32 @@ const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 const fmt = (n) => n.toLocaleString('fr-FR');
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
 const enTete = (s) => '=?UTF-8?B?' + b64(s) + '?=';
-function mime(a, objet, html) {
-  const m = ['To: ' + a, 'Subject: ' + enTete(objet), 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html).replace(/.{76}/g, '$&\r\n')].join('\r\n');
+/* Mail HTML ; avec le logo de la commune joint dans le mail (image intégrée, « cid:logo-commune ») :
+   les messageries qui bloquent les images distantes (webmails de mairie, Outlook) l'affichent quand même. */
+function mime(a, objet, html, logo) {
+  const L = (t) => t.replace(/.{76}/g, '$&\r\n');
+  let m;
+  if (logo && logo.b64 && html.includes('cid:logo-commune')) {
+    const bd = 'pav-' + Math.random().toString(36).slice(2);
+    m = ['To: ' + a, 'Subject: ' + enTete(objet), 'MIME-Version: 1.0', 'Content-Type: multipart/related; boundary="' + bd + '"', '',
+      '--' + bd, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', L(b64(html)),
+      '--' + bd, 'Content-Type: ' + logo.type, 'Content-Transfer-Encoding: base64', 'Content-ID: <logo-commune>', 'Content-Disposition: inline; filename="' + logo.nom + '"', '', L(logo.b64),
+      '--' + bd + '--', ''].join('\r\n');
+  } else m = ['To: ' + a, 'Subject: ' + enTete(objet), 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', L(b64(html))].join('\r\n');
   return Buffer.from(m, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+/* Logos des communes, téléchargés une fois (publiés avec l'appli : <site>/logo.png). */
+const LOGOS = {};
+for (let k = 0; k < communes.length; k++) {
+  const c = communes[k]; if (!c || !c.commune || (SEULE && norm(c.commune) !== SEULE)) continue;
+  const p = Object.fromEntries(tableau(((lus[k] && lus[k].valueRanges) || [])[0]).map(r => [txt(r[0]), txt(r[1])]));
+  const site = (p['adresses.application'] || c.site || '').replace(/\/+$/, ''), f = (p['commune.logo'] || 'logo.png').replace(/^\/+/, '');
+  if (!site) continue;
+  try {
+    const rep = await this.helpers.httpRequest({ method: 'GET', url: site + '/' + f, encoding: 'arraybuffer', json: false, timeout: 15000 });
+    const buf = Buffer.from(rep);
+    if (buf.length > 100 && buf.length < 400000) LOGOS[k] = { b64: buf.toString('base64'), type: /\.jpe?g$/i.test(f) ? 'image/jpeg' : /\.webp$/i.test(f) ? 'image/webp' : /\.svg$/i.test(f) ? 'image/svg+xml' : 'image/png', nom: f.split('/').pop() };
+  } catch (e) { LOGOS[k] = { erreur: String(e.message || e).slice(0, 120) }; }
 }
 
 const sorties = [], bilan = [];
@@ -206,7 +229,9 @@ communes.forEach((c, k) => {
   const moisPrec = moisParis(dPrec), nomMoisPrec = dPrec.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
   const logoUrl = appli ? appli.replace(/\/+$/, '') + '/' + (params['commune.logo'] || 'logo.png').replace(/^\/+/, '') : '';
   const VALS = { commune: nomCommune, de_commune: deCommune, mois: nomMois, mois_passe: nomMoisPrec, lien: appli };
-  const BLOCS = { logo: logoUrl ? `<img src="${esc(logoUrl)}" width="64" alt="${esc(nomCommune)}" style="width:64px;height:auto;display:block;margin:0 0 6px;border-radius:6px">` : '', bouton };
+  const LOGO = LOGOS[k] && LOGOS[k].b64 ? LOGOS[k] : null;
+  const srcLogo = LOGO ? 'cid:logo-commune' : logoUrl;
+  const BLOCS = { logo: srcLogo ? `<img src="${esc(srcLogo)}" width="64" alt="${esc(nomCommune)}" style="width:64px;height:auto;display:block;margin:0 0 6px;border-radius:6px">` : '', bouton };
   const signature = remplirMail(R['mails.signature'], VALS, BLOCS);
   const medailleC = (r) => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r + 'ᵉ';
 
@@ -232,9 +257,9 @@ communes.forEach((c, k) => {
       const objet = remplirTexte(R['mails.champions.objet'], v).replace(/\s+/g, ' ').trim() || '🏆 Les champions de ' + nomMoisPrec;
       const vers = DEST_TEST || a.email;
       const o2 = (DEST_TEST && vers !== a.email ? '[Test → ' + a.email + '] ' : '') + objet;
-      sorties.push({ envoyer: !ESSAI || !!DEST_TEST, a: vers, objet: o2, raw: mime(vers, o2, html), cle, champions: moisPrec, agent: a.nom || a.code, pseudo: a.pseudo, rang: moi.rang, score: moi.score, commune: c.commune });
+      sorties.push({ envoyer: !ESSAI || !!DEST_TEST, a: vers, objet: o2, raw: mime(vers, o2, html, LOGO), cle, champions: moisPrec, agent: a.nom || a.code, pseudo: a.pseudo, rang: moi.rang, score: moi.score, commune: c.commune });
     });
-    bilan.push({ commune: c.commune, champions: nomMoisPrec, podium: haut.slice(0, 3).map(x => x.rang + '. ' + x.pseudo + ' ' + x.score) });
+    bilan.push({ commune: c.commune, logo: LOGO ? 'joint au mail' : (LOGOS[k] && LOGOS[k].erreur) || 'lien', champions: nomMoisPrec, podium: haut.slice(0, 3).map(x => x.rang + '. ' + x.pseudo + ' ' + x.score) });
     return;
   }
 
@@ -243,7 +268,7 @@ communes.forEach((c, k) => {
     const du = prec ? Math.floor((maintenant - new Date(prec)) / JOUR) : Infinity;
     if (du < RAPPEL_JOURS) { bilan.push({ commune: c.commune, a, attente: 'rappel dans ' + (RAPPEL_JOURS - du) + ' j', ...info }); return; }
     const vers = DEST_TEST || a;
-    sorties.push({ envoyer: !ESSAI || !!DEST_TEST, a: vers, objet: (DEST_TEST && vers !== a ? '[Test → ' + a + '] ' : '') + objet, raw: mime(vers, (DEST_TEST && vers !== a ? '[Test → ' + a + '] ' : '') + objet, html), cle, ...info, commune: c.commune });
+    sorties.push({ envoyer: !ESSAI || !!DEST_TEST, a: vers, objet: (DEST_TEST && vers !== a ? '[Test → ' + a + '] ' : '') + objet, raw: mime(vers, (DEST_TEST && vers !== a ? '[Test → ' + a + '] ' : '') + objet, html, LOGO), cle, ...info, commune: c.commune });
   }
 
   /* Un mail par agent qui a des points en retard parmi ceux qu'il suit. */
@@ -282,7 +307,7 @@ communes.forEach((c, k) => {
       + `<h3 style="margin:22px 0 6px;font-size:16px">🏆 Classement provisoire de ${nomMois}</h3>${tableauHtml('')}${signature}${pied}`);
     envoyer(cleM, c.alertes, `Collecte ${nomCommune} : ${orphelins.length} point${orphelins.length > 1 ? 's' : ''} sans relevé ni agent`, html, { agent: 'mairie', points: orphelins.map(p => p.code) });
   }
-  bilan.push({ commune: c.commune, seuil, enRetard: retards.map(p => p.code + (p.jours === null ? '' : ' (' + p.jours + ' j)')), classement: classement.slice(0, 5).map(x => x.rang + '. ' + x.pseudo + ' ' + x.score), colonnes: { site: oSite, horodatage: oTs, releveur: oRel, signaux: oSig } });
+  bilan.push({ commune: c.commune, logo: LOGO ? 'joint au mail' : (LOGOS[k] && LOGOS[k].erreur) || 'lien', seuil, enRetard: retards.map(p => p.code + (p.jours === null ? '' : ' (' + p.jours + ' j)')), classement: classement.slice(0, 5).map(x => x.rang + '. ' + x.pseudo + ' ' + x.score), colonnes: { site: oSite, horodatage: oTs, releveur: oRel, signaux: oSig } });
 });
 
 /* Mémoriser les envois réels (pas en essai sans destinataire). */
