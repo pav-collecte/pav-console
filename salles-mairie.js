@@ -299,6 +299,31 @@
     var v = ed.dataset.ed === "conv" ? lireConv(ed) : lirePieces(ed), orig = ed.dataset.ed === "conv" ? CONV_ORIGINE : PIECES_ORIGINE;
     cache.value = JSON.stringify(v) === JSON.stringify(orig) ? "" : JSON.stringify(v);
   }
+  /* Recherche du logo (comme la console Collecte) : logo déjà utilisé par l'appli Collecte de la commune, puis logo et
+     blason trouvés sur Wikidata (code INSEE) avec leurs images Wikimedia Commons. L'administrateur choisit. */
+  function logosCommune(c) {
+    var l = [], dep = String(c.depot || "");
+    if (/^pav-collecte\/[a-z0-9._-]+$/i.test(dep)) l.push({ titre: "Logo de l'appli Collecte", url: "https://raw.githubusercontent.com/" + dep + "/main/logo.png" });
+    var verif = Promise.all(l.map(function (x) { return fetch(x.url, { method: "HEAD" }).then(function (r) { return r.ok ? x : null; }).catch(function () { return null; }); }));
+    var wd = fetch("https://geo.api.gouv.fr/communes?nom=" + encodeURIComponent(c.nom || c.commune) + "&fields=code&boost=population&limit=1")
+      .then(function (r) { return r.json(); }).then(function (g) {
+        if (!g.length) return [];
+        var q = 'SELECT ?logo ?blason WHERE { ?x wdt:P374 "' + g[0].code + '". OPTIONAL { ?x wdt:P154 ?logo } OPTIONAL { ?x wdt:P94 ?blason } }';
+        return fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+          var vus = {}, f = [];
+          ((j.results && j.results.bindings) || []).forEach(function (b) { [["logo", "Logo"], ["blason", "Blason"]].forEach(function (k) { if (!b[k[0]]) return; var n = decodeURIComponent(b[k[0]].value.split("/").pop()); if (!vus[n]) { vus[n] = 1; f.push({ titre: k[1] + " (Wikimedia Commons)", fichier: n }); } }); });
+          return Promise.all(f.map(function (x) {
+            return fetch("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url&iiurlwidth=512&titles=" + encodeURIComponent("File:" + x.fichier))
+              .then(function (r) { return r.json(); }).then(function (jj) { var p = Object.values(jj.query.pages)[0]; x.url = p.imageinfo && p.imageinfo[0].thumburl; return x; }).catch(function () { return x; });
+          }));
+        });
+      }).catch(function () { return []; });
+    return Promise.all([verif, wd]).then(function (r) { return r[0].concat(r[1]).filter(function (x) { return x && x.url; }); });
+  }
+  function poserLogo(bloc, d) {
+    var k = bloc.querySelector("input[data-k]").dataset.k, p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0];
+    bloc.outerHTML = champSa(p, d, false).replace(/^[\s\S]*?(<div class="sal-logo">)/, "$1");
+  }
   /* Logo : réduit à 360 × 180 au plus et à moins de 40 000 caractères (PNG, sinon JPEG sur fond blanc). */
   function logoReduit(fichier) {
     return new Promise(function (ok, ko) {
@@ -325,7 +350,9 @@
     if (p.type === "logo") return '<label><b>' + esc(p.lib) + '</b></label>' + aide + '<div class="sal-logo"><input type="hidden" data-k="' + p.k + '" value="' + esc(v) + '">'
       + (v ? '<img src="' + esc(v) + '" alt="Logo" style="max-height:70px;max-width:200px;background:#fff;border:1px solid var(--trait);border-radius:8px;padding:4px">' : '<span class="petit">Aucun logo.</span>')
       + ' <label class="second" style="display:inline-block;cursor:pointer;padding:6px 10px;border-radius:8px" title="Choisir l\'image du logo (PNG, JPEG ou WebP)">🖼️ ' + (v ? "Changer" : "Choisir une image") + '<input type="file" data-logof accept="image/png,image/jpeg,image/webp" hidden></label>'
-      + (v ? ' <button type="button" class="second" data-logox title="Ne plus utiliser de logo pour cette commune">Retirer</button>' : '') + '</div>';
+      + (v ? ' <button type="button" class="second" data-logox title="Ne plus utiliser de logo pour cette commune">Retirer</button>' : '')
+      + ' <button type="button" class="second" data-logoq title="Chercher le logo et le blason de la commune (Wikidata, Wikimedia Commons) et le logo déjà utilisé par l\'appli Collecte">🔎 Chercher le logo</button>'
+      + '<div class="sal-gal" style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px"></div></div>';
     if (p.type === "modconv" || p.type === "modpieces") return '<label><b>' + esc(p.lib) + '</b>' + (v ? '' : ' <span class="agm-def">— modèle d\'origine de l\'appli</span>') + '</label>' + aide
       + '<div><input type="hidden" data-k="' + p.k + '" value="' + esc(v) + '">' + (p.type === "modconv" ? edConv(v) : edPieces(v)) + '</div>';
     if (p.type === "ouinon") return champSa({ k: p.k, lib: p.lib, aide: p.aide, type: "choix", opts: [["oui", "Oui"], ["non", "Non"]] }, val, communs);
@@ -394,13 +421,34 @@
     var ed = e.target.closest(".sal-ed"); if (ed) syncModele(ed);
     var f = e.target.closest("[data-logof]"); if (!f || !f.files[0]) return;
     var bloc = f.closest(".sal-logo"), k = bloc.querySelector("input[data-k]").dataset.k;
-    logoReduit(f.files[0]).then(function (d) { var p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0]; bloc.parentNode.querySelector(".sal-logo").outerHTML = champSa(p, d, false).replace(/^[\s\S]*?(<div class="sal-logo">)/, "$1"); PAV.msg("sal-regl-msg", "Logo prêt : enregistrez pour l'utiliser.", "ok"); })
+    logoReduit(f.files[0]).then(function (d) { poserLogo(bloc, d); PAV.msg("sal-regl-msg", "Logo prêt : enregistrez pour l'utiliser.", "ok"); })
       .catch(function (er) { PAV.msg("sal-regl-msg", er.message, "ko"); });
   });
   $("sal-regl").addEventListener("click", function (e) {
     var t = e.target, ed = t.closest(".sal-ed");
-    if (t.closest("[data-logox]")) { var bl = t.closest(".sal-logo"), k = bl.querySelector("input[data-k]").dataset.k, p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0];
-      bl.outerHTML = champSa(p, "", false).replace(/^[\s\S]*?(<div class="sal-logo">)/, "$1"); PAV.msg("sal-regl-msg", "Logo retiré : enregistrez pour confirmer.", "ok"); return; }
+    var bq = t.closest("[data-logoq]");
+    if (bq) {
+      var blq = bq.closest(".sal-logo"), gal = blq.querySelector(".sal-gal"), com = bq.closest("[data-com]").dataset.com, c = communes().filter(function (x) { return x.commune === com; })[0] || { commune: com };
+      bq.disabled = true; gal.innerHTML = '<span class="petit">Recherche du logo de ' + esc(c.nom || com) + '…</span>';
+      logosCommune(c).then(function (l) {
+        gal.innerHTML = l.length ? "" : '<span class="petit">Rien trouvé : déposez le fichier fourni par la mairie (« Choisir une image »).</span>';
+        l.forEach(function (x) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "second"; b.title = "Utiliser cette image comme logo de la commune";
+          b.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;font-size:12px;max-width:140px";
+          var im = document.createElement("img"); im.src = x.url; im.alt = x.titre; im.style.cssText = "width:96px;height:96px;object-fit:contain;background:#fff;border-radius:6px";
+          b.appendChild(im); b.appendChild(document.createTextNode(x.titre));
+          b.addEventListener("click", function () {
+            b.disabled = true;
+            fetch(x.url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(logoReduit).then(function (d) { poserLogo(blq, d); PAV.msg("sal-regl-msg", x.titre + " retenu : enregistrez pour l'utiliser (à vérifier avec la mairie).", "ok"); })
+              .catch(function () { b.disabled = false; PAV.msg("sal-regl-msg", "Image illisible : choisissez-en une autre ou déposez un fichier.", "ko"); });
+          });
+          gal.appendChild(b);
+        });
+        if (l.length) { var n = document.createElement("p"); n.className = "petit"; n.style.cssText = "flex-basis:100%;margin:2px 0 0"; n.textContent = "Sources : appli Collecte de la commune, Wikidata et Wikimedia Commons. Le blason n'est pas forcément le logo actuel de la mairie : vérifiez avec elle."; gal.appendChild(n); }
+      }).then(function () { bq.disabled = false; });
+      return;
+    }
+    if (t.closest("[data-logox]")) { poserLogo(t.closest(".sal-logo"), ""); PAV.msg("sal-regl-msg", "Logo retiré : enregistrez pour confirmer.", "ok"); return; }
     if (!ed) return;
     var conv = ed.dataset.ed === "conv", cache = ed.parentNode.querySelector("input[data-k]"), v = conv ? lireConv(ed) : lirePieces(ed);
     if (t.closest("[data-morig]")) v = conv ? JSON.parse(JSON.stringify(CONV_ORIGINE)) : JSON.parse(JSON.stringify(PIECES_ORIGINE));
