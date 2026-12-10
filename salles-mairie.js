@@ -387,7 +387,8 @@
       + '<div class="sal-aide">Trois façons, au choix : <b>un lien</b> (bouton « Réserver une salle » sur le site), <b>la page intégrée</b> dans une page du site (bloc HTML, la hauteur s\'ajuste toute seule), ou <b>le QR code</b> à afficher en mairie ou dans les salles. La page reste fermée tant que la gestionnaire n\'a pas ouvert les demandes dans l\'appli Salles.</div>'
       + '<label><b>Adresse de la page</b></label><p style="margin:4px 0">' + PAV.copiable(lien) + ' <a href="' + esc(lien) + '" target="_blank" rel="noopener">Ouvrir</a></p>'
       + '<label><b>Code à coller dans une page du site (bloc HTML)</b></label><p style="margin:4px 0">' + PAV.copiable(integ) + '</p>'
-      + '<div style="display:flex;gap:12px;align-items:center;margin-top:8px"><svg class="sal-qr" role="img" aria-label="QR code de la page de demande" style="width:150px;height:150px;background:#fff;border-radius:10px;padding:6px;border:1px solid var(--trait)"></svg><p class="petit">QR code de la page de demande : clic droit → enregistrer l\'image, ou capture d\'écran, pour l\'imprimer.</p></div>';
+      + '<label><b>QR code, partage et affiche</b></label><div class="sal-diff" style="margin-top:6px"><svg class="sal-qr" role="img" aria-label="QR code de la page de demande" style="width:150px;height:150px;background:#fff;border-radius:10px;padding:6px;border:1px solid var(--trait)"></svg></div>'
+      + '<p class="petit">La gestionnaire retrouve le même bloc dans l\'appli Salles (⚙️ Paramètres → Demandes en ligne → « Faire connaître la page »).</p>';
   }
   function dessinerReglages() {
     var sel = $("sal-choix"), box = $("sal-regl"); if (!sel || !box || !SA) return;
@@ -410,7 +411,14 @@
         + blocPageDemande(c, a)
         + '<button class="principal" type="button" data-salr="ok" title="Enregistre les réglages de cette commune et republie son appli : pris en compte à la prochaine ouverture." style="margin-top:10px">Enregistrer et publier</button></div>';
       var svg = box.querySelector(".sal-qr"), site = String(a.site || "").replace(/\/+$/, "");
-      if (svg && site) import(site + "/qr.js").then(function (m) { if (!m.dessiner(svg, site + "/demande.html")) throw 0; }).catch(function () { svg.outerHTML = '<p class="petit">QR code indisponible (site pas encore en ligne).</p>'; });
+      if (svg && site) {
+        var dl = box.querySelector(".sal-diff"), ofs = { url: site + "/demande.html", commune: c.nom || c.commune, logo: (p0.logo_commune || ""), couleur: p0.couleur || (SA.defauts || {}).couleur || "",
+          classe: "second", msg: function (t, g) { PAV.msg("sal-regl-msg", t, g === "err" ? "ko" : "ok"); } };
+        // Module de diffusion (QR agrandissable, partage, affiche, image) publié avec l'appli ; à défaut, le QR seul
+        import(site + "/partage-qr.js").then(function (m) { m.barre(dl, ofs); })
+          .catch(function () { return import(site + "/qr.js").then(function (m) { if (!m.dessiner(svg, site + "/demande.html")) throw 0; }); })
+          .catch(function () { svg.outerHTML = '<p class="petit">QR code indisponible (site pas encore en ligne).</p>'; });
+      }
     }
   }
   $("sal-choix").addEventListener("change", function () { REGL_SA = $("sal-choix").value; PAV.msg("sal-regl-msg", ""); dessinerReglages(); });
