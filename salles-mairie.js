@@ -12,7 +12,7 @@
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var SA = null, SA_CHARGE = null, OUVERT = {}, RESULTAT = {}, EN_COURS = {};
   /* Blocs explicatifs des réglages */
-  (function () { var st = document.createElement("style"); st.textContent = ".sal-aide{background:#EEF4FB;border-left:4px solid #2F6DB5;border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13.5px;line-height:1.45}.sal-aide b{font-weight:700}#sal-regl textarea{width:100%;box-sizing:border-box}"; document.head.appendChild(st); })();
+  (function () { var st = document.createElement("style"); st.textContent = ".sal-aide{background:#EEF4FB;border-left:4px solid #2F6DB5;border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13.5px;line-height:1.45}.sal-aide b{font-weight:700}#sal-regl textarea{width:100%;box-sizing:border-box}.sal-ed{border:1px solid var(--trait);border-radius:10px;padding:10px;margin:6px 0 10px}.sal-art{border-top:1px dashed var(--trait);padding:8px 0}.sal-ed input[type=text]{width:100%;box-sizing:border-box}.sal-logo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}"; document.head.appendChild(st); })();
 
   /* Toute adresse affichée a son bouton « Copier » (délégation sur le document, réutilisable par les autres onglets). */
   if (!PAV.copiable) {
@@ -223,8 +223,96 @@
     { k: "salles_demande_association", lib: "Demander l'association ou l'organisme", type: "ouinon", defaut: "oui", aide: "Oui : le formulaire propose un champ facultatif « Association ou organisme ». S'il est rempli, c'est ce nom qui apparaît sur la réservation dans le planning (sinon le nom de la personne), et la fiche contact créée à l'acceptation est de type association. Non : seul le nom de la personne est demandé, utile si les salles sont réservées aux particuliers." },
     { k: "salles_demande_personnes", lib: "Demander le nombre de personnes", type: "ouinon", defaut: "oui", aide: "Le nombre est contrôlé avec la capacité de la salle (fiche de la salle dans l'appli)." },
     { k: "salles_demande_reglement", lib: "Lien du règlement des salles (facultatif)", type: "lien", aide: "Le plus simple : la gestionnaire dépose le PDF du règlement dans l'appli Salles (⚙️ Paramètres → Documents) ; il est alors mis en ligne et utilisé partout (page de demande, e-mail d'acceptation, dépôt des pièces, convention), et il passe avant ce lien. Ce lien ne sert que si aucun PDF n'est déposé (règlement publié sur le site de la commune, par exemple). Rempli ou PDF déposé : le demandeur doit cocher « J'ai lu le règlement ». Aucun des deux : pas de case." },
-    { k: "salles_demande_accueil", lib: "Message d'accueil en haut de la page", type: "zone", aide: "Par exemple : « Les salles sont prêtées aux associations de la commune. Pour un mariage, appelez la mairie. »" }
+    { k: "salles_demande_accueil", lib: "Message d'accueil en haut de la page", type: "zone", aide: "Par exemple : « Les salles sont prêtées aux associations de la commune. Pour un mariage, appelez la mairie. »" },
+    { sec: "📄 Logo et modèles de documents", aide: "<b>Ici, ce qui se règle à l'installation</b> : le logo de la commune (fiche de chaque commune) et les modèles de départ communs à toutes les communes (convention type, pièces à fournir).<br><b>Dans l'appli Salles</b>, la mairie adapte ensuite sa convention et sa liste de pièces, et dépose son règlement en PDF : ce sont des documents vivants qu'elle met à jour elle-même. Tant qu'elle n'a rien modifié, l'appli reprend le modèle d'ici." },
+    { k: "logo_commune", lib: "Logo de la commune", type: "logo", seul: "commune", aide: "En-tête des e-mails, des états des lieux et des conventions, et des pages publiques (demande, dépôt des pièces). Image PNG, JPEG ou WebP ; elle est réduite automatiquement. Il remplace le logo choisi autrefois dans l'appli (réglages de l'état des lieux)." },
+    { k: "salles_modele_convention", lib: "Convention type (modèle de départ)", type: "modconv", seul: "commun", aide: "Proposée à chaque commune tant qu'elle n'a pas écrit la sienne dans l'appli (⚙️ Paramètres → Modèle de convention ; son bouton « Revenir au modèle de départ » reprend ce modèle). Mots remplacés : {commune} {salle} {lieu} {capacite} {date} {debut} {fin} {horaires} {objet} {demandeur} {contact} {adresse} {telephone} {email} {tarif} {options} {caution} {reglement} {aujourdhui}." },
+    { k: "salles_modele_pieces", lib: "Pièces à fournir (liste de départ)", type: "modpieces", seul: "commun", aide: "Proposée à chaque commune tant qu'elle n'a pas réglé sa liste dans l'appli (⚙️ Paramètres → Pièces à fournir). Pour chaque pièce : les types de demandeurs concernés et le délai (jours avant la réservation)." }
   ];
+  var CONV_ORIGINE = {
+    titre: "Convention de mise à disposition d'une salle municipale",
+    parties: "Entre la commune de {commune}, représentée par son maire ou son représentant, ci-après « la commune »,\net {demandeur}, représenté(e) par {contact}, domicilié(e) {adresse}, téléphone {telephone}, e-mail {email}, ci-après « l'utilisateur »,\nil est convenu ce qui suit.",
+    articles: [
+      { titre: "Objet", texte: "La commune met à la disposition de l'utilisateur la salle « {salle} » ({lieu}) le {date}, de {debut} à {fin}, pour l'usage suivant : {objet}." },
+      { titre: "Capacité et usage", texte: "L'utilisateur s'engage à ne pas dépasser la capacité de la salle ({capacite}) et à l'utiliser uniquement pour l'usage prévu. La sous-location ou le prêt à un tiers sont interdits." },
+      { titre: "Conditions financières", texte: "Le montant de la mise à disposition est de : {tarif}.\nOptions retenues : {options}.\nUne caution de {caution} est remise à la commune. Elle est rendue après l'état des lieux de sortie, déduction faite des éventuels dégâts, frais de nettoyage ou pertes de clés." },
+      { titre: "Clés et état des lieux", texte: "Les clés sont remises après un état des lieux d'entrée établi contradictoirement. Un état des lieux de sortie est établi au retour des clés. L'utilisateur signale sans délai tout dommage constaté." },
+      { titre: "Assurance", texte: "L'utilisateur fournit une attestation d'assurance responsabilité civile couvrant les risques liés à l'utilisation de la salle pendant toute la durée de la mise à disposition." },
+      { titre: "Règlement intérieur", texte: "L'utilisateur déclare avoir pris connaissance de {reglement} et s'engage à le respecter, ainsi que les personnes qu'il accueille." },
+      { titre: "Sécurité", texte: "L'utilisateur prend connaissance des consignes de sécurité et des issues de secours, qu'il laisse dégagées. Il est interdit de fumer et de vapoter dans la salle, d'utiliser des appareils à flamme ou de modifier les installations électriques." },
+      { titre: "Tranquillité du voisinage", texte: "L'utilisateur veille à la tranquillité du voisinage, en particulier en soirée : musique modérée, portes et fenêtres fermées, départ dans le calme. Il respecte les arrêtés municipaux en vigueur." },
+      { titre: "Rangement et propreté", texte: "La salle, le mobilier et le matériel sont rendus rangés et propres. Les déchets sont triés et déposés aux endroits prévus." },
+      { titre: "Responsabilité", texte: "L'utilisateur est responsable des dommages causés aux locaux, au mobilier et au matériel pendant la mise à disposition. La commune n'est pas responsable des vols ou pertes d'objets appartenant à l'utilisateur ou à ses invités." },
+      { titre: "Annulation", texte: "L'utilisateur prévient la commune au plus tôt en cas d'annulation. La commune peut retirer la mise à disposition en cas de force majeure, de nécessité de service ou de non-respect de la présente convention." },
+      { titre: "Litiges", texte: "En cas de désaccord, les parties recherchent d'abord une solution amiable. À défaut, le litige est porté devant la juridiction compétente." },
+    ],
+    final: "Fait en deux exemplaires à {commune}, le {aujourdhui}.",
+  };
+  var TOUS_SA = ["association", "particulier", "entreprise", "ecole", "autre"];
+  var PIECES_ORIGINE = [
+    { id: "convention", nom: "Convention signée", types: TOUS_SA, delai: 15 },
+    { id: "assurance", nom: "Attestation d'assurance", types: TOUS_SA, delai: 15 },
+    { id: "caution", nom: "Chèque de caution", types: ["particulier", "entreprise"], delai: 7 },
+    { id: "reglement", nom: "Règlement de la location", types: ["particulier"], delai: 7 }
+  ];
+  var TYPES_SA = [["association", "Association"], ["particulier", "Particulier"], ["entreprise", "Entreprise"], ["ecole", "École"], ["service", "Service municipal"], ["autre", "Autre"]];
+  function lireJ(v, d) { try { var o = JSON.parse(v || ""); return o == null ? d : o; } catch (e) { return d; } }
+  function idPiece(nom, pris) { var b = String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "piece", id = b, n = 2; while (pris[id]) id = b + "-" + (n++); pris[id] = 1; return id; }
+  /* Éditeurs des modèles (convention, pièces) : le JSON est gardé dans un champ caché data-k, vide = modèle d'origine. */
+  function edConv(val) {
+    var m = lireJ(val, null); if (!m || !m.articles) m = CONV_ORIGINE;
+    return '<div class="sal-ed" data-ed="conv"><label class="petit">Titre</label><input type="text" data-mc="titre" maxlength="150" value="' + esc(m.titre) + '">'
+      + '<label class="petit">Parties (en tête)</label><textarea data-mc="parties" rows="3" maxlength="2000">' + esc(m.parties) + '</textarea>'
+      + m.articles.map(function (a, i) { return '<div class="sal-art"><div style="display:flex;gap:6px;align-items:center"><b class="petit">Article ' + (i + 1) + '</b><input type="text" data-ma="' + i + '" data-mt="titre" maxlength="120" value="' + esc(a.titre) + '" style="flex:1;margin:0">'
+        + (i ? '<button type="button" class="second" data-mup="' + i + '" title="Monter cet article" style="padding:4px 8px">↑</button>' : '') + '<button type="button" class="second" data-mdel="' + i + '" title="Retirer cet article" style="padding:4px 8px">✕</button></div>'
+        + '<textarea data-ma="' + i + '" data-mt="texte" rows="2" maxlength="3000">' + esc(a.texte) + '</textarea></div>'; }).join("")
+      + '<button type="button" class="second" data-madd="conv" title="Ajouter un article à la fin">+ Ajouter un article</button>'
+      + '<label class="petit">Mention finale</label><textarea data-mc="final" rows="2" maxlength="1500">' + esc(m.final) + '</textarea>'
+      + '<button type="button" class="second" data-morig="conv" title="Revenir au texte livré avec l\'appli" style="margin-top:6px">Remettre le modèle d\'origine</button></div>';
+  }
+  function edPieces(val) {
+    var l = lireJ(val, null); if (!Array.isArray(l) || !l.length) l = PIECES_ORIGINE;
+    return '<div class="sal-ed" data-ed="pieces">' + l.map(function (p, i) {
+      return '<div class="sal-art" data-pi="' + i + '" data-pid="' + esc(p.id) + '"><div style="display:flex;gap:6px;align-items:center"><input type="text" data-pn maxlength="80" value="' + esc(p.nom) + '" placeholder="Nom de la pièce" style="flex:1;margin:0">'
+        + '<label class="petit" style="display:flex;gap:4px;align-items:center;margin:0;white-space:nowrap" title="Jours avant la réservation">délai <input type="number" data-pd min="0" max="365" value="' + esc(p.delai || 0) + '" style="width:70px;margin:0"> j</label>'
+        + '<button type="button" class="second" data-pdel="' + i + '" title="Retirer cette pièce" style="padding:4px 8px">✕</button></div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px">' + TYPES_SA.map(function (t) { return '<label class="petit" style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" data-pt="' + t[0] + '"' + ((p.types || []).indexOf(t[0]) >= 0 ? " checked" : "") + ' style="width:16px;height:16px;margin:0"> ' + t[1] + '</label>'; }).join("") + '</div></div>';
+    }).join("") + '<button type="button" class="second" data-madd="pieces" title="Ajouter une pièce à fournir">+ Ajouter une pièce</button> '
+      + '<button type="button" class="second" data-morig="pieces" title="Revenir à la liste livrée avec l\'appli">Remettre la liste d\'origine</button></div>';
+  }
+  function lireConv(ed) {
+    var m = { titre: ed.querySelector('[data-mc="titre"]').value.trim(), parties: ed.querySelector('[data-mc="parties"]').value.trim(), final: ed.querySelector('[data-mc="final"]').value.trim(), articles: [] };
+    ed.querySelectorAll('input[data-mt="titre"]').forEach(function (t) { var i = t.dataset.ma, x = ed.querySelector('textarea[data-ma="' + i + '"]'); m.articles.push({ titre: t.value.trim(), texte: x ? x.value.trim() : "" }); });
+    m.articles = m.articles.filter(function (a) { return a.titre || a.texte; });
+    return m;
+  }
+  function lirePieces(ed) {
+    var pris = {}, l = [];
+    ed.querySelectorAll("[data-pi]").forEach(function (r) { var nom = r.querySelector("[data-pn]").value.trim(); if (!nom) return;
+      var id = r.dataset.pid && !pris[r.dataset.pid] ? (pris[r.dataset.pid] = 1, r.dataset.pid) : idPiece(nom, pris);
+      l.push({ id: id, nom: nom, types: [].slice.call(r.querySelectorAll("[data-pt]:checked")).map(function (c) { return c.dataset.pt; }), delai: Math.max(0, Math.min(365, Math.round(Number(r.querySelector("[data-pd]").value) || 0))) }); });
+    return l;
+  }
+  /* Champ caché du modèle : vide s'il est identique à l'origine (la commune suit alors l'appli si le texte d'origine évolue). */
+  function syncModele(ed) {
+    var cache = ed.parentNode.querySelector("input[data-k]"); if (!cache) return;
+    var v = ed.dataset.ed === "conv" ? lireConv(ed) : lirePieces(ed), orig = ed.dataset.ed === "conv" ? CONV_ORIGINE : PIECES_ORIGINE;
+    cache.value = JSON.stringify(v) === JSON.stringify(orig) ? "" : JSON.stringify(v);
+  }
+  /* Logo : réduit à 360 × 180 au plus et à moins de 40 000 caractères (PNG, sinon JPEG sur fond blanc). */
+  function logoReduit(fichier) {
+    return new Promise(function (ok, ko) {
+      var u = URL.createObjectURL(fichier), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 360 / im.width, 180 / im.height), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        var g = c.getContext("2d"); g.drawImage(im, 0, 0, c.width, c.height); var d = c.toDataURL("image/png");
+        if (d.length > 40000) { var c2 = document.createElement("canvas"); c2.width = c.width; c2.height = c.height; var g2 = c2.getContext("2d"); g2.fillStyle = "#fff"; g2.fillRect(0, 0, c2.width, c2.height); g2.drawImage(c, 0, 0);
+          for (var q = 0.85; q >= 0.4 && d.length > 40000; q -= 0.15) d = c2.toDataURL("image/jpeg", q); }
+        URL.revokeObjectURL(u); if (d.length > 40000) ko(new Error("Logo trop détaillé : choisissez une image plus simple.")); else ok(d);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); ko(new Error("Image illisible.")); }; im.src = u;
+    });
+  }
   var CHAMPS_SA = REG_SA.filter(function (p) { return p.k; });
   var REGL_SA = "*";
   function defSa(k) { var p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0], v = (SA && SA.defauts || {})[k]; return v != null && v !== "" ? String(v) : (p && p.defaut) || ""; }
@@ -233,6 +321,13 @@
     if (p.sec) return '<h3 style="margin:22px 0 6px;padding-top:12px;border-top:1px solid var(--trait);font-size:16px">' + esc(p.sec) + '</h3>' + (p.aide ? '<div class="sal-aide">' + p.aide + '</div>' : '');
     var v = val == null ? "" : String(val), def = defSa(p.k);
     var aide = p.aide ? '<p class="petit" style="margin:2px 0 4px;opacity:.8">' + esc(p.aide) + '</p>' : '';
+    if (p.seul && (p.seul === "commun") !== !!communs) return "";
+    if (p.type === "logo") return '<label><b>' + esc(p.lib) + '</b></label>' + aide + '<div class="sal-logo"><input type="hidden" data-k="' + p.k + '" value="' + esc(v) + '">'
+      + (v ? '<img src="' + esc(v) + '" alt="Logo" style="max-height:70px;max-width:200px;background:#fff;border:1px solid var(--trait);border-radius:8px;padding:4px">' : '<span class="petit">Aucun logo.</span>')
+      + ' <label class="second" style="display:inline-block;cursor:pointer;padding:6px 10px;border-radius:8px" title="Choisir l\'image du logo (PNG, JPEG ou WebP)">🖼️ ' + (v ? "Changer" : "Choisir une image") + '<input type="file" data-logof accept="image/png,image/jpeg,image/webp" hidden></label>'
+      + (v ? ' <button type="button" class="second" data-logox title="Ne plus utiliser de logo pour cette commune">Retirer</button>' : '') + '</div>';
+    if (p.type === "modconv" || p.type === "modpieces") return '<label><b>' + esc(p.lib) + '</b>' + (v ? '' : ' <span class="agm-def">— modèle d\'origine de l\'appli</span>') + '</label>' + aide
+      + '<div><input type="hidden" data-k="' + p.k + '" value="' + esc(v) + '">' + (p.type === "modconv" ? edConv(v) : edPieces(v)) + '</div>';
     if (p.type === "ouinon") return champSa({ k: p.k, lib: p.lib, aide: p.aide, type: "choix", opts: [["oui", "Oui"], ["non", "Non"]] }, val, communs);
     if (p.type === "lien" || p.type === "zone") {
       var libz = '<label><b>' + esc(p.lib) + '</b>' + (communs ? '' : ' <span class="agm-def">— commun : ' + esc(def || "vide") + '</span>') + '</label>' + aide;
@@ -293,6 +388,29 @@
   }
   $("sal-choix").addEventListener("change", function () { REGL_SA = $("sal-choix").value; PAV.msg("sal-regl-msg", ""); dessinerReglages(); });
   $("sal-regl").addEventListener("change", function (e) { var d = e.target.closest("[data-kdef]"); if (!d) { var k = e.target.dataset && e.target.dataset.k, cb = k && $("sal-regl").querySelector('[data-kdef="' + k + '"]'); if (cb && e.target.type === "color") cb.checked = false; } });
+  /* Logo et modèles : saisie, ajout, retrait, ordre ; le champ caché suit chaque modification. */
+  $("sal-regl").addEventListener("input", function (e) { var ed = e.target.closest(".sal-ed"); if (ed) syncModele(ed); });
+  $("sal-regl").addEventListener("change", function (e) {
+    var ed = e.target.closest(".sal-ed"); if (ed) syncModele(ed);
+    var f = e.target.closest("[data-logof]"); if (!f || !f.files[0]) return;
+    var bloc = f.closest(".sal-logo"), k = bloc.querySelector("input[data-k]").dataset.k;
+    logoReduit(f.files[0]).then(function (d) { var p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0]; bloc.parentNode.querySelector(".sal-logo").outerHTML = champSa(p, d, false).replace(/^[\s\S]*?(<div class="sal-logo">)/, "$1"); PAV.msg("sal-regl-msg", "Logo prêt : enregistrez pour l'utiliser.", "ok"); })
+      .catch(function (er) { PAV.msg("sal-regl-msg", er.message, "ko"); });
+  });
+  $("sal-regl").addEventListener("click", function (e) {
+    var t = e.target, ed = t.closest(".sal-ed");
+    if (t.closest("[data-logox]")) { var bl = t.closest(".sal-logo"), k = bl.querySelector("input[data-k]").dataset.k, p = CHAMPS_SA.filter(function (x) { return x.k === k; })[0];
+      bl.outerHTML = champSa(p, "", false).replace(/^[\s\S]*?(<div class="sal-logo">)/, "$1"); PAV.msg("sal-regl-msg", "Logo retiré : enregistrez pour confirmer.", "ok"); return; }
+    if (!ed) return;
+    var conv = ed.dataset.ed === "conv", cache = ed.parentNode.querySelector("input[data-k]"), v = conv ? lireConv(ed) : lirePieces(ed);
+    if (t.closest("[data-morig]")) v = conv ? JSON.parse(JSON.stringify(CONV_ORIGINE)) : JSON.parse(JSON.stringify(PIECES_ORIGINE));
+    else if (t.closest("[data-madd]")) { if (conv) v.articles.push({ titre: "Nouvel article", texte: "" }); else v.push({ id: "", nom: "Nouvelle pièce", types: TOUS_SA.slice(), delai: 7 }); }
+    else if (t.closest("[data-mdel]")) v.articles.splice(+t.closest("[data-mdel]").dataset.mdel, 1);
+    else if (t.closest("[data-mup]")) { var i = +t.closest("[data-mup]").dataset.mup, x = v.articles.splice(i, 1)[0]; v.articles.splice(i - 1, 0, x); }
+    else if (t.closest("[data-pdel]")) v.splice(+t.closest("[data-pdel]").dataset.pdel, 1);
+    else return;
+    var js = JSON.stringify(v); cache.value = js; ed.outerHTML = conv ? edConv(js) : edPieces(js); syncModele(cache.parentNode.querySelector(".sal-ed"));
+  });
   $("sal-regl").addEventListener("click", function (e) {
     var bt = e.target.closest('[data-salr="ok"]'); if (!bt) return;
     var pan = bt.closest("[data-com]"), com = pan.dataset.com, par = lireRegSa(pan, com === "*");
