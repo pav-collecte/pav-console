@@ -631,10 +631,24 @@
   var QR_MOD = {};
   /* Modules d'un agent : « collecte » (appli de tournée, par défaut) ou « agenda » (agenda mairie).
      Même code agent pour les deux ; seul le site change. */
-  var NOM_MODULE = { collecte: "Collecte", agenda: "Agenda", salles: "Salles" };
+  var NOM_MODULE = { collecte: "Collecte", agenda: "Agenda", salles: "Salles", portail: "Portail" };
+  /* Appli de la mairie (portail) : présente quand le site Collecte de la commune a un portail.json
+     ({ adresse, nom }, posé à la mise en service du portail). undefined = pas encore lu, "" = pas de portail. */
+  var PORTAIL = {};
+  function portailCommune(com) {
+    if (PORTAIL[com] && PORTAIL[com].then) return PORTAIL[com];
+    if (PORTAIL[com] !== undefined) return Promise.resolve(PORTAIL[com]);
+    var site = siteCommune(com);
+    if (!site) return Promise.resolve("");
+    return (PORTAIL[com] = fetch(site + "/portail.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (p) { PORTAIL[com] = p && /^https:\/\/[^\s"<>]+$/.test(p.adresse || "") ? { adresse: String(p.adresse).replace(/\/+$/, ""), nom: String(p.nom || "") } : ""; return PORTAIL[com]; })
+      .catch(function () { PORTAIL[com] = ""; return ""; }));
+  }
+  function portailSite(com) { var p = PORTAIL[com]; return p && p.adresse ? p.adresse : ""; }
   /* Message quand l'appli du module n'est pas en service pour la commune. */
-  function nonDeploye(mod) { return mod === "agenda" ? "L'agenda de cette commune n'est pas déployé (onglet Agenda mairie)." : mod === "salles" ? "L'appli Salles de cette commune n'est pas en service (onglet Salles)." : "Adresse du site de la commune inconnue (onglet Communes, colonne site)."; }
+  function nonDeploye(mod) { if (mod === "portail") return "Pas d'appli de la mairie (portail) pour cette commune."; return mod === "agenda" ? "L'agenda de cette commune n'est pas déployé (onglet Agenda mairie)." : mod === "salles" ? "L'appli Salles de cette commune n'est pas en service (onglet Salles)." : "Adresse du site de la commune inconnue (onglet Communes, colonne site)."; }
   function lienModule(mod, com, code) {
+    if (mod === "portail") { var sp = portailSite(com); return sp ? sp + "/#code=" + encodeURIComponent(code) : ""; }
     if (mod === "agenda") { var sa = PAV.agendaSite ? PAV.agendaSite(com) : ""; return sa ? sa + "/#code=" + encodeURIComponent(code) : ""; }
     if (mod === "salles") { var ss = PAV.sallesSite ? PAV.sallesSite(com) : ""; return ss ? ss + "/#code=" + encodeURIComponent(code) : ""; }
     var site = siteCommune(com); return site ? lienCode(site, code) : "";
@@ -682,6 +696,9 @@
   function messageAcces(ag, com, mod) {
     var site = siteCommune(com), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
     var nomC = c ? (c.nom || c.commune) : com, lien = mod === "collecte" || !mod ? lienCode(site, ag.code) : lienModule(mod, com, ag.code);
+    if (mod === "portail") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'appli de la mairie (" + ((PORTAIL[com] && PORTAIL[com].nom) || "Mairie " + deNom(nomC)) + ") : tous tes outils au même endroit.\n" + lien
+      + "\n\n1. Ouvre ce lien sur ton téléphone : tu es connecté avec ton code.\n2. Touche « Installer » en haut de l'appli, puis confirme : l'icône de la mairie arrive sur l'écran d'accueil.\n3. Tu peux ensuite retirer les anciennes icônes (Collecte, Agenda, Salles).\n\nTon code, si l'appli te le redemande : " + ag.code
+      + "\n\nCe lien est personnel : ne le transfère pas." };
     if (mod === "salles") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'appli de gestion des salles " + deNom(nomC) + " :\n" + lien
       + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'appli te le redemande : " + ag.code
       + "\n\nCe lien est personnel : ne le transfère pas." };
@@ -694,9 +711,26 @@
   }
   /* Mail d'accès mis en forme : icône de l'appli, bouton, étapes, code, signature (réglages communs de la console). */
   function echapH(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
-  function iconeModule(mod, com) { var b = mod === "agenda" ? (PAV.agendaSite ? PAV.agendaSite(com) : "") : mod === "salles" ? (PAV.sallesSite ? PAV.sallesSite(com) : "") : siteCommune(com); return b ? String(b).replace(/\/+$/, "") + "/icon-192.png" : ""; }
+  function iconeModule(mod, com) { var b = mod === "portail" ? portailSite(com) : mod === "agenda" ? (PAV.agendaSite ? PAV.agendaSite(com) : "") : mod === "salles" ? (PAV.sallesSite ? PAV.sallesSite(com) : "") : siteCommune(com); return b ? String(b).replace(/\/+$/, "") + "/icon-192.png" : ""; }
   function deNom(n) { return /^[aeiouyhâàéèêëîïôûü]/i.test(n) ? "d'" + n : "de " + n; }
+  function mailPortail(ag, com, sig) {
+    var m = messageAcces(ag, com, "portail"), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
+    var nomP = (PORTAIL[com] && PORTAIL[com].nom) || "Mairie " + deNom(nomC), ico = iconeModule("portail", com), F = "font-family:Arial,Helvetica,sans-serif;";
+    var etapes = ["Ouvrez le bouton ci-dessus sur votre téléphone : vous êtes connecté avec votre code.", "Touchez « Installer » en haut de l'appli, puis confirmez : l'icône de la mairie arrive sur l'écran d'accueil.", "Vous pouvez ensuite retirer les anciennes icônes (Collecte, Agenda, Salles)."];
+    var h = '<div style="' + F + 'font-size:14px;line-height:1.5;color:#1A1F1C;max-width:560px">'
+      + '<p style="margin:0 0 14px">' + (ico ? '<img src="' + echapH(ico) + '" width="56" height="56" alt="" style="width:56px;height:56px;border-radius:12px;vertical-align:middle;margin-right:10px">' : '')
+      + '<b style="font-size:18px;vertical-align:middle">' + echapH(nomP) + '</b></p>'
+      + '<p style="margin:0 0 12px">Bonjour' + (ag.nom ? " " + echapH(ag.nom) : "") + ',</p>'
+      + '<p style="margin:0 0 14px">Voici votre accès personnel à l\'appli de la mairie : tous vos outils au même endroit.</p>'
+      + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:#1F3A2E;color:#FFFFFF;padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">🏠 Ouvrir l\'appli de la mairie</a></p>'
+      + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
+      + '<p style="margin:0 0 6px">Votre code, si l\'appli vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
+      + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
+      + signatureHtml(sig) + '</div>';
+    return { sujet: "Votre accès à l'appli " + nomP, html: h, texte: m.texte + signatureTexte(sig), lien: m.lien };
+  }
   function mailAcces(ag, com, mod, sig) {
+    if (mod === "portail") return mailPortail(ag, com, sig);
     var m = messageAcces(ag, com, mod), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
     var sa2 = mod === "salles", ag2 = mod === "agenda" || sa2, ico = iconeModule(mod, com), coul = ag2 ? "#1F3A2E" : "#E8B000", encre = ag2 ? "#FFFFFF" : "#1A1F1C";
     var titre = sa2 ? "Salles " + deNom(nomC) : mod === "agenda" ? "Agenda partagé de l'équipe" : "Collecte — points d'apport volontaire " + deNom(nomC);
@@ -2589,6 +2623,13 @@
         } else if (siteSa === null) cadreModule("🏛️ Salles", [sab], [], "Chargement…");
         else if (!siteSa) cadreModule("🏛️ Salles", [sab], [], "Appli Salles pas encore en service pour cette commune (onglet Salles).");
         else cadreModule("🏛️ Salles", [sab], boutonsModule("salles"), null, "salles");
+        /* Appli de la mairie (portail) : en plus des modules, pour les communes qui l'ont (portail.json). */
+        var placePortail = document.createElement("div"); bloc.appendChild(placePortail);
+        portailCommune(com).then(function (p) {
+          if (!p || !p.adresse) { placePortail.remove(); return; }
+          cadreModule("🏠 Appli de la mairie", [], boutonsModule("portail"), null, "portail");
+          placePortail.replaceWith(bloc.lastChild);
+        });
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";
@@ -4104,7 +4145,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=113" defer></script>
+<script src="gestion.js?v=114" defer></script>
 <script src="agenda-mairie.js?v=10" defer></script>
 <script src="salles-mairie.js?v=16" defer></script>
 <script src="drive-partages.js?v=3" defer></script>

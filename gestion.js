@@ -64,7 +64,7 @@
   /* Trace des accès envoyés aux agents : une ligne dans le journal Echanges du classeur commun
      (comme les envois de devis), lisible dans la fiche client. Le résumé suit toujours le format
      « Accès <Module> envoyé à <nom> [<code>] … » : c'est lui qui est relu par l'onglet Agents. */
-  var RX_TRACE = /^Accès (Collecte|Agenda|Salles) (?:envoyé|remis|noté envoyé)[^\[]*\[([^\]]+)\](.*)$/;
+  var RX_TRACE = /^Accès (Collecte|Agenda|Salles|Portail) (?:envoyé|remis|noté envoyé)[^\[]*\[([^\]]+)\](.*)$/;
   PAV.tracesAcces = function (com) {
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
       .then(function () {
