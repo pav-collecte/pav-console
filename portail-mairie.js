@@ -13,15 +13,15 @@
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var MODULES = [
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
-    ["actualites", "Actualités", "tuile qui ouvre la liste des articles, lus sur le site de la commune"],
+    ["actualites", "Actualités", "tuile qui ouvre « À la une » (articles) et « À venir » (agenda), lus sur le site de la commune"],
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
     ["question", "Poser une question à la mairie", "chatbot du site de la mairie"],
     ["site", "Web (site de la mairie)", "tuile vers le site"],
     ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"]
   ];
   var RESEAUX = [["facebook", "Facebook"], ["instagram", "Instagram"], ["panneaupocket", "PanneauPocket"]];
-  var TYPES = { wordpress: "site WordPress", rss: "flux RSS", page: "lecture de la page du site" };
-  var PO = null, PO_CHARGE = null, PJ = {}, OUVERT = "", TEST = {};
+  var TYPES = { wordpress: "site WordPress", rss: "flux RSS", page: "lecture de la page du site", tribe: "agenda WordPress (The Events Calendar)", ical: "flux iCal" };
+  var PO = null, PO_CHARGE = null, PJ = {}, OUVERT = "", TEST = {}, TESTAG = {};
 
   var b = document.createElement("button"); b.dataset.onglet = "appli"; b.textContent = "Appli mairie";
   var apres = nav.querySelector('button[data-onglet="salles"]') || nav.querySelector('button[data-onglet="agmairie"]');
@@ -100,6 +100,7 @@
     var d = document.createElement("div"); d.className = "po-d";
     var mods = r ? r.modules : MODULES.map(function (m) { return m[0]; }), dates = (r && r.dates) || {};
     var t = TEST[c.commune] || (r && r.actus_url ? { type: r.actus_type, url: r.actus_url } : null);
+    var ta = TESTAG[c.commune] || (r && r.agenda_url ? { type: r.agenda_type, url: r.agenda_url } : null);
     d.innerHTML = '<p class="petit" style="margin:0 0 6px"><b>Modules affichés dans l\'appli de ' + esc(c.nom || c.commune) + '</b></p>'
       + MODULES.map(function (m) {
         var on = mods.indexOf(m[0]) >= 0;
@@ -107,7 +108,10 @@
           + (on && dates[m[0]] ? " · activé le " + dateFR(dates[m[0]]) : "") + '</small></span></label>'
           + (m[0] === "actualites" ? '<div class="po-bloc" data-bloc="actualites"><label class="petit">Adresse du site, ou de sa page « Actualités », ou de son flux RSS</label>'
             + '<input type="url" data-actus placeholder="https://www.mairie-exemple.fr/actualites" value="' + esc((t && t.url) || "") + '"><button type="button" class="second" data-tester>Tester</button>'
-            + '<div data-resultat class="petit">' + (t && t.type ? '<span class="po-ok">Source : ' + esc(TYPES[t.type] || t.type) + '</span>' : "") + '</div></div>' : "")
+            + '<div data-resultat class="petit">' + (t && t.type ? '<span class="po-ok">Source : ' + esc(TYPES[t.type] || t.type) + '</span>' : "") + '</div>'
+            + '<label class="petit" style="display:block;margin-top:12px">Onglet « À venir » (facultatif) : adresse de l\'agenda du site, de sa page « Agenda » ou de son flux iCal</label>'
+            + '<input type="url" data-agenda placeholder="https://www.mairie-exemple.fr/agenda" value="' + esc((ta && ta.url) || "") + '"><button type="button" class="second" data-tester-agenda>Tester</button>'
+            + '<div data-resultat-agenda class="petit">' + (ta && ta.type ? '<span class="po-ok">Agenda : ' + esc(TYPES[ta.type] || ta.type) + '</span>' : "") + '</div></div>' : "")
           + (m[0] === "suivre" ? '<div class="po-bloc" data-bloc="suivre">' + RESEAUX.map(function (x) {
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
       }).join("")
@@ -124,12 +128,25 @@
         res.innerHTML = '<span class="po-ok">Source trouvée : ' + esc(TYPES[j.type] || j.type) + '</span><ul>' + (j.articles || []).map(function (a) { return "<li>" + esc(a.titre) + (a.date ? " <span style=\"opacity:.6\">(" + dateFR(a.date) + ")</span>" : "") + "</li>"; }).join("") + "</ul>";
       }).catch(function (e) { delete TEST[c.commune]; res.textContent = e.message; }).then(function () { btn.disabled = false; });
     };
+    d.querySelector("[data-tester-agenda]").onclick = function () {
+      var u = d.querySelector("[data-agenda]").value.trim(), res = d.querySelector("[data-resultat-agenda]"), btn = this;
+      if (!u) { delete TESTAG[c.commune]; res.textContent = "Pas d'agenda : l'onglet « À venir » ne s'affiche pas."; return; }
+      btn.disabled = true; res.textContent = "Lecture de l'agenda du site…";
+      api("portail-tester", { url: u, quoi: "agenda" }).then(function (j) {
+        TESTAG[c.commune] = { type: j.type, url: j.url };
+        d.querySelector("[data-agenda]").value = j.url;
+        res.innerHTML = '<span class="po-ok">Agenda trouvé : ' + esc(TYPES[j.type] || j.type) + '</span><ul>' + (j.articles || []).map(function (a) { return "<li>" + esc(a.titre) + ' <span style="opacity:.6">(' + dateFR(a.debut) + ")</span></li>"; }).join("") + "</ul>";
+      }).catch(function (e) { delete TESTAG[c.commune]; res.textContent = e.message; }).then(function () { btn.disabled = false; });
+    };
     d.querySelector("[data-enregistrer]").onclick = function () {
       var btn = this, choisis = Array.prototype.filter.call(d.querySelectorAll("[data-mod]"), function (x) { return x.checked; }).map(function (x) { return x.dataset.mod; });
       var tt = TEST[c.commune] || (r && r.actus_url ? { type: r.actus_type, url: r.actus_url } : null);
       if (tt && d.querySelector("[data-actus]").value.trim() !== tt.url) tt = null;
       if (choisis.indexOf("actualites") >= 0 && !tt) { dire("Actualités : collez l'adresse puis touchez « Tester » avant d'enregistrer.", "ko"); return; }
-      var corps = { commune: c.commune, modules: choisis, actus_type: tt ? tt.type : "", actus_url: tt ? tt.url : "" };
+      var ag = TESTAG[c.commune] || (r && r.agenda_url ? { type: r.agenda_type, url: r.agenda_url } : null), agv = d.querySelector("[data-agenda]").value.trim();
+      if (ag && agv !== ag.url) ag = null;
+      if (agv && !ag) { dire("Agenda du site : touchez « Tester » à côté de son adresse avant d'enregistrer (ou videz le champ).", "ko"); return; }
+      var corps = { commune: c.commune, modules: choisis, actus_type: tt ? tt.type : "", actus_url: tt ? tt.url : "", agenda_type: ag ? ag.type : "", agenda_url: ag ? ag.url : "" };
       RESEAUX.forEach(function (x) { corps[x[0]] = d.querySelector('[data-res="' + x[0] + '"]').value.trim(); });
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
