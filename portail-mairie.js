@@ -12,6 +12,7 @@
   if (!nav || !main || !api) return;
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var MODULES = [
+    ["alertes", "Alertes", "bandeau en tête de l'appli (inondation, tempête, route fermée…), lu toutes les 5 minutes dans la rubrique « Alerte » du site WordPress de la commune"],
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
     ["actualites", "Actualités", "tuile qui ouvre « À la une » (articles) et « À venir » (agenda), lus sur le site de la commune"],
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
