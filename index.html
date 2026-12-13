@@ -237,7 +237,7 @@
   <section id="acces">
     <div class="carte">
       <h2>Accès aux communes</h2>
-      <p class="petit">Pour chaque commune : « Collecte » ouvre l'appli de tournée, déjà connectée avec le code administrateur commun, « Météo » ouvre la page publique de l'état des points. Chaque lien s'ouvre dans un nouvel onglet.</p>
+      <p class="petit">Pour chaque commune : « Collecte » ouvre l'appli de tournée, déjà connectée avec le code administrateur commun, « Météo » ouvre la page publique de l'état des points, « Mairie » ouvre l'appli de la mairie (portail) quand la commune en a une. Chaque lien s'ouvre dans un nouvel onglet.</p>
       <div id="liste-acces"></div>
     </div>
     <div class="carte" id="carte-partages">
@@ -576,7 +576,7 @@
       aucun.style.display = vus ? "none" : "block";
     };
     rech.addEventListener("input", filtrer);
-    if (CODE_COLLECTE) { var okc = document.createElement("p"); okc.className = "petit"; okc.style.cssText = "color:var(--vert);font-weight:700"; okc.textContent = "🔑 Collecte, Agenda et Salles s'ouvrent en administrateur, avec le code administrateur commun (••••" + CODE_COLLECTE.slice(-2) + "). La Météo est une page publique."; box.appendChild(okc); }
+    if (CODE_COLLECTE) { var okc = document.createElement("p"); okc.className = "petit"; okc.style.cssText = "color:var(--vert);font-weight:700"; okc.textContent = "🔑 Collecte, Agenda, Salles et Mairie s'ouvrent en administrateur, avec le code administrateur commun (••••" + CODE_COLLECTE.slice(-2) + "). La Météo est une page publique."; box.appendChild(okc); }
     if (!CODE_COLLECTE) { var avert = document.createElement("p"); avert.className = "petit"; avert.innerHTML = "Code administrateur commun absent : ajoutez la ligne <b>collecte.codeAdmin</b> (ADMIN…, 10 caractères au moins) dans l'onglet Admin du classeur commun pour que « Collecte » ouvre l'appli déjà connectée."; box.appendChild(avert); }
     l0.forEach(function (c) {
       var site = siteCommune(c.commune);
@@ -590,17 +590,21 @@
       /* Agenda mairie (agenda-mairie.js) : lien connecté si l'agenda de la commune est déployé ; null = pas encore chargé. */
       var lAg = window.PAV && PAV.agendaLien ? PAV.agendaLien(c.commune) : "";
       var lSa = window.PAV && PAV.sallesLien ? PAV.sallesLien(c.commune) : "";
-      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? (CODE_COLLECTE ? lienCode(site, CODE_COLLECTE) : site + "/") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""], [CODE_COLLECTE ? "📅 Agenda 🔑" : "📅 Agenda", lAg || ""], [CODE_COLLECTE ? "🏛️ Salles 🔑" : "🏛️ Salles", lSa || ""]].forEach(function (b, ib) {
+      /* Appli de la mairie (portail) : lue dans portail.json du site Collecte ; on redessine une fois lue. */
+      if (PORTAIL[c.commune] === undefined) portailCommune(c.commune).then(function (p) { if (p) dessinerAcces(); });
+      var sPo = portailSite(c.commune), lPo = sPo ? sPo + "/" + (CODE_COLLECTE ? "#code=" + encodeURIComponent(CODE_COLLECTE) : "") : "";
+      [[CODE_COLLECTE ? "📱 Collecte 🔑" : "📱 Collecte", site ? (CODE_COLLECTE ? lienCode(site, CODE_COLLECTE) : site + "/") : ""], ["⛅ Météo", site ? site + "/meteo/" : ""], [CODE_COLLECTE ? "📅 Agenda 🔑" : "📅 Agenda", lAg || ""], [CODE_COLLECTE ? "🏛️ Salles 🔑" : "🏛️ Salles", lSa || ""], [CODE_COLLECTE ? "🏠 Mairie 🔑" : "🏠 Mairie", lPo]].forEach(function (b, ib) {
         if (!b[1]) {
           var vide = document.createElement("span");
           vide.style.cssText = "min-width:96px";
           if (ib === 2) { vide.textContent = "📅 —"; vide.title = lAg === null ? "Chargement…" : (PAV.agendaIndisponible && PAV.agendaIndisponible()) || "Agenda pas encore déployé pour cette commune (onglet Agenda mairie)"; vide.style.cssText = "min-width:96px;opacity:.4;font-size:13px;text-align:center"; }
+          if (ib === 4) { vide.textContent = "🏠 —"; vide.title = PORTAIL[c.commune] === undefined || (PORTAIL[c.commune] && PORTAIL[c.commune].then) ? "Chargement…" : "Pas encore d'appli de la mairie (portail) pour cette commune"; vide.style.cssText = "min-width:96px;opacity:.4;font-size:13px;text-align:center"; }
           if (ib === 3) { vide.textContent = "🏛️ —"; vide.title = lSa === null ? "Chargement…" : "Appli Salles pas encore en service pour cette commune (onglet Salles)"; vide.style.cssText = "min-width:96px;opacity:.4;font-size:13px;text-align:center"; }
           bts.appendChild(vide); return;
         }
         var a = document.createElement("a"); a.href = b[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = b[0];
         a.style.cssText = "display:block;min-width:96px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:8px 12px;border-radius:9px;background:var(--vert);color:#fff;font-size:14px;font-weight:700;text-decoration:none";
-        if (CODE_COLLECTE && ib !== 1) a.title = "Ouvre " + (ib === 2 ? "l'agenda" : ib === 3 ? "l'appli Salles" : "l'appli") + " en administrateur (code administrateur commun)";
+        if (CODE_COLLECTE && ib !== 1) a.title = "Ouvre " + (ib === 2 ? "l'agenda" : ib === 3 ? "l'appli Salles" : ib === 4 ? "l'appli de la mairie" : "l'appli") + " en administrateur (code administrateur commun)";
         bts.appendChild(a);
       });
       ligne.appendChild(bts);
