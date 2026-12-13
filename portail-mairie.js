@@ -117,8 +117,12 @@
             + '<label class="petit">Adresse du site</label><input type="url" data-al-site placeholder="https://www.mairie-exemple.fr" value="' + esc((r && r.alertes_site) || (t && t.url ? t.url.replace(/^(https:\/\/[^\/]+).*$/, "$1") : "")) + '">'
             + '<label class="petit">Identifiant WordPress</label><input type="text" autocomplete="off" data-al-ident value="' + esc((r && r.alertes_identifiant) || "") + '">'
             + '<label class="petit">Mot de passe d\'application</label><input type="password" autocomplete="new-password" data-al-mdp placeholder="' + (r && r.alertes_acces ? "déjà enregistré : laisser vide pour le garder" : "xxxx xxxx xxxx xxxx xxxx xxxx") + '">'
-            + '<label class="po-mod" style="margin-top:8px"><input type="checkbox" data-al-reseaux' + (r && r.alertes_reseaux ? " checked" : "") + '><span>Diffusion Facebook, Instagram, PanneauPocket en place<small>circuit n8n de la commune (aujourd\'hui : Albon seulement). Coché : l\'équipe peut diffuser une alerte sur les réseaux</small></span></label>'
-            + '<button type="button" class="second" data-tester-alertes>Tester</button><div data-resultat-alertes class="petit">' + (r && r.alertes_acces ? '<span class="po-ok">Accès enregistré' + (r.alertes_site ? " pour " + esc(r.alertes_site) : "") + '</span>' : "") + '</div></div>' : "")
+            + '<button type="button" class="second" data-tester-alertes>Tester</button><div data-resultat-alertes class="petit">' + (r && r.alertes_acces ? '<span class="po-ok">Accès enregistré' + (r.alertes_site ? " pour " + esc(r.alertes_site) : "") + '</span>' : "") + '</div>'
+            + '<p class="petit" style="margin:12px 0 4px"><b>Diffuser les alertes sur les réseaux de la commune</b> (texte tel quel, facultatif). Facebook : la mairie vous ajoute comme gestionnaire de sa page ; Instagram suit la page s\'il y est relié.</p>'
+            + '<label class="petit">Identifiant de la page Facebook (nombre)</label><input type="text" inputmode="numeric" data-al-fb placeholder="ex. 109519000787649" value="' + esc((r && r.alertes_facebook_page) || "") + '">'
+            + '<label class="petit">Compte Instagram (facultatif : sinon celui relié à la page)</label><input type="text" inputmode="numeric" data-al-ig value="' + esc((r && r.alertes_instagram) || "") + '">'
+            + '<label class="petit">Clé API PanneauPocket</label><input type="password" autocomplete="new-password" data-al-pp placeholder="' + (r && r.alertes_panneaupocket ? "déjà enregistrée : laisser vide pour la garder" : "clé donnée par PanneauPocket") + '">'
+            + '</div>' : "")
           + (m[0] === "suivre" ? '<div class="po-bloc" data-bloc="suivre">' + RESEAUX.map(function (x) {
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
       }).join("")
@@ -170,7 +174,8 @@
         var change = mdp || ident !== ((r && r.alertes_identifiant) || "") || sit !== ((r && r.alertes_site) || "");
         if (change && !(al && al.site === sit && al.ident === ident && al.mdp === mdp)) { dire("Alertes : touchez « Tester » sous l'accès au site avant d'enregistrer.", "ko"); return; }
         if (!change && !(r && r.alertes_acces)) { dire("Alertes : indiquez l'accès au site (identifiant et mot de passe d'application) puis « Tester ».", "ko"); return; }
-        corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp; corps.alertes_reseaux = d.querySelector("[data-al-reseaux]").checked;
+        corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp; corps.alertes_facebook_page = d.querySelector("[data-al-fb]").value.trim(); corps.alertes_instagram = d.querySelector("[data-al-ig]").value.trim(); corps.alertes_panneaupocket = d.querySelector("[data-al-pp]").value.trim();
+        if ((corps.alertes_facebook_page && !/^\d{5,25}$/.test(corps.alertes_facebook_page)) || (corps.alertes_instagram && !/^\d{5,25}$/.test(corps.alertes_instagram))) { dire("Alertes : l'identifiant de la page Facebook et celui d'Instagram sont des nombres.", "ko"); return; }
       }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
