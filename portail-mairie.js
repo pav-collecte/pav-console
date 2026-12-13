@@ -12,7 +12,7 @@
   if (!nav || !main || !api) return;
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var MODULES = [
-    ["alertes", "Alertes", "bandeau en tête de l'appli (inondation, tempête, route fermée…), lu toutes les 5 minutes dans la rubrique « Alerte » du site WordPress de la commune"],
+    ["alertes", "Alertes", "bandeau en tête de l'appli (inondation, tempête, route fermée…). Le site est la source : les élus et agents publient depuis l'appli dans la rubrique « Alerte » du site WordPress"],
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
     ["actualites", "Actualités", "tuile qui ouvre « À la une » (articles) et « À venir » (agenda), lus sur le site de la commune"],
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
@@ -22,7 +22,7 @@
   ];
   var RESEAUX = [["facebook", "Facebook"], ["instagram", "Instagram"], ["panneaupocket", "PanneauPocket"]];
   var TYPES = { wordpress: "site WordPress", rss: "flux RSS", page: "lecture de la page du site", tribe: "agenda WordPress (The Events Calendar)", ical: "flux iCal" };
-  var PO = null, PO_CHARGE = null, PJ = {}, OUVERT = "", TEST = {}, TESTAG = {};
+  var PO = null, PO_CHARGE = null, PJ = {}, OUVERT = "", TEST = {}, TESTAG = {}, TESTAL = {};
 
   var b = document.createElement("button"); b.dataset.onglet = "appli"; b.textContent = "Appli mairie";
   var apres = nav.querySelector('button[data-onglet="salles"]') || nav.querySelector('button[data-onglet="agmairie"]');
@@ -113,11 +113,16 @@
             + '<label class="petit" style="display:block;margin-top:12px">Onglet « À venir » (facultatif) : adresse de l\'agenda du site, de sa page « Agenda » ou de son flux iCal</label>'
             + '<input type="url" data-agenda placeholder="https://www.mairie-exemple.fr/agenda" value="' + esc((ta && ta.url) || "") + '"><button type="button" class="second" data-tester-agenda>Tester</button>'
             + '<div data-resultat-agenda class="petit">' + (ta && ta.type ? '<span class="po-ok">Agenda : ' + esc(TYPES[ta.type] || ta.type) + '</span>' : "") + '</div></div>' : "")
+          + (m[0] === "alertes" ? '<div class="po-bloc" data-bloc="alertes"><p class="petit" style="margin:0 0 6px">Accès pour publier sur le site : un compte WordPress (rôle Éditeur) et un <b>mot de passe d\'application</b> (WordPress → Utilisateurs → Profil → Mots de passe d\'application). Il reste sur le serveur et n\'est jamais réaffiché. Le site doit avoir une rubrique « Alerte ».</p>'
+            + '<label class="petit">Adresse du site</label><input type="url" data-al-site placeholder="https://www.mairie-exemple.fr" value="' + esc((r && r.alertes_site) || (t && t.url ? t.url.replace(/^(https:\/\/[^\/]+).*$/, "$1") : "")) + '">'
+            + '<label class="petit">Identifiant WordPress</label><input type="text" autocomplete="off" data-al-ident value="' + esc((r && r.alertes_identifiant) || "") + '">'
+            + '<label class="petit">Mot de passe d\'application</label><input type="password" autocomplete="new-password" data-al-mdp placeholder="' + (r && r.alertes_acces ? "déjà enregistré : laisser vide pour le garder" : "xxxx xxxx xxxx xxxx xxxx xxxx") + '">'
+            + '<button type="button" class="second" data-tester-alertes>Tester</button><div data-resultat-alertes class="petit">' + (r && r.alertes_acces ? '<span class="po-ok">Accès enregistré' + (r.alertes_site ? " pour " + esc(r.alertes_site) : "") + '</span>' : "") + '</div></div>' : "")
           + (m[0] === "suivre" ? '<div class="po-bloc" data-bloc="suivre">' + RESEAUX.map(function (x) {
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
       }).join("")
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
-    var maj = function () { ["actualites", "suivre"].forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k + '"]').checked; }); };
+    var maj = function () { ["alertes", "actualites", "suivre"].forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k + '"]').checked; }); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
@@ -139,6 +144,16 @@
         res.innerHTML = '<span class="po-ok">Agenda trouvé : ' + esc(TYPES[j.type] || j.type) + '</span><ul>' + (j.articles || []).map(function (a) { return "<li>" + esc(a.titre) + ' <span style="opacity:.6">(' + dateFR(a.debut) + ")</span></li>"; }).join("") + "</ul>";
       }).catch(function (e) { delete TESTAG[c.commune]; res.textContent = e.message; }).then(function () { btn.disabled = false; });
     };
+    d.querySelector("[data-tester-alertes]").onclick = function () {
+      var res = d.querySelector("[data-resultat-alertes]"), btn = this, u = d.querySelector("[data-al-site]").value.trim();
+      if (!u) { res.textContent = "Indiquez l'adresse du site."; return; }
+      btn.disabled = true; res.textContent = "Connexion au site…";
+      api("portail-tester", { url: u, quoi: "alertes", commune: c.commune, identifiant: d.querySelector("[data-al-ident]").value.trim(), motdepasse: d.querySelector("[data-al-mdp]").value })
+        .then(function (j) { TESTAL[c.commune] = { site: j.site, ident: d.querySelector("[data-al-ident]").value.trim(), mdp: d.querySelector("[data-al-mdp]").value };
+          d.querySelector("[data-al-site]").value = j.site;
+          res.innerHTML = '<span class="po-ok">Accès vérifié : ' + esc(j.utilisateur) + ' peut publier sur ' + esc(j.site) + '. Rubrique : ' + esc(j.rubrique) + '.</span>'; })
+        .catch(function (e) { delete TESTAL[c.commune]; res.textContent = e.message; }).then(function () { btn.disabled = false; });
+    };
     d.querySelector("[data-enregistrer]").onclick = function () {
       var btn = this, choisis = Array.prototype.filter.call(d.querySelectorAll("[data-mod]"), function (x) { return x.checked; }).map(function (x) { return x.dataset.mod; });
       var tt = TEST[c.commune] || (r && r.actus_url ? { type: r.actus_type, url: r.actus_url } : null);
@@ -149,6 +164,13 @@
       if (agv && !ag) { dire("Agenda du site : touchez « Tester » à côté de son adresse avant d'enregistrer (ou videz le champ).", "ko"); return; }
       var corps = { commune: c.commune, modules: choisis, actus_type: tt ? tt.type : "", actus_url: tt ? tt.url : "", agenda_type: ag ? ag.type : "", agenda_url: ag ? ag.url : "" };
       RESEAUX.forEach(function (x) { corps[x[0]] = d.querySelector('[data-res="' + x[0] + '"]').value.trim(); });
+      if (choisis.indexOf("alertes") >= 0) {
+        var al = TESTAL[c.commune], ident = d.querySelector("[data-al-ident]").value.trim(), mdp = d.querySelector("[data-al-mdp]").value, sit = d.querySelector("[data-al-site]").value.trim();
+        var change = mdp || ident !== ((r && r.alertes_identifiant) || "") || sit !== ((r && r.alertes_site) || "");
+        if (change && !(al && al.site === sit && al.ident === ident && al.mdp === mdp)) { dire("Alertes : touchez « Tester » sous l'accès au site avant d'enregistrer.", "ko"); return; }
+        if (!change && !(r && r.alertes_acces)) { dire("Alertes : indiquez l'accès au site (identifiant et mot de passe d'application) puis « Tester ».", "ko"); return; }
+        corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp;
+      }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
         .then(dessiner).catch(function (e) { dire(e.message, "ko"); btn.disabled = false; });
