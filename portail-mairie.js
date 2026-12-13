@@ -13,7 +13,7 @@
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var MODULES = [
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
-    ["actualites", "Actualités", "bandeau « Dernières nouvelles » et liste « Toutes les actualités », lus sur le site de la commune"],
+    ["actualites", "Actualités", "tuile qui ouvre la liste des articles, lus sur le site de la commune"],
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
     ["question", "Poser une question à la mairie", "chatbot du site de la mairie"],
     ["site", "Web (site de la mairie)", "tuile vers le site"],
