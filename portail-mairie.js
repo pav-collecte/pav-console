@@ -117,6 +117,7 @@
             + '<label class="petit">Adresse du site</label><input type="url" data-al-site placeholder="https://www.mairie-exemple.fr" value="' + esc((r && r.alertes_site) || (t && t.url ? t.url.replace(/^(https:\/\/[^\/]+).*$/, "$1") : "")) + '">'
             + '<label class="petit">Identifiant WordPress</label><input type="text" autocomplete="off" data-al-ident value="' + esc((r && r.alertes_identifiant) || "") + '">'
             + '<label class="petit">Mot de passe d\'application</label><input type="password" autocomplete="new-password" data-al-mdp placeholder="' + (r && r.alertes_acces ? "déjà enregistré : laisser vide pour le garder" : "xxxx xxxx xxxx xxxx xxxx xxxx") + '">'
+            + '<label class="po-mod" style="margin-top:8px"><input type="checkbox" data-al-reseaux' + (r && r.alertes_reseaux ? " checked" : "") + '><span>Diffusion Facebook, Instagram, PanneauPocket en place<small>circuit n8n de la commune (aujourd\'hui : Albon seulement). Coché : l\'équipe peut diffuser une alerte sur les réseaux</small></span></label>'
             + '<button type="button" class="second" data-tester-alertes>Tester</button><div data-resultat-alertes class="petit">' + (r && r.alertes_acces ? '<span class="po-ok">Accès enregistré' + (r.alertes_site ? " pour " + esc(r.alertes_site) : "") + '</span>' : "") + '</div></div>' : "")
           + (m[0] === "suivre" ? '<div class="po-bloc" data-bloc="suivre">' + RESEAUX.map(function (x) {
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
@@ -169,7 +170,7 @@
         var change = mdp || ident !== ((r && r.alertes_identifiant) || "") || sit !== ((r && r.alertes_site) || "");
         if (change && !(al && al.site === sit && al.ident === ident && al.mdp === mdp)) { dire("Alertes : touchez « Tester » sous l'accès au site avant d'enregistrer.", "ko"); return; }
         if (!change && !(r && r.alertes_acces)) { dire("Alertes : indiquez l'accès au site (identifiant et mot de passe d'application) puis « Tester ».", "ko"); return; }
-        corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp;
+        corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp; corps.alertes_reseaux = d.querySelector("[data-al-reseaux]").checked;
       }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
