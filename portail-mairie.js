@@ -12,6 +12,7 @@
   if (!nav || !main || !api) return;
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var MODULES = [
+    ["signalements", "Signaler un problème", "grande tuile pour les habitants : une photo, la position prise toute seule, la catégorie = envoyé. L'équipe suit les signalements (liste, carte, fiche) dans « Mes outils » ; plusieurs habitants pour le même problème = priorité qui monte"],
     ["alertes", "Alertes", "bandeau en tête de l'appli (inondation, tempête, route fermée…). Le site est la source : les élus et agents publient depuis l'appli dans la rubrique « Alerte » du site WordPress"],
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
     ["actualites", "Actualités", "tuile qui ouvre « À la une » (articles) et « À venir » (agenda), lus sur le site de la commune"],
@@ -97,6 +98,32 @@
     });
   }
 
+  /* Signalements (14/12) : une ligne par catégorie « Nom : e-mails du service » ; sans e-mail, ce sont ceux par défaut. */
+  var CATS_DEFAUT = ["Route, trottoir", "Éclairage", "Dépôt sauvage", "Point de tri", "Arbre, végétation", "Autre"];
+  function blocSignal(g) {
+    g = g || {}; var s = g.seuils || [3, 5];
+    var cats = (g.categories && g.categories.length ? g.categories : CATS_DEFAUT.map(function (n) { return { nom: n, emails: "" }; }))
+      .map(function (k) { return k.nom + (k.emails ? " : " + k.emails : ""); }).join("\n");
+    var num = function (cle, v, min, max, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px">' + lib + ' <input type="number" data-sg="' + cle + '" min="' + min + '" max="' + max + '" value="' + esc(v) + '" style="width:5em"></label>'; };
+    return '<div class="po-bloc" data-bloc="signalements"><p class="petit" style="margin:0 0 6px">Les photos restent privées (dossier « photos privées » de la commune sur le Drive), jamais publiées. Les habitants ne donnent pas leur nom.</p>'
+      + '<label class="petit">Catégories (une par ligne, 8 au plus). Après « : », les e-mails du service qui reçoit cette catégorie.</label>'
+      + '<textarea data-sg="categories" rows="6" style="width:100%;font:inherit">' + esc(cats) + '</textarea>'
+      + '<label class="petit">E-mails par défaut (catégories sans e-mail)</label><input type="text" data-sg="emails" placeholder="mairie@exemple.fr, technique@exemple.fr" value="' + esc(g.emails || "") + '">'
+      + '<label class="petit">Élus prévenus quand un problème devient urgent</label><input type="text" data-sg="elus" placeholder="maire@exemple.fr" value="' + esc(g.elus || "") + '">'
+      + '<p class="petit" style="margin:10px 0 4px"><b>Signalé plusieurs fois</b> (même catégorie, moins de ' + esc(g.rayon || 50) + ' m, téléphones différents) : nouvel e-mail à chaque seuil.</p>'
+      + num("haute", s[0], 2, 50, "Priorité haute à") + num("urgente", s[1], 3, 100, "Urgent à")
+      + '<p class="petit" style="margin:10px 0 4px"><b>Effacement</b> des photos, commentaires et e-mails, et <b>limite</b> d\'envois par téléphone.</p>'
+      + num("effacement", g.effacement || 3, 1, 24, "Mois après la clôture") + num("limite", g.limite || 5, 1, 50, "Signalements par jour")
+      + '<input type="hidden" data-sg="rayon" value="' + esc(g.rayon || 50) + '"></div>';
+  }
+  function lireSignal(d, pj) {
+    var v = function (k) { var x = d.querySelector('[data-sg="' + k + '"]'); return x ? x.value.trim() : ""; };
+    var cats = v("categories").split(/\n+/).map(function (l) { var i = l.indexOf(":"); return { nom: (i >= 0 ? l.slice(0, i) : l).trim(), emails: i >= 0 ? l.slice(i + 1).trim() : "" }; })
+      .filter(function (k) { return k.nom; }).slice(0, 8);
+    return { categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite: +v("limite") || 5,
+      appli: (pj && /^https:\/\//.test(pj.adresse || "")) ? pj.adresse : "" };
+  }
+
   function detail(c, r, pj) {
     var d = document.createElement("div"); d.className = "po-d";
     var mods = r ? r.modules : MODULES.map(function (m) { return m[0]; }), dates = (r && r.dates) || {};
@@ -113,6 +140,7 @@
             + '<label class="petit" style="display:block;margin-top:12px">Onglet « À venir » (facultatif) : adresse de l\'agenda du site, de sa page « Agenda » ou de son flux iCal</label>'
             + '<input type="url" data-agenda placeholder="https://www.mairie-exemple.fr/agenda" value="' + esc((ta && ta.url) || "") + '"><button type="button" class="second" data-tester-agenda>Tester</button>'
             + '<div data-resultat-agenda class="petit">' + (ta && ta.type ? '<span class="po-ok">Agenda : ' + esc(TYPES[ta.type] || ta.type) + '</span>' : "") + '</div></div>' : "")
+          + (m[0] === "signalements" ? blocSignal(r && r.signalements) : "")
           + (m[0] === "alertes" ? '<div class="po-bloc" data-bloc="alertes"><p class="petit" style="margin:0 0 6px">Accès pour publier sur le site : un compte WordPress (rôle Éditeur) et un <b>mot de passe d\'application</b> (WordPress → Utilisateurs → Profil → Mots de passe d\'application). Il reste sur le serveur et n\'est jamais réaffiché. Le site doit avoir une rubrique « Alerte ».</p>'
             + '<label class="petit">Adresse du site</label><input type="url" data-al-site placeholder="https://www.mairie-exemple.fr" value="' + esc((r && r.alertes_site) || (t && t.url ? t.url.replace(/^(https:\/\/[^\/]+).*$/, "$1") : "")) + '">'
             + '<label class="petit">Identifiant WordPress</label><input type="text" autocomplete="off" data-al-ident value="' + esc((r && r.alertes_identifiant) || "") + '">'
@@ -127,7 +155,7 @@
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
       }).join("")
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
-    var maj = function () { ["alertes", "actualites", "suivre"].forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k + '"]').checked; }); };
+    var maj = function () { ["signalements", "alertes", "actualites", "suivre"].forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k + '"]').checked; }); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
@@ -176,6 +204,11 @@
         if (!change && !(r && r.alertes_acces)) { dire("Alertes : indiquez l'accès au site (identifiant et mot de passe d'application) puis « Tester ».", "ko"); return; }
         corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp; corps.alertes_facebook_page = d.querySelector("[data-al-fb]").value.trim(); corps.alertes_instagram = d.querySelector("[data-al-ig]").value.trim(); corps.alertes_panneaupocket = d.querySelector("[data-al-pp]").value.trim();
         if ((corps.alertes_facebook_page && !/^\d{5,25}$/.test(corps.alertes_facebook_page)) || (corps.alertes_instagram && !/^\d{5,25}$/.test(corps.alertes_instagram))) { dire("Alertes : l'identifiant de la page Facebook et celui d'Instagram sont des nombres.", "ko"); return; }
+      }
+      if (choisis.indexOf("signalements") >= 0) {
+        corps.signalements = lireSignal(d, pj);
+        if (!corps.signalements.categories.length) { dire("Signalements : indiquez au moins une catégorie.", "ko"); return; }
+        if (!corps.signalements.emails && corps.signalements.categories.some(function (k) { return !k.emails; })) { dire("Signalements : indiquez au moins les e-mails par défaut (qui reçoit les signalements).", "ko"); return; }
       }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
