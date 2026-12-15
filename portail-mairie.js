@@ -129,6 +129,9 @@
       + num("haute", s[0], 2, 50, "Priorité haute à") + num("urgente", s[1], 3, 100, "Urgent à")
       + '<p class="petit" style="margin:10px 0 4px"><b>Effacement</b> des photos, commentaires et e-mails, et <b>limite</b> d\'envois par téléphone.</p>'
       + num("effacement", g.effacement || 3, 1, 24, "Mois après la clôture") + num("limite", g.limite || 5, 1, 50, "Signalements par jour")
+      + '<p class="petit" style="margin:12px 0 4px"><b>Référents de quartier</b> : après un signalement de point de tri ou de dépôt, l\'habitant est invité à devenir référent (photos des points de tri pour la météo, signalements de son quartier, envois en priorité). Vous acceptez ou refusez chaque demande dans l\'écran Signalements de l\'appli.</p>'
+      + '<label class="petit" style="display:block"><input type="checkbox" data-sg-ref style="width:auto"' + (g.referents === false ? "" : " checked") + '> Proposer aux habitants de devenir référent</label>'
+      + num("rayon_referent", g.rayon_referent || 800, 100, 5000, "« Mon quartier » : rayon en mètres")
       + '<input type="hidden" data-sg="rayon" value="' + esc(g.rayon || 50) + '"></div>';
   }
   function ligneCat(k) {
@@ -143,7 +146,8 @@
     var za = d.querySelector("[data-sg-agents]"), agents;
     if (za && za.dataset.pret) agents = Array.prototype.filter.call(za.querySelectorAll("[data-sg-ag]"), function (x) { return x.checked; }).map(function (x) { return x.value; });
     return { agents: agents, categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite: +v("limite") || 5,
-      appli: (pj && /^https:\/\//.test(pj.adresse || "")) ? pj.adresse : "" };
+      appli: (pj && /^https:\/\//.test(pj.adresse || "")) ? pj.adresse : "",
+      referents: !!(d.querySelector("[data-sg-ref]") || {}).checked, rayon_referent: +v("rayon_referent") || 800 };
   }
   /* Adresses : séparées par des virgules, nettoyées ; mauvaises adresses listées avant l'enregistrement. */
   var MAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
