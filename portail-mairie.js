@@ -37,7 +37,10 @@
     + '<div class="msg" id="po-msg"></div><div id="po-liste" class="petit">—</div></div>'
     + '</section>');
   var st = document.createElement("style");
-  st.textContent = "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
+  st.textContent = ".po-ac{position:relative}.po-ac-l{position:absolute;z-index:20;left:0;right:0;top:100%;margin:2px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--trait);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:260px;overflow:auto}"
+    + ".po-ac-l li{padding:8px 12px;cursor:pointer;font-size:14px}.po-ac-l li small{opacity:.6;margin-left:6px}.po-ac-l li.sel,.po-ac-l li:hover{background:#EAF2EC}"
+    + ".po-ags{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}.po-ag{display:inline-flex;gap:6px;align-items:center;font-weight:400}.po-ag input{width:16px;height:16px;margin:0}.po-cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;align-items:center;margin:0 0 6px}.po-cat input{margin:0}.po-x{border:0;background:none;font-size:16px;cursor:pointer;padding:6px;color:var(--ko,#B3261E)}"
+    + "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
     + "#po-liste .po-l b{font-size:15px}#po-liste .po-etat{flex:1 1 200px;font-size:13px;opacity:.8}"
     + "#po-liste .po-d{padding:10px 0 16px;border-bottom:1px solid var(--trait)}#po-liste .po-mod{display:flex;gap:10px;align-items:flex-start;padding:6px 0}"
     + "#po-liste .po-mod input{width:auto;margin-top:3px}#po-liste .po-mod small{display:block;opacity:.7}#po-liste .po-bloc{margin:8px 0 4px 28px;padding:10px;border-radius:10px;background:#F4F1EA}"
@@ -102,26 +105,143 @@
   var CATS_DEFAUT = ["Route, trottoir", "Éclairage", "Dépôt sauvage", "Point de tri", "Arbre, végétation", "Autre"];
   function blocSignal(g) {
     g = g || {}; var s = g.seuils || [3, 5];
-    var cats = (g.categories && g.categories.length ? g.categories : CATS_DEFAUT.map(function (n) { return { nom: n, emails: "" }; }))
-      .map(function (k) { return k.nom + (k.emails ? " : " + k.emails : ""); }).join("\n");
+    var cats = g.categories && g.categories.length ? g.categories : CATS_DEFAUT.map(function (n) { return { nom: n, emails: "" }; });
     var num = function (cle, v, min, max, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px">' + lib + ' <input type="number" data-sg="' + cle + '" min="' + min + '" max="' + max + '" value="' + esc(v) + '" style="width:5em"></label>'; };
+    var mel = function (cle, v, ph) { return '<div class="po-ac"><input type="text" inputmode="email" autocomplete="off" spellcheck="false" data-sg="' + cle + '" data-emails placeholder="' + ph + '" value="' + esc(v || "") + '"></div>'; };
     return '<div class="po-bloc" data-bloc="signalements"><p class="petit" style="margin:0 0 6px">Les photos restent privées (dossier « photos privées » de la commune sur le Drive), jamais publiées. Les habitants ne donnent pas leur nom.</p>'
-      + '<label class="petit">Catégories (une par ligne, 8 au plus). Après « : », les e-mails du service qui reçoit cette catégorie.</label>'
-      + '<textarea data-sg="categories" rows="6" style="width:100%;font:inherit">' + esc(cats) + '</textarea>'
-      + '<label class="petit">E-mails par défaut (catégories sans e-mail)</label><input type="text" data-sg="emails" placeholder="mairie@exemple.fr, technique@exemple.fr" value="' + esc(g.emails || "") + '">'
-      + '<label class="petit">Élus prévenus quand un problème devient urgent</label><input type="text" data-sg="elus" placeholder="maire@exemple.fr" value="' + esc(g.elus || "") + '">'
+      + '<label class="petit">Catégories (8 au plus) et e-mails du service qui reçoit chacune (vide = e-mails par défaut). Les adresses se complètent : tapez le début.</label>'
+      + '<div data-sg-cats>' + cats.slice(0, 8).map(ligneCat).join("") + '</div>'
+      + '<button type="button" class="second" data-sg-ajout style="padding:4px 10px;font-size:13px">+ Ajouter une catégorie</button>'
+      + '<p class="petit" style="margin:12px 0 4px"><b>Qui voit les signalements</b> (tuile « Signalements » de Mes outils, e-mails avec lien vers la fiche) : cochez les élus et agents. Le code administrateur commun les voit toujours. Se règle aussi dans l\'onglet Agents.</p>'
+      + '<div data-sg-agents class="po-ags petit">Chargement des agents…</div>'
+      + '<label class="petit">E-mails par défaut (catégories sans e-mail)</label>' + mel("emails", g.emails, "mairie@exemple.fr, technique@exemple.fr")
+      + '<label class="petit">Élus prévenus quand un problème devient urgent</label>' + mel("elus", g.elus, "maire@exemple.fr")
       + '<p class="petit" style="margin:10px 0 4px"><b>Signalé plusieurs fois</b> (même catégorie, moins de ' + esc(g.rayon || 50) + ' m, téléphones différents) : nouvel e-mail à chaque seuil.</p>'
       + num("haute", s[0], 2, 50, "Priorité haute à") + num("urgente", s[1], 3, 100, "Urgent à")
       + '<p class="petit" style="margin:10px 0 4px"><b>Effacement</b> des photos, commentaires et e-mails, et <b>limite</b> d\'envois par téléphone.</p>'
       + num("effacement", g.effacement || 3, 1, 24, "Mois après la clôture") + num("limite", g.limite || 5, 1, 50, "Signalements par jour")
       + '<input type="hidden" data-sg="rayon" value="' + esc(g.rayon || 50) + '"></div>';
   }
+  function ligneCat(k) {
+    return '<div class="po-cat" data-sg-cat><input type="text" data-sg-nom maxlength="40" placeholder="Catégorie" value="' + esc(k.nom || "") + '">'
+      + '<div class="po-ac"><input type="text" inputmode="email" autocomplete="off" spellcheck="false" data-sg-mails data-emails placeholder="e-mails du service (facultatif)" value="' + esc(k.emails || "") + '"></div>'
+      + '<button type="button" class="po-x" data-sg-suppr title="Retirer cette catégorie" aria-label="Retirer cette catégorie">✕</button></div>';
+  }
   function lireSignal(d, pj) {
-    var v = function (k) { var x = d.querySelector('[data-sg="' + k + '"]'); return x ? x.value.trim() : ""; };
-    var cats = v("categories").split(/\n+/).map(function (l) { var i = l.indexOf(":"); return { nom: (i >= 0 ? l.slice(0, i) : l).trim(), emails: i >= 0 ? l.slice(i + 1).trim() : "" }; })
+    var v = function (k) { var x = d.querySelector('[data-sg="' + k + '"]'); return x ? propre(x.value) : ""; };
+    var cats = Array.prototype.map.call(d.querySelectorAll("[data-sg-cat]"), function (l) { return { nom: l.querySelector("[data-sg-nom]").value.trim(), emails: propre(l.querySelector("[data-sg-mails]").value) }; })
       .filter(function (k) { return k.nom; }).slice(0, 8);
-    return { categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite: +v("limite") || 5,
+    var za = d.querySelector("[data-sg-agents]"), agents;
+    if (za && za.dataset.pret) agents = Array.prototype.filter.call(za.querySelectorAll("[data-sg-ag]"), function (x) { return x.checked; }).map(function (x) { return x.value; });
+    return { agents: agents, categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite: +v("limite") || 5,
       appli: (pj && /^https:\/\//.test(pj.adresse || "")) ? pj.adresse : "" };
+  }
+  /* Adresses : séparées par des virgules, nettoyées ; mauvaises adresses listées avant l'enregistrement. */
+  var MAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
+  function propre(t) { return String(t || "").split(/[,;\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean).join(", "); }
+  function mauvaises(sg) {
+    var l = [sg.emails, sg.elus].concat(sg.categories.map(function (k) { return k.emails; })).join(",").split(/,\s*/).filter(Boolean);
+    return l.filter(function (x) { return !MAIL.test(x); });
+  }
+
+  /* Complétion des adresses e-mail (demande de sixtine) : contacts de la commune (onglet Clients), adresses déjà saisies
+     dans ce bloc et dans les autres communes, et, dès « @ », les domaines connus (ex. @mairie-albon.fr).
+     ↑ ↓ pour choisir, Entrée ou Tab pour prendre, Échap pour fermer. Plusieurs adresses : séparées par des virgules. */
+  var CONNUES = {}, AGENTS = {};
+  function agentsCommune(com) {
+    if (!AGENTS[com]) AGENTS[com] = PAV.api("agents", { commune: com }).then(function (j) { return j.agents || []; }).catch(function (e) { delete AGENTS[com]; throw e; });
+    return AGENTS[com];
+  }
+  function dessinerAgents(d, com, choisis) {
+    var za = d.querySelector("[data-sg-agents]"); if (!za) return;
+    agentsCommune(com).then(function (ags) {
+      if (!ags.length) { za.textContent = "Aucun agent pour cette commune (onglet Agents)."; za.dataset.pret = "1"; return; }
+      za.innerHTML = ags.map(function (a) {
+        var off = a.actif && a.actif !== "oui";
+        return '<label class="po-ag"' + (off ? ' style="opacity:.55"' : "") + '><input type="checkbox" data-sg-ag value="' + esc(a.code) + '"' + (choisis.indexOf(String(a.code).toUpperCase()) >= 0 ? " checked" : "") + '>'
+          + '<span>' + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "") + '</span></label>';
+      }).join("") + '<button type="button" class="second" data-sg-tous style="padding:2px 10px;font-size:12px">Tout cocher</button>';
+      za.dataset.pret = "1";
+      za.querySelector("[data-sg-tous]").onclick = function () { var l = za.querySelectorAll("[data-sg-ag]"), tous = Array.prototype.every.call(l, function (x) { return x.checked; }); Array.prototype.forEach.call(l, function (x) { x.checked = !tous; }); this.textContent = tous ? "Tout cocher" : "Tout décocher"; };
+    }).catch(function (e) { za.textContent = "Liste des agents indisponible (" + e.message + ") : les droits actuels sont gardés."; });
+  }
+  /* Onglet Agents : pastille « Signalements » de chaque agent (droit activable agent par agent, demande de sixtine du 15/12).
+     Renvoie null si le module n'est pas ouvert dans la commune, sinon true / false. */
+  PAV.portailSignalDroit = function (com, code) {
+    return charger().then(function () { var r = reglage(com); if (!r || (r.modules || []).indexOf("signalements") < 0) return null;
+      return ((r.signalements || {}).agents || []).indexOf(String(code).toUpperCase()) >= 0; });
+  };
+  PAV.portailSignalBasculer = function (com, code, on) {
+    return charger(true).then(function () {
+      var r = reglage(com); if (!r || (r.modules || []).indexOf("signalements") < 0) throw new Error("Module Signalements pas ouvert pour cette commune (onglet Appli mairie).");
+      var sg = JSON.parse(JSON.stringify(r.signalements || {})), l = (sg.agents || []).filter(function (x) { return x !== String(code).toUpperCase(); });
+      if (on) l.push(String(code).toUpperCase()); sg.agents = l;
+      var corps = { commune: com, depot: r.depot, modules: r.modules, actus_type: r.actus_type || "", actus_url: r.actus_url || "", agenda_type: r.agenda_type || "", agenda_url: r.agenda_url || "",
+        facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", signalements: sg,
+        alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "" };
+      return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
+    });
+  };
+  function sourcesMails(com) {
+    var connues = [];
+    (PO && PO.portails || []).forEach(function (p) { var g = p.signalements || {}; [g.emails, g.elus].concat((g.categories || []).map(function (k) { return k.emails; })).forEach(function (t) { connues = connues.concat(String(t || "").split(/[,;\s]+/)); }); });
+    var c = CONNUES[com] ? Promise.resolve(CONNUES[com]) : (PAV.contactsCommune ? PAV.contactsCommune(com) : Promise.resolve([])).catch(function () { return []; })
+      .then(function (l) { CONNUES[com] = l.map(function (k) { return { mail: String(k.email).trim().toLowerCase(), nom: [k.prenom, k.nom].filter(Boolean).join(" ") || k.fonction || "" }; }); return CONNUES[com]; });
+    var ag = agentsCommune(com).then(function (l) { return l.filter(function (a) { return a.email; }).map(function (a) { return { mail: String(a.email).trim().toLowerCase(), nom: a.nom || "" }; }); }).catch(function () { return []; });
+    return Promise.all([c, ag]).then(function (x) { return x[0].concat(x[1]); }).then(function (cts) {
+      var vu = {}, out = [];
+      cts.concat(connues.map(function (m) { return { mail: m.trim().toLowerCase(), nom: "" }; })).forEach(function (k) {
+        String(k.mail).split(/[,;\s]+/).forEach(function (m) { if (MAIL.test(m) && !vu[m]) { vu[m] = 1; out.push({ mail: m, nom: k.nom }); } });
+      });
+      return out;
+    });
+  }
+  function brancherMails(d, com) {
+    var liste = [], pret = sourcesMails(com).then(function (l) { liste = l; });
+    var deBloc = function () { var o = []; Array.prototype.forEach.call(d.querySelectorAll("[data-emails]"), function (x) { propre(x.value).split(", ").forEach(function (m) { if (MAIL.test(m)) o.push(m); }); }); return o; };
+    var brancher = function (inp) {
+      if (inp.dataset.acOk) return; inp.dataset.acOk = "1";
+      var box = document.createElement("ul"); box.className = "po-ac-l"; box.hidden = true; box.setAttribute("role", "listbox"); inp.parentNode.appendChild(box);
+      var sel = -1, props = [];
+      var morceau = function () { var v = inp.value.slice(0, inp.selectionStart == null ? inp.value.length : inp.selectionStart); var i = Math.max(v.lastIndexOf(","), v.lastIndexOf(";"), v.lastIndexOf(" ")); return { debut: i + 1, t: v.slice(i + 1).trim().toLowerCase() }; };
+      var dessiner = function () {
+        var m = morceau(), t = m.t, deja = propre(inp.value).split(", ");
+        if (!t) { box.hidden = true; return; }
+        var tout = liste.concat(deBloc().map(function (x) { return { mail: x, nom: "" }; })), vu = {};
+        props = tout.filter(function (k) { if (vu[k.mail] || deja.indexOf(k.mail) >= 0 && k.mail !== t) return false; vu[k.mail] = 1; return k.mail.indexOf(t) === 0 || k.mail.indexOf("." + t) > 0 || (k.nom && k.nom.toLowerCase().indexOf(t) >= 0); });
+        if (t.indexOf("@") > 0) {
+          var avant = t.split("@")[0], apres = t.split("@")[1], doms = {};
+          tout.forEach(function (k) { var dm = k.mail.split("@")[1]; if (dm && dm.indexOf(apres) === 0) doms[dm] = 1; });
+          Object.keys(doms).forEach(function (dm) { var x = avant + "@" + dm; if (!vu[x] && x !== t) { vu[x] = 1; props.push({ mail: x, nom: "domaine connu" }); } });
+        }
+        props = props.slice(0, 8); sel = props.length ? 0 : -1;
+        if (!props.length || (props.length === 1 && props[0].mail === t)) { box.hidden = true; return; }
+        box.innerHTML = props.map(function (k, i) { return '<li role="option" data-i="' + i + '"' + (i === sel ? ' class="sel"' : "") + '>' + esc(k.mail) + (k.nom ? ' <small>' + esc(k.nom) + '</small>' : "") + '</li>'; }).join("");
+        box.hidden = false;
+      };
+      var prendre = function (i) {
+        var k = props[i]; if (!k) return; var m = morceau(), fin = inp.value.slice(inp.selectionStart == null ? inp.value.length : inp.selectionStart).replace(/^[^,;]*/, "");
+        inp.value = inp.value.slice(0, m.debut).replace(/\s*$/, m.debut ? " " : "") + k.mail + ", " + fin.replace(/^[,;\s]*/, "");
+        box.hidden = true; inp.focus(); var p = inp.value.length - fin.replace(/^[,;\s]*/, "").length; try { inp.setSelectionRange(p, p); } catch (e) {}
+      };
+      inp.addEventListener("input", function () { pret.then(dessiner); });
+      inp.addEventListener("focus", function () { pret.then(dessiner); });
+      inp.addEventListener("keydown", function (e) {
+        if (box.hidden) return;
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : props.length - 1)) % props.length; Array.prototype.forEach.call(box.children, function (li, i) { li.className = i === sel ? "sel" : ""; }); }
+        else if ((e.key === "Enter" || e.key === "Tab") && sel >= 0) { e.preventDefault(); prendre(sel); }
+        else if (e.key === "Escape") { box.hidden = true; }
+      });
+      box.addEventListener("mousedown", function (e) { var li = e.target.closest("li"); if (li) { e.preventDefault(); prendre(+li.dataset.i); } });
+      inp.addEventListener("blur", function () { setTimeout(function () { box.hidden = true; }, 150); inp.value = propre(inp.value); });
+    };
+    Array.prototype.forEach.call(d.querySelectorAll("[data-emails]"), brancher);
+    var zc = d.querySelector("[data-sg-cats]"); if (!zc) return;
+    zc.addEventListener("click", function (e) { if (e.target.closest("[data-sg-suppr]")) e.target.closest("[data-sg-cat]").remove(); });
+    d.querySelector("[data-sg-ajout]").onclick = function () {
+      if (zc.querySelectorAll("[data-sg-cat]").length >= 8) { this.textContent = "8 catégories au plus"; return; }
+      zc.insertAdjacentHTML("beforeend", ligneCat({})); var l = zc.lastElementChild; brancher(l.querySelector("[data-emails]")); l.querySelector("[data-sg-nom]").focus();
+    };
   }
 
   function detail(c, r, pj) {
@@ -155,6 +275,8 @@
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
       }).join("")
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
+    brancherMails(d, c.commune);
+    dessinerAgents(d, c.commune, ((r && r.signalements && r.signalements.agents) || []).map(function (x) { return String(x).toUpperCase(); }));
     var maj = function () { ["signalements", "alertes", "actualites", "suivre"].forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k + '"]').checked; }); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
@@ -209,6 +331,8 @@
         corps.signalements = lireSignal(d, pj);
         if (!corps.signalements.categories.length) { dire("Signalements : indiquez au moins une catégorie.", "ko"); return; }
         if (!corps.signalements.emails && corps.signalements.categories.some(function (k) { return !k.emails; })) { dire("Signalements : indiquez au moins les e-mails par défaut (qui reçoit les signalements).", "ko"); return; }
+        if (corps.signalements.agents && !corps.signalements.agents.length && !confirm("Signalements : aucun agent coché. Seul le code administrateur commun verra les signalements. Enregistrer quand même ?")) return;
+        var fx = mauvaises(corps.signalements); if (fx.length) { dire("Signalements : adresse(s) e-mail incomplète(s) : " + fx.join(", "), "ko"); return; }
       }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })

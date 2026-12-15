@@ -2633,7 +2633,19 @@
         portailCommune(com).then(function (p) {
           if (!p || !p.adresse) { placePortail.remove(); return; }
           cadreModule("🏠 Appli de la mairie", [], boutonsModule("portail"), null, "portail");
-          placePortail.replaceWith(bloc.lastChild);
+          var cadreP = bloc.lastChild; placePortail.replaceWith(cadreP);
+          /* Droit « Signalements » de l'agent (15/12) : pastille cliquable, si le module est ouvert dans la commune. */
+          if (PAV.portailSignalDroit) PAV.portailSignalDroit(com, ag.code).then(function (on) {
+            if (on === null) return;
+            var ps = pastille("", "", "", "Activer ou retirer les signalements pour " + (ag.nom || ag.code));
+            var peindre = function (v) { ps.textContent = "📷 signalements : " + (v ? "oui" : "non"); ps.style.color = v ? "#1F6B3A" : "#6B6B6B"; ps.style.background = v ? "#E3F3E8" : "#EFEFEF"; };
+            peindre(on); cadreP.insertBefore(ps, cadreP.children[1] || null);
+            ps.addEventListener("click", function () {
+              ps.disabled = true; ps.textContent = "…";
+              PAV.portailSignalBasculer(com, ag.code, !on).then(function (v) { on = v; peindre(v); msg("msg-agents", (ag.nom || ag.code) + (v ? " voit maintenant" : " ne voit plus") + " les signalements (il doit rouvrir l’appli de la mairie).", "ok"); })
+                .catch(function (er) { peindre(on); msg("msg-agents", er.message, "ko"); }).then(function () { ps.disabled = false; });
+            });
+          }).catch(function () {});
         });
         /* Panneau de modification : nom, actif, nouveau code. */
         var ed = document.createElement("div");
@@ -4153,7 +4165,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=115" defer></script>
 <script src="agenda-mairie.js?v=10" defer></script>
 <script src="salles-mairie.js?v=16" defer></script>
-<script src="portail-mairie.js?v=7" defer></script>
+<script src="portail-mairie.js?v=8" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>
