@@ -21,6 +21,15 @@
     ["site", "Web (site de la mairie)", "tuile vers le site"],
     ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"]
   ];
+  /* Nom et icône des tuiles habitants, réglables par commune (15/12, demande de sixtine : « Météo des points de tri » → « Poubelles »). */
+  var TUILES = ["signalements", "salles", "actualites", "meteo", "question", "site"], TUILE_ID = { signalements: "signaler" };
+  var ICONES = [["", "icône d'origine"], ["poubelle", "poubelle"], ["tri", "tri / recyclage"], ["meteo", "conteneur et soleil"], ["salles", "calendrier"], ["actualites", "journal"], ["question", "bulle"], ["site", "globe"], ["signaler", "appareil photo"]];
+  function blocTuile(m, r) {
+    var id = TUILE_ID[m[0]] || m[0], o = (r && r.tuiles && r.tuiles[id]) || {};
+    return '<details class="po-bloc po-tuile" data-bloc="' + m[0] + '-tuile"' + (o.titre || o.icone ? " open" : "") + '><summary class="petit">Nom et icône de la tuile' + (o.titre ? " : « " + esc(o.titre) + " »" : "") + '</summary>'
+      + '<label class="petit">Nom affiché (vide = « ' + esc(m[1]) + ' »)</label><input type="text" maxlength="40" data-tu-titre="' + id + '" placeholder="' + esc(m[1]) + '" value="' + esc(o.titre || "") + '">'
+      + '<label class="petit">Icône</label><select data-tu-icone="' + id + '">' + ICONES.map(function (x) { return '<option value="' + x[0] + '"' + ((o.icone || "") === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select></details>";
+  }
   var RESEAUX = [["facebook", "Facebook"], ["instagram", "Instagram"], ["panneaupocket", "PanneauPocket"]];
   var TYPES = { wordpress: "site WordPress", rss: "flux RSS", page: "lecture de la page du site", tribe: "agenda WordPress (The Events Calendar)", ical: "flux iCal" };
   var PO = null, PO_CHARGE = null, PJ = {}, OUVERT = "", TEST = {}, TESTAG = {}, TESTAL = {};
@@ -44,7 +53,7 @@
     + "#po-liste .po-l b{font-size:15px}#po-liste .po-etat{flex:1 1 200px;font-size:13px;opacity:.8}"
     + "#po-liste .po-d{padding:10px 0 16px;border-bottom:1px solid var(--trait)}#po-liste .po-mod{display:flex;gap:10px;align-items:flex-start;padding:6px 0}"
     + "#po-liste .po-mod input{width:auto;margin-top:3px}#po-liste .po-mod small{display:block;opacity:.7}#po-liste .po-bloc{margin:8px 0 4px 28px;padding:10px;border-radius:10px;background:#F4F1EA}"
-    + "#po-liste .po-bloc input[type=url]{margin:4px 0}#po-liste .po-ok{color:var(--vert);font-weight:700}#po-liste ul{margin:6px 0 0;padding-left:18px}";
+    + "#po-liste .po-bloc input[type=url]{margin:4px 0}#po-liste .po-ok{color:var(--vert);font-weight:700}#po-liste ul{margin:6px 0 0;padding-left:18px}#po-liste .po-tuile{padding:6px 10px;background:none;border:1px dashed #D8D2C4}#po-liste .po-tuile summary{cursor:pointer}#po-liste .po-tuile[open]{background:#F4F1EA}#po-liste .po-tuile select{max-width:260px}";
   document.head.appendChild(st);
 
   Array.prototype.forEach.call(nav.querySelectorAll("button"), function (x) {
@@ -177,7 +186,7 @@
       var sg = JSON.parse(JSON.stringify(r.signalements || {})), l = (sg.agents || []).filter(function (x) { return x !== String(code).toUpperCase(); });
       if (on) l.push(String(code).toUpperCase()); sg.agents = l;
       var corps = { commune: com, depot: r.depot, modules: r.modules, actus_type: r.actus_type || "", actus_url: r.actus_url || "", agenda_type: r.agenda_type || "", agenda_url: r.agenda_url || "",
-        facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", signalements: sg,
+        facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", signalements: sg, tuiles: r.tuiles,
         alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "" };
       return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
     });
@@ -254,6 +263,7 @@
         var on = mods.indexOf(m[0]) >= 0;
         return '<label class="po-mod"><input type="checkbox" data-mod="' + m[0] + '"' + (on ? " checked" : "") + '><span>' + esc(m[1]) + '<small>' + esc(m[2])
           + (on && dates[m[0]] ? " · activé le " + dateFR(dates[m[0]]) : "") + '</small></span></label>'
+          + (TUILES.indexOf(m[0]) >= 0 ? blocTuile(m, r) : "")
           + (m[0] === "actualites" ? '<div class="po-bloc" data-bloc="actualites"><label class="petit">Adresse du site, ou de sa page « Actualités », ou de son flux RSS</label>'
             + '<input type="url" data-actus placeholder="https://www.mairie-exemple.fr/actualites" value="' + esc((t && t.url) || "") + '"><button type="button" class="second" data-tester>Tester</button>'
             + '<div data-resultat class="petit">' + (t && t.type ? '<span class="po-ok">Source : ' + esc(TYPES[t.type] || t.type) + '</span>' : "") + '</div>'
@@ -277,7 +287,7 @@
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
     brancherMails(d, c.commune);
     dessinerAgents(d, c.commune, ((r && r.signalements && r.signalements.agents) || []).map(function (x) { return String(x).toUpperCase(); }));
-    var maj = function () { ["signalements", "alertes", "actualites", "suivre"].forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k + '"]').checked; }); };
+    var maj = function () { ["signalements", "alertes", "actualites", "suivre"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
@@ -319,6 +329,8 @@
       if (agv && !ag) { dire("Agenda du site : touchez « Tester » à côté de son adresse avant d'enregistrer (ou videz le champ).", "ko"); return; }
       var corps = { commune: c.commune, modules: choisis, actus_type: tt ? tt.type : "", actus_url: tt ? tt.url : "", agenda_type: ag ? ag.type : "", agenda_url: ag ? ag.url : "" };
       RESEAUX.forEach(function (x) { corps[x[0]] = d.querySelector('[data-res="' + x[0] + '"]').value.trim(); });
+      corps.tuiles = {}; Array.prototype.forEach.call(d.querySelectorAll("[data-tu-titre]"), function (x) { var id = x.dataset.tuTitre, ic = d.querySelector('[data-tu-icone="' + id + '"]').value, ti = x.value.trim();
+        if (ti || ic) corps.tuiles[id] = { titre: ti, icone: ic }; });
       if (choisis.indexOf("alertes") >= 0) {
         var al = TESTAL[c.commune], ident = d.querySelector("[data-al-ident]").value.trim(), mdp = d.querySelector("[data-al-mdp]").value, sit = d.querySelector("[data-al-site]").value.trim();
         var change = mdp || ident !== ((r && r.alertes_identifiant) || "") || sit !== ((r && r.alertes_site) || "");
