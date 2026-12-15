@@ -134,7 +134,7 @@
       + num("haute", s[0], 2, 50, "Priorité haute à") + num("urgente", s[1], 3, 100, "Urgent à")
       + '<p class="petit" style="margin:10px 0 4px"><b>Effacement</b> des photos, commentaires et e-mails, et <b>limite</b> d\'envois par téléphone.</p>'
       + num("effacement", g.effacement || 3, 1, 24, "Mois après la clôture") + num("limite_jour", g.limite_jour || 100, 1, 500, "Limite anti-abus : signalements par jour et par téléphone")
-      + '<p class="petit" style="margin:12px 0 4px"><b>Référents de quartier</b> : après un signalement de point de tri ou de dépôt, l\'habitant est invité à devenir référent (photos des points de tri pour la météo, signalements de son quartier, envois en priorité). Vous acceptez ou refusez chaque demande dans l\'écran Signalements de l\'appli.</p>'
+      + '<p class="petit" style="margin:12px 0 4px"><b>Référents de quartier</b> : après chaque signalement, l\'habitant est invité à devenir référent (photos des poubelles pour la météo, signalements de son quartier, envois en priorité). Vous acceptez ou refusez chaque demande dans l\'écran Signalements de l\'appli.</p>'
       + '<label class="petit" style="display:block"><input type="checkbox" data-sg-ref style="width:auto"' + (g.referents === false ? "" : " checked") + '> Proposer aux habitants de devenir référent</label>'
       + '<label class="petit" style="display:block"><input type="checkbox" data-sg-reftest style="width:auto"' + (g.referents_test === true ? " checked" : "") + '> Mode test : on peut redemander à devenir référent (à décocher à l\'ouverture)</label>'
       + num("rayon_referent", g.rayon_referent || 800, 100, 5000, "« Mon quartier » : rayon en mètres")
