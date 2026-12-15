@@ -53,7 +53,7 @@
     + "#po-liste .po-l b{font-size:15px}#po-liste .po-etat{flex:1 1 200px;font-size:13px;opacity:.8}"
     + "#po-liste .po-d{padding:10px 0 16px;border-bottom:1px solid var(--trait)}#po-liste .po-mod{display:flex;gap:10px;align-items:flex-start;padding:6px 0}"
     + "#po-liste .po-mod input{width:auto;margin-top:3px}#po-liste .po-mod small{display:block;opacity:.7}#po-liste .po-bloc{margin:8px 0 4px 28px;padding:10px;border-radius:10px;background:#F4F1EA}"
-    + "#po-liste .po-bloc input[type=url]{margin:4px 0}#po-liste .po-ok{color:var(--vert);font-weight:700}#po-liste ul{margin:6px 0 0;padding-left:18px}#po-liste .po-tuile{padding:6px 10px;background:none;border:1px dashed #D8D2C4}#po-liste .po-tuile summary{cursor:pointer}#po-liste .po-tuile[open]{background:#F4F1EA}#po-liste .po-tuile select{max-width:260px}";
+    + "#po-liste .po-bloc input[type=url]{margin:4px 0}#po-liste .po-ok{color:var(--vert);font-weight:700}#po-liste ul{margin:6px 0 0;padding-left:18px}#po-liste .po-sugg{display:inline-block;margin:2px 2px;padding:3px 9px;border-radius:14px;border:1px solid #2E7D4F;background:#EAF3EC;color:#1F3A2E;font-size:12.5px;cursor:pointer;width:auto}#po-liste .po-tuile{padding:6px 10px;background:none;border:1px dashed #D8D2C4}#po-liste .po-tuile summary{cursor:pointer}#po-liste .po-tuile[open]{background:#F4F1EA}#po-liste .po-tuile select{max-width:260px}";
   document.head.appendChild(st);
 
   Array.prototype.forEach.call(nav.querySelectorAll("button"), function (x) {
@@ -112,15 +112,20 @@
 
   /* Signalements (14/12) : une ligne par catégorie « Nom : e-mails du service » ; sans e-mail, ce sont ceux par défaut. */
   var CATS_DEFAUT = ["Route, trottoir", "Éclairage", "Dépôt sauvage", "Point de tri", "Arbre, végétation", "Autre"];
+  /* Autres problèmes proposés (15/12, demande de sixtine) : un appui les ajoute ; au-delà des 6 premières, les catégories
+     sont dans la liste « Autre problème » de l'appli. Chacune a son petit dessin (choisi d'après son nom). */
+  var CATS_SUGG = ["Stationnement gênant", "Tag, graffiti", "Mobilier urbain abîmé", "Fuite d'eau, inondation", "Signalisation, feu", "Animal errant ou mort", "Déjections canines", "Bruit, nuisance", "Neige, verglas"];
   function blocSignal(g) {
     g = g || {}; var s = g.seuils || [3, 5];
     var cats = g.categories && g.categories.length ? g.categories : CATS_DEFAUT.map(function (n) { return { nom: n, emails: "" }; });
     var num = function (cle, v, min, max, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px">' + lib + ' <input type="number" data-sg="' + cle + '" min="' + min + '" max="' + max + '" value="' + esc(v) + '" style="width:5em"></label>'; };
     var mel = function (cle, v, ph) { return '<div class="po-ac"><input type="text" inputmode="email" autocomplete="off" spellcheck="false" data-sg="' + cle + '" data-emails placeholder="' + ph + '" value="' + esc(v || "") + '"></div>'; };
     return '<div class="po-bloc" data-bloc="signalements"><p class="petit" style="margin:0 0 6px">Les photos restent privées (dossier « photos privées » de la commune sur le Drive), jamais publiées. Les habitants ne donnent pas leur nom.</p>'
-      + '<label class="petit">Catégories (8 au plus) et e-mails du service qui reçoit chacune (vide = e-mails par défaut). Les adresses se complètent : tapez le début.</label>'
-      + '<div data-sg-cats>' + cats.slice(0, 8).map(ligneCat).join("") + '</div>'
+      + '<label class="petit">Catégories (20 au plus) et e-mails du service qui reçoit chacune (vide = e-mails par défaut). Les <b>6 premières</b> sont les grandes tuiles de l\'appli, les suivantes sont dans la liste « Autre problème ». Les adresses se complètent : tapez le début.</label>'
+      + '<div data-sg-cats>' + cats.slice(0, 20).map(ligneCat).join("") + '</div>'
       + '<button type="button" class="second" data-sg-ajout style="padding:4px 10px;font-size:13px">+ Ajouter une catégorie</button>'
+      + '<p class="petit" style="margin:8px 0 4px">Idées (un appui pour ajouter) : <span data-sg-sugg>' + CATS_SUGG.filter(function (n) { return !cats.some(function (k) { return String(k.nom).toLowerCase() === n.toLowerCase(); }); })
+        .map(function (n) { return '<button type="button" class="po-sugg" data-sugg="' + esc(n) + '">+ ' + esc(n) + '</button>'; }).join(" ") + '</span></p>'
       + '<p class="petit" style="margin:12px 0 4px"><b>Qui voit les signalements</b> (tuile « Signalements » de Mes outils, e-mails avec lien vers la fiche) : cochez les élus et agents. Le code administrateur commun les voit toujours. Se règle aussi dans l\'onglet Agents.</p>'
       + '<div data-sg-agents class="po-ags petit">Chargement des agents…</div>'
       + '<label class="petit">E-mails par défaut (catégories sans e-mail)</label>' + mel("emails", g.emails, "mairie@exemple.fr, technique@exemple.fr")
@@ -142,7 +147,7 @@
   function lireSignal(d, pj) {
     var v = function (k) { var x = d.querySelector('[data-sg="' + k + '"]'); return x ? propre(x.value) : ""; };
     var cats = Array.prototype.map.call(d.querySelectorAll("[data-sg-cat]"), function (l) { return { nom: l.querySelector("[data-sg-nom]").value.trim(), emails: propre(l.querySelector("[data-sg-mails]").value) }; })
-      .filter(function (k) { return k.nom; }).slice(0, 8);
+      .filter(function (k) { return k.nom; }).slice(0, 20);
     var za = d.querySelector("[data-sg-agents]"), agents;
     if (za && za.dataset.pret) agents = Array.prototype.filter.call(za.querySelectorAll("[data-sg-ag]"), function (x) { return x.checked; }).map(function (x) { return x.value; });
     return { agents: agents, categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite: +v("limite") || 5,
@@ -252,9 +257,13 @@
     var zc = d.querySelector("[data-sg-cats]"); if (!zc) return;
     zc.addEventListener("click", function (e) { if (e.target.closest("[data-sg-suppr]")) e.target.closest("[data-sg-cat]").remove(); });
     d.querySelector("[data-sg-ajout]").onclick = function () {
-      if (zc.querySelectorAll("[data-sg-cat]").length >= 8) { this.textContent = "8 catégories au plus"; return; }
+      if (zc.querySelectorAll("[data-sg-cat]").length >= 20) { this.textContent = "20 catégories au plus"; return; }
       zc.insertAdjacentHTML("beforeend", ligneCat({})); var l = zc.lastElementChild; brancher(l.querySelector("[data-emails]")); l.querySelector("[data-sg-nom]").focus();
     };
+    Array.prototype.forEach.call(d.querySelectorAll("[data-sugg]"), function (b) { b.onclick = function () {
+      if (zc.querySelectorAll("[data-sg-cat]").length >= 20) { b.textContent = "20 catégories au plus"; return; }
+      zc.insertAdjacentHTML("beforeend", ligneCat({ nom: b.dataset.sugg })); brancher(zc.lastElementChild.querySelector("[data-emails]")); b.remove();
+    }; });
   }
 
   function detail(c, r, pj) {
