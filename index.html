@@ -2634,20 +2634,25 @@
           if (!p || !p.adresse) { placePortail.remove(); return; }
           cadreModule("🏠 Appli de la mairie", [], boutonsModule("portail"), null, "portail");
           var cadreP = bloc.lastChild; placePortail.replaceWith(cadreP);
-          /* Droit « Signalements » de l'agent (15/12) : pastille cliquable, si le module est ouvert dans la commune. */
+          /* Droit « Signalements » de l'agent (15/12) : pastille + bouton clair, et case dans « Modifier ». */
           if (PAV.portailSignalDroit) PAV.portailSignalDroit(com, ag.code).then(function (on) {
             if (on === null) return;
-            var ps = pastille("", "", "", "Activer ou retirer les signalements pour " + (ag.nom || ag.code));
-            var peindre = function (v) { ps.textContent = "📷 signalements : " + (v ? "oui" : "non"); ps.style.color = v ? "#1F6B3A" : "#6B6B6B"; ps.style.background = v ? "#E3F3E8" : "#EFEFEF"; };
+            var ps = pastille("", "", ""), bs = document.createElement("button"); bs.type = "button"; bs.className = "second"; bs.style.cssText = "padding:6px 10px;font-size:13px";
+            var peindre = function (v) { ps.textContent = "📷 signalements : " + (v ? "oui" : "non"); ps.style.color = v ? "#1F6B3A" : "#6B6B6B"; ps.style.background = v ? "#E3F3E8" : "#EFEFEF";
+              bs.textContent = v ? "📷 Retirer les signalements" : "📷 Donner les signalements"; SIG_ON = v; var ck = ed.querySelector(".ag-sig"); if (ck) ck.checked = v; };
             peindre(on); cadreP.insertBefore(ps, cadreP.children[1] || null);
-            ps.addEventListener("click", function () {
-              ps.disabled = true; ps.textContent = "…";
-              PAV.portailSignalBasculer(com, ag.code, !on).then(function (v) { on = v; peindre(v); msg("msg-agents", (ag.nom || ag.code) + (v ? " voit maintenant" : " ne voit plus") + " les signalements (il doit rouvrir l’appli de la mairie).", "ok"); })
-                .catch(function (er) { peindre(on); msg("msg-agents", er.message, "ko"); }).then(function () { ps.disabled = false; });
+            var grp = cadreP.querySelector("div[style*='margin-left:auto']") || cadreP; grp.insertBefore(bs, grp.firstChild);
+            var zs = ed.querySelector(".ag-sig-z"); if (zs) zs.hidden = false;
+            bs.addEventListener("click", function () {
+              bs.disabled = true; bs.textContent = "…";
+              PAV.portailSignalBasculer(com, ag.code, !SIG_ON).then(function (v) { peindre(v); msg("msg-agents", (ag.nom || ag.code) + (v ? " voit maintenant" : " ne voit plus") + " les signalements (rouvrir l’appli de la mairie).", "ok"); })
+                .catch(function (er) { peindre(SIG_ON); msg("msg-agents", er.message, "ko"); }).then(function () { bs.disabled = false; });
             });
+            PEINDRE_SIG = peindre;
           }).catch(function () {});
         });
         /* Panneau de modification : nom, actif, nouveau code. */
+        var SIG_ON = null, PEINDRE_SIG = null;
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";
         /* Options rangées par module : communes à tous, puis Collecte PAV, puis Agenda. */
@@ -2673,6 +2678,8 @@
           + SEC("🏛️ Salles")
           + '<label ' + CK + '><input type="checkbox" class="ag-sa-acces" ' + IN + '> Accès à l’appli Salles (consultation du planning)</label>'
           + '<label ' + CK + ' class="ag-sa-gest-l"><input type="checkbox" class="ag-sa-gest" ' + IN + '> Gestionnaire des salles : réserve, modifie, supprime, gère la liste des salles</label>'
+          + '<div class="ag-sig-z" hidden>' + SEC("🏠 Appli de la mairie")
+          + '<label ' + CK + '><input type="checkbox" class="ag-sig" ' + IN + '> Voit les signalements des habitants (tuile « Signalements », carte, fiches)</label></div>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
         ed.querySelector(".ag-email").value = ag.email || "";
@@ -2722,6 +2729,15 @@
             actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
             agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non", vue: ed.querySelector(".ag-vue").value
           }).then(function (r) {
+            var ckS = ed.querySelector(".ag-sig"), veut = ckS && !ed.querySelector(".ag-sig-z").hidden ? ckS.checked : null;
+            if (veut !== null && SIG_ON !== null && PAV.portailSignalBasculer) {
+              var nv = String(r.code || ag.code).toUpperCase();
+              var sigP = null;
+              if (nv !== String(ag.code).toUpperCase() && SIG_ON) sigP = PAV.portailSignalBasculer(com, ag.code, false).then(function () { return veut ? PAV.portailSignalBasculer(com, nv, true) : null; });
+              else if (veut !== SIG_ON) sigP = PAV.portailSignalBasculer(com, nv, veut);
+              if (sigP) sigP.then(function () { listerAgents(); msg("msg-agents", (r.nom || ag.nom) + (veut ? " voit maintenant" : " ne voit plus") + " les signalements (rouvrir l’appli de la mairie).", "ok"); })
+                .catch(function (e) { msg("msg-agents", "Signalements : " + e.message, "ko"); });
+            }
             var agv = valAg(), sav = valSa();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
             var agNote = (r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "")
