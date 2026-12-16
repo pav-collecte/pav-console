@@ -17,10 +17,41 @@
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
     ["actualites", "Actualités", "tuile qui ouvre « À la une » (articles) et « À venir » (agenda), lus sur le site de la commune"],
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
-    ["question", "Poser une question à la mairie", "chatbot du site de la mairie"],
+    ["question", "Chatbot mairie", "tuile « Poser une question » : chatbot clé en main (il apprend le site de la commune, la mairie répond à ce qu'il ne sait pas) ou chatbot déjà présent sur le site"],
     ["site", "Web (site de la mairie)", "tuile vers le site"],
-    ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"]
+    ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"],
+    ["mails", "Mes mails (élus et agents)", "tuile de « Mes outils » qui ouvre la boîte mairie de la personne (Gmail, Outlook, webmail OVH…), son adresse déjà remplie. Plus besoin de configurer les téléphones. Aucun mot de passe enregistré"]
   ];
+  /* Mes mails (16/12, demande de sixtine) : messagerie de la commune. « Détecter » lit les serveurs de courrier (MX) du domaine
+     dans le navigateur (DNS public de Google), sans passer par n8n. Webmail par défaut selon l'hébergeur ; « {email} » = adresse de la personne. */
+  var HEBERGEURS = [["google", "Google (Gmail)"], ["microsoft", "Microsoft (Outlook)"], ["ovh", "OVH"], ["autre", "Autre"]];
+  var WEBMAIL = { google: "", microsoft: "", ovh: "https://mail.ovh.net/", autre: "" };
+  function domaineDe(r) { var u = (r && (r.alertes_site || r.actus_url)) || ""; var m = u.match(/^https?:\/\/(?:www\.)?([^\/:]+)/i); return m ? m[1].toLowerCase() : ""; }
+  function blocMails(r) {
+    var h = (r && r.mails_hebergeur) || "";
+    return '<div class="po-bloc" data-bloc="mails"><p class="petit" style="margin:0 0 6px">La tuile s\'affiche pour chaque élu ou agent qui a une <b>adresse e-mail dans l\'onglet Agents</b>. Elle ouvre sa boîte mairie ; il tape son mot de passe la première fois, puis le téléphone s\'en souvient. Rien n\'est enregistré chez nous.</p>'
+      + '<label class="petit">Domaine des adresses de la mairie</label><input type="text" data-ml-domaine placeholder="mairie-exemple.fr" value="' + esc(domaineDe(r)) + '"><button type="button" class="second" data-ml-detecter>Détecter</button><div data-ml-resultat class="petit"></div>'
+      + '<p class="petit" style="margin:10px 0 4px"><b>Messagerie de la commune</b></p><div class="po-ags">' + HEBERGEURS.map(function (x) {
+        return '<label class="po-ag"><input type="radio" name="ml-heb-' + esc((r && r.commune) || "") + '" data-ml-heb value="' + x[0] + '"' + (h === x[0] ? " checked" : "") + '>' + esc(x[1]) + '</label>'; }).join("") + '</div>'
+      + '<label class="petit">Adresse du webmail (vide = celle de Google ou Microsoft, avec l\'adresse de la personne déjà remplie ; « {email} » = son adresse)</label>'
+      + '<input type="url" data-ml-webmail placeholder="https://…" value="' + esc((r && r.mails_webmail) || (h ? WEBMAIL[h] : "")) + '"></div>';
+  }
+  function brancherBlocMails(d) {
+    var bt = d.querySelector("[data-ml-detecter]"); if (!bt) return;
+    Array.prototype.forEach.call(d.querySelectorAll("[data-ml-heb]"), function (x) { x.onchange = function () { var w = d.querySelector("[data-ml-webmail]"); if (!w.value || /mail\.ovh\.net/.test(w.value)) w.value = WEBMAIL[x.value] || ""; }; });
+    bt.onclick = function () {
+      var dom = d.querySelector("[data-ml-domaine]").value.trim().toLowerCase().replace(/^.*@/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""), res = d.querySelector("[data-ml-resultat]");
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dom)) { res.textContent = "Indiquez le domaine, par exemple mairie-albon.fr."; return; }
+      bt.disabled = true; res.textContent = "Recherche…";
+      fetch("https://dns.google/resolve?name=" + encodeURIComponent(dom) + "&type=MX").then(function (x) { return x.json(); }).then(function (j) {
+        var mx = (j.Answer || []).filter(function (a) { return a.type === 15; }).map(function (a) { return String(a.data).split(" ").pop().replace(/\.$/, "").toLowerCase(); });
+        if (!mx.length) { res.textContent = "Aucun serveur de courrier trouvé pour " + dom + "."; return; }
+        var t = mx.join(" "), heb = /google\.com|googlemail/.test(t) ? "google" : /outlook\.com|office365|microsoft/.test(t) ? "microsoft" : /ovh\.net|ovh\.com/.test(t) ? "ovh" : "autre";
+        var rb = d.querySelector('[data-ml-heb][value="' + heb + '"]'); rb.checked = true; rb.onchange();
+        res.innerHTML = '<span class="po-ok">Trouvé : ' + esc(HEBERGEURS.filter(function (x) { return x[0] === heb; })[0][1]) + '</span> <span style="opacity:.6">(' + esc(mx[0]) + ')</span>' + (heb === "autre" ? " : indiquez l'adresse du webmail." : "");
+      }).catch(function () { res.textContent = "Recherche impossible pour le moment : choisissez la messagerie à la main."; }).then(function () { bt.disabled = false; });
+    };
+  }
   /* Nom et icône des tuiles habitants, réglables par commune (15/12, demande de sixtine : « Météo des points de tri » → « Poubelles »). */
   var TUILES = ["signalements", "salles", "actualites", "meteo", "question", "site"], TUILE_ID = { signalements: "signaler" };
   var ICONES = [["", "icône d'origine"], ["poubelle", "poubelle"], ["tri", "tri / recyclage"], ["meteo", "conteneur et soleil"], ["salles", "calendrier"], ["actualites", "journal"], ["question", "bulle"], ["site", "globe"], ["signaler", "appareil photo"]];
@@ -49,6 +80,7 @@
   st.textContent = ".po-ac{position:relative}.po-ac-l{position:absolute;z-index:20;left:0;right:0;top:100%;margin:2px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--trait);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:260px;overflow:auto}"
     + ".po-ac-l li{padding:8px 12px;cursor:pointer;font-size:14px}.po-ac-l li small{opacity:.6;margin-left:6px}.po-ac-l li.sel,.po-ac-l li:hover{background:#EAF2EC}"
     + ".po-ags{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}.po-ag{display:inline-flex;gap:6px;align-items:center;font-weight:400}.po-ag input{width:16px;height:16px;margin:0}.po-cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;align-items:center;margin:0 0 6px}.po-cat input{margin:0}.po-x{border:0;background:none;font-size:16px;cursor:pointer;padding:6px;color:var(--ko,#B3261E)}"
+    + ".po-grille{border-collapse:collapse;font-size:13px}.po-grille th{font-weight:600;padding:4px 10px;text-align:center;border-bottom:1px solid var(--trait)}.po-grille td{padding:3px 10px;border-bottom:1px solid var(--trait)}.po-grille td:not(:first-child){text-align:center}.po-grille input{width:16px;height:16px;margin:0}"
     + "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
     + "#po-liste .po-l b{font-size:15px}#po-liste .po-etat{flex:1 1 200px;font-size:13px;opacity:.8}"
     + "#po-liste .po-d{padding:10px 0 16px;border-bottom:1px solid var(--trait)}#po-liste .po-mod{display:flex;gap:10px;align-items:flex-start;padding:6px 0}"
@@ -142,6 +174,67 @@
       + num("rayon_referent", g.rayon_referent || 800, 100, 5000, "« Mon quartier » : rayon en mètres")
       + '<input type="hidden" data-sg="rayon" value="' + esc(g.rayon || 50) + '"></div>';
   }
+  /* Chatbot (16/12) : clé en main par défaut, identique pour toutes les communes (décision de sixtine : Albon y passe aussi).
+     Il relit chaque nuit le site de la commune (sans IA) + Salles et Agenda ; ce qu'il ne sait pas est transmis à la mairie,
+     qui répond dans l'appli (« Questions des habitants », Mes outils). Un référent désigné par la mairie est obligatoire. */
+  function blocChatbot(g, r) {
+    g = g || {};
+    var mode = g.mode || "cle", src = g.sources || {};
+    var siteDef = g.site || (r && r.alertes_site) || (r && r.actus_url ? String(r.actus_url).replace(/^(https:\/\/[^\/]+).*$/, "$1/") : "");
+    var num = function (cle, v, min, max, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px">' + lib + ' <input type="number" data-cb="' + cle + '" min="' + min + '" max="' + max + '" value="' + esc(v) + '" style="width:6em"></label>'; };
+    var coche = function (cle, on, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px"><input type="checkbox" data-cb-src="' + cle + '"' + (on !== false ? " checked" : "") + '> ' + lib + '</label>'; };
+    return '<div class="po-bloc" data-bloc="question">'
+      + '<label class="petit">Type de chatbot</label><select data-cb="mode">'
+      + [["cle", "Clé en main (recommandé) : il apprend le site de la commune"], ["site", "Chatbot déjà présent sur le site de la mairie"], ["aucun", "Aucun : la tuile ouvre seulement son lien"]]
+        .map(function (x) { return '<option value="' + x[0] + '"' + (mode === x[0] ? " selected" : "") + '>' + esc(x[1]) + '</option>'; }).join("") + '</select>'
+      + '<div data-cb-zone="site"><label class="petit">Adresse du chatbot du site (webhook https://…)</label><input type="url" data-cb="endpoint_site" value="' + esc(g.endpoint_site || "") + '"></div>'
+      + '<div data-cb-zone="cle">'
+      + '<label class="petit">Site de la mairie (relu chaque nuit, sans IA)</label><input type="url" data-cb="site" placeholder="https://www.mairie-exemple.fr/" value="' + esc(siteDef) + '">'
+      + '<label class="petit">Pages à ne pas lire (morceaux d\'adresse, séparés par des virgules, facultatif)</label><input type="text" data-cb="exclure" placeholder="/archives/, /mentions-legales/" value="' + esc((g.exclure || []).join(", ")) + '">'
+      + '<p class="petit" style="margin:8px 0 4px">Il apprend aussi : ' + coche("salles", src.salles, "salles (prix seulement s\'ils sont publics)") + coche("agenda", src.agenda, "événements à venir") + coche("actus", src.actus, "actualités") + '</p>'
+      + '<label class="petit">Message d\'accueil (facultatif)</label><input type="text" data-cb="accueil" maxlength="300" placeholder="Bonjour ! Posez votre question sur la commune…" value="' + esc(g.accueil || "") + '">'
+      + '<p class="petit" style="margin:12px 0 4px"><b>Référent désigné par la mairie (obligatoire)</b> : il reçoit les questions que le chatbot ne sait pas traiter et y répond dans l\'appli.</p>'
+      + '<select data-cb="referent"><option value="">Choisir…</option></select>'
+      + '<p class="petit" style="margin:12px 0 4px"><b>Qui d\'autre répond aux questions</b> (tuile « Questions des habitants » de Mes outils). Le code administrateur commun y a toujours accès.</p>'
+      + '<div class="po-ags" data-cb-agents>Lecture des agents…</div>'
+      + '<label class="petit" style="display:block;margin-top:8px"><input type="checkbox" data-cb="ajouter"' + (g.ajouter !== false ? " checked" : "") + '> Les réponses de la mairie sont réutilisées par le chatbot (case cochée par défaut à chaque réponse)</label>'
+      + '<p class="petit" style="margin:12px 0 4px"><b>Fonctionnement et facturation</b></p>'
+      + '<label class="petit" style="display:inline-block;margin-right:14px">Modèle <select data-cb="modele"><option value="haiku"' + (g.modele !== "sonnet" ? " selected" : "") + '>Haiku (recommandé, ≈ 3 €/an d\'IA)</option><option value="sonnet"' + (g.modele === "sonnet" ? " selected" : "") + '>Sonnet (≈ 40 €/an)</option></select></label>'
+      + num("limite_mois", g.limite_mois || 1000, 10, 20000, "Questions par mois au plus") + num("conservation", g.conservation || 6, 1, 12, "Questions gardées (mois)")
+      + '<br>' + num("tarif", g.tarif == null ? 90 : g.tarif, 0, 10000, "Tarif € HT / an")
+      + '<label class="petit" style="display:inline-block;margin-right:14px">Engagement <select data-cb="engagement"><option value="aucun"' + (g.engagement !== "6ans" ? " selected" : "") + '>Sans engagement</option><option value="6ans"' + (g.engagement === "6ans" ? " selected" : "") + '>6 ans</option></select></label>'
+      + '<label class="petit" style="display:inline-block">Fin d\'engagement <input type="date" data-cb="engagement_fin" value="' + esc(g.engagement_fin || "") + '"></label>'
+      + '<label class="petit" style="display:block;margin-top:8px">Page « Mentions légales » de la commune (lien sous le chatbot, facultatif)</label><input type="url" data-cb="mentions" value="' + esc(g.mentions || "") + '">'
+      + '<div style="margin-top:8px"><button type="button" class="second" data-cb-relire>Relire le site maintenant</button> <span class="petit" data-cb-relu>' + (g.mode === "cle" ? "Relu chaque nuit vers 2 h 40." : "Enregistrez d\'abord les réglages.") + '</span></div>'
+      + '</div></div>';
+  }
+  function brancherChatbot(d, com, g) {
+    var sel = d.querySelector('[data-cb="mode"]'); if (!sel) return;
+    var zones = function () { Array.prototype.forEach.call(d.querySelectorAll("[data-cb-zone]"), function (z) { z.hidden = z.dataset.cbZone !== sel.value; }); };
+    sel.onchange = zones; zones();
+    var choisis = ((g && g.agents) || []).map(function (x) { return String(x).toUpperCase(); }), ref = String((g && g.referent) || "").toUpperCase();
+    var za = d.querySelector("[data-cb-agents]"), sr = d.querySelector('[data-cb="referent"]');
+    agentsCommune(com).then(function (ags) {
+      var actifs = ags.filter(function (a) { return !a.actif || a.actif === "oui"; });
+      sr.innerHTML = '<option value="">Choisir…</option>' + actifs.map(function (a) { var c = String(a.code).toUpperCase(); return '<option value="' + esc(c) + '"' + (c === ref ? " selected" : "") + '>' + esc(a.nom || "(sans nom)") + '</option>'; }).join("");
+      za.innerHTML = actifs.length ? actifs.map(function (a) { var c = String(a.code).toUpperCase(); return '<label class="po-ag"><input type="checkbox" data-cb-ag value="' + esc(c) + '"' + (choisis.indexOf(c) >= 0 ? " checked" : "") + '><span>' + esc(a.nom || "(sans nom)") + '</span></label>'; }).join("") : "Aucun agent pour cette commune (onglet Agents).";
+      za.dataset.pret = "1";
+    }).catch(function (e) { za.textContent = "Liste des agents indisponible (" + e.message + ") : les droits actuels sont gardés."; if (ref) sr.innerHTML = '<option value="' + esc(ref) + '" selected>Référent actuel</option>'; });
+    d.querySelector("[data-cb-relire]").onclick = function () {
+      var btn = this, out = d.querySelector("[data-cb-relu]"); btn.disabled = true; out.textContent = "Envoi…";
+      if (!PAV.apiChatbotRelire) { out.textContent = "Console à recharger."; btn.disabled = false; return; }
+      PAV.apiChatbotRelire({ commune: com }).then(function (j) { out.textContent = j.message || "Relecture lancée."; }, function (e) { out.textContent = e.message; }).then(function () { btn.disabled = false; });
+    };
+  }
+  function lireChatbot(d) {
+    var v = function (k) { var x = d.querySelector('[data-cb="' + k + '"]'); return !x ? "" : x.type === "checkbox" ? x.checked : String(x.value).trim(); };
+    var o = { mode: v("mode"), endpoint_site: v("endpoint_site"), site: v("site"), exclure: v("exclure"), accueil: v("accueil"), referent: v("referent"), ajouter: v("ajouter"),
+      modele: v("modele"), limite_mois: +v("limite_mois") || 1000, conservation: +v("conservation") || 6, tarif: +v("tarif"), engagement: v("engagement"), engagement_fin: v("engagement_fin"), mentions: v("mentions"), sources: {} };
+    Array.prototype.forEach.call(d.querySelectorAll("[data-cb-src]"), function (x) { o.sources[x.dataset.cbSrc] = x.checked; });
+    var za = d.querySelector("[data-cb-agents]");
+    if (za && za.dataset.pret) o.agents = Array.prototype.filter.call(za.querySelectorAll("[data-cb-ag]"), function (x) { return x.checked; }).map(function (x) { return x.value; });
+    return o;
+  }
   function ligneCat(k) {
     return '<div class="po-cat" data-sg-cat><input type="text" data-sg-nom maxlength="40" placeholder="Catégorie" value="' + esc(k.nom || "") + '">'
       + '<div class="po-ac"><input type="text" inputmode="email" autocomplete="off" spellcheck="false" data-sg-mails data-emails placeholder="e-mails du service (facultatif)" value="' + esc(k.emails || "") + '"></div>'
@@ -201,10 +294,117 @@
       if (on) l.push(String(code).toUpperCase()); sg.agents = l;
       var corps = { commune: com, depot: r.depot, modules: r.modules, actus_type: r.actus_type || "", actus_url: r.actus_url || "", agenda_type: r.agenda_type || "", agenda_url: r.agenda_url || "",
         facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", signalements: sg, tuiles: r.tuiles,
-        alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "" };
+        alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "",
+        mails_hebergeur: r.mails_hebergeur || "", mails_webmail: r.mails_webmail || "" };
       return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
     });
   };
+  /* Tuiles de « Mes outils » réglables agent par agent (16/12, demande de sixtine : grille dans Appli mairie + cases dans Agents).
+     Alertes et Mes mails : liste « outils » (colonne Q) ; sans liste, la règle d'avant (alertes : élus et agents de l'Agenda,
+     gestionnaires des salles, administrateurs terrain ; mails : tout le monde). Signalements et Chatbot : leurs listes d'agents.
+     On n'enregistre une liste que si elle diffère de la règle automatique : un nouvel agent garde alors les droits par défaut. */
+  var OUTILS = [["alertes", "Lancer une alerte"], ["signalements", "Signalements"], ["chatbot", "Chatbot mairie"], ["mails", "Mes mails"]];
+  function outilAuto(o, a) { return o === "mails" ? !a.referent : o === "alertes" ? !!(a.admin || a.agenda === "oui" || a.agenda === "admin" || a.salles === "gestion") : false; }
+  function outilsDispo(r) {
+    var m = (r && r.modules) || [];
+    return OUTILS.filter(function (x) { return x[0] === "chatbot" ? m.indexOf("question") >= 0 && ((r.chatbot || {}).mode === "cle") : m.indexOf(x[0]) >= 0; });
+  }
+  function outilListe(r, o, ags) {   /* codes qui ont le droit aujourd'hui (liste enregistrée, sinon règle automatique) */
+    var up = function (l) { return (l || []).map(function (x) { return String(x).toUpperCase(); }); };
+    if (o === "signalements") return up((r.signalements || {}).agents);
+    if (o === "chatbot") return up((r.chatbot || {}).agents).concat((r.chatbot || {}).referent ? [String(r.chatbot.referent).toUpperCase()] : []);
+    var l = (r.outils || {})[o];
+    return Array.isArray(l) ? up(l) : ags.filter(function (a) { return outilAuto(o, a); }).map(function (a) { return String(a.code).toUpperCase(); });
+  }
+  function outilAEnvoyer(o, codes, ags) {   /* null = règle automatique */
+    var auto = ags.filter(function (a) { return outilAuto(o, a); }).map(function (a) { return String(a.code).toUpperCase(); }).sort().join();
+    return codes.slice().sort().join() === auto ? null : codes;
+  }
+  function corpsDe(com, r) {
+    return { commune: com, depot: r.depot, modules: r.modules, actus_type: r.actus_type || "", actus_url: r.actus_url || "", agenda_type: r.agenda_type || "", agenda_url: r.agenda_url || "",
+      facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", tuiles: r.tuiles,
+      alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "",
+      mails_hebergeur: r.mails_hebergeur || "", mails_webmail: r.mails_webmail || "" };
+  }
+  /* Onglet Agents : droits de l'agent pour chaque tuile ouverte dans la commune → [{ id, nom, on, fixe }] (fixe = référent du chatbot). */
+  PAV.portailOutilsAgent = function (com, code) {
+    return charger().then(function () {
+      var r = reglage(com); if (!r) return [];
+      var dispo = outilsDispo(r); if (!dispo.length) return [];
+      return agentsCommune(com).catch(function () { return []; }).then(function (ags) {
+        var c = String(code).toUpperCase();
+        var moi = ags.filter(function (a) { return String(a.code).toUpperCase() === c; })[0] || {};
+        return dispo.filter(function (x) { return !(x[0] === "mails" && moi.referent); }).map(function (x) { return { id: x[0], nom: x[1], on: outilListe(r, x[0], ags).indexOf(c) >= 0, fixe: x[0] === "chatbot" && String((r.chatbot || {}).referent || "").toUpperCase() === c }; });
+      });
+    });
+  };
+  PAV.portailOutilBasculer = function (com, code, o, on) {
+    if (o === "signalements") return PAV.portailSignalBasculer(com, code, on);
+    return charger(true).then(function () { return agentsCommune(com); }).then(function (ags) {
+      var r = reglage(com); if (!r) throw new Error("Appli mairie pas réglée pour cette commune.");
+      var c = String(code).toUpperCase(), corps = corpsDe(com, r);
+      var l = outilListe(r, o, ags).filter(function (x) { return x !== c; }); if (on) l.push(c);
+      if (o === "chatbot") {
+        var cb = JSON.parse(JSON.stringify(r.chatbot || {})), ref = String(cb.referent || "").toUpperCase();
+        if (c === ref && !on) throw new Error("C'est le référent du chatbot : changez d'abord de référent (onglet Appli mairie).");
+        cb.agents = l.filter(function (x) { return x !== ref; }); corps.chatbot = cb;
+      } else { corps.outils = {}; corps.outils[o] = outilAEnvoyer(o, l, ags); }
+      return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
+    });
+  };
+  /* Code d'agent changé (onglet Agents) : le droit suit le nouveau code (alertes, mails, chatbot ; signalements a déjà le sien). */
+  PAV.portailOutilsRenommer = function (com, ancien, nouveau) {
+    var a = String(ancien).toUpperCase(), n = String(nouveau).toUpperCase(); if (a === n) return Promise.resolve();
+    return charger(true).then(function () {
+      var r = reglage(com); if (!r) return;
+      var corps = corpsDe(com, r), change = false, rep = function (l) { return (l || []).map(function (x) { x = String(x).toUpperCase(); if (x === a) { change = true; return n; } return x; }); };
+      var out = {}; ["alertes", "mails"].forEach(function (k) { if (Array.isArray((r.outils || {})[k])) out[k] = rep(r.outils[k]); }); corps.outils = out;
+      if (r.chatbot && r.chatbot.mode) { var cb = JSON.parse(JSON.stringify(r.chatbot)); cb.agents = rep(cb.agents); if (String(cb.referent || "").toUpperCase() === a) { cb.referent = n; change = true; } corps.chatbot = cb; }
+      if (!change) return;
+      return api("portail-enregistrer", corps).then(function () { return charger(true); });
+    });
+  };
+  function blocOutils() {
+    return '<div class="po-bloc" data-bloc="outils" style="margin-top:12px"><p class="petit" style="margin:0 0 6px"><b>Qui voit quoi dans « Mes outils »</b> (élus et agents). Le code administrateur commun voit tout. Se règle aussi agent par agent dans l\'onglet Agents. '
+      + 'Les cases de départ reprennent les droits actuels.</p><div data-out-grille class="petit">Chargement des agents…</div></div>';
+  }
+  function dessinerOutils(d, com, r) {
+    var z = d.querySelector("[data-out-grille]"); if (!z) return;
+    agentsCommune(com).then(function (ags) {
+      var cols = outilsDispo(Object.assign({}, r || {}, { modules: Array.prototype.filter.call(d.querySelectorAll("[data-mod]"), function (x) { return x.checked; }).map(function (x) { return x.dataset.mod; }),
+        chatbot: Object.assign({}, (r && r.chatbot) || {}, { mode: (d.querySelector('[data-cb="mode"]') || {}).value || ((r && r.chatbot) || {}).mode }) }));
+      d.querySelector('[data-bloc="outils"]').hidden = !cols.length;
+      if (!cols.length) return;
+      if (!ags.length) { z.textContent = "Aucun agent pour cette commune (onglet Agents)."; return; }
+      var base = r || {}, avant = z.dataset.pret ? lireGrille(d) : null;
+      var lst = {}; cols.forEach(function (x) { lst[x[0]] = avant && avant[x[0]] ? avant[x[0]] : outilListe(base, x[0], ags); });
+      var ref = String(((d.querySelector('[data-cb="referent"]') || {}).value) || ((base.chatbot || {}).referent) || "").toUpperCase();
+      z.innerHTML = '<table class="po-grille"><thead><tr><th></th>' + cols.map(function (x) { return '<th>' + esc(x[1]) + '</th>'; }).join("") + '</tr></thead><tbody>'
+        + ags.map(function (a) {
+          var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui";
+          return '<tr' + (off ? ' style="opacity:.55"' : "") + '><td>' + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "") + '</td>' + cols.map(function (x) {
+            var fixe = x[0] === "chatbot" && c === ref, interdit = x[0] === "mails" && a.referent;   /* Mes mails : jamais pour un référent de quartier (16/12) */
+            if (interdit) return '<td><input type="checkbox" disabled title="Pas de messagerie mairie pour un référent de quartier"></td>';
+            return '<td><input type="checkbox" data-out="' + x[0] + '" value="' + esc(c) + '"' + (fixe || lst[x[0]].indexOf(c) >= 0 ? " checked" : "") + (fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
+        }).join("") + '</tbody></table>';
+      z.dataset.pret = "1"; z._ags = ags;
+      /* Synchronisation avec les cases des blocs Signalements et Chatbot (mêmes droits). */
+      var miroir = { signalements: "[data-sg-ag]", chatbot: "[data-cb-ag]" };
+      Object.keys(miroir).forEach(function (o) {
+        Array.prototype.forEach.call(d.querySelectorAll(miroir[o]), function (b) {
+          var g = z.querySelector('[data-out="' + o + '"][value="' + String(b.value).toUpperCase() + '"]'); if (g && !g.disabled) g.checked = b.checked;
+          b.onchange = function () { var g2 = z.querySelector('[data-out="' + o + '"][value="' + String(b.value).toUpperCase() + '"]'); if (g2 && !g2.disabled) g2.checked = b.checked; };
+        });
+      });
+      z.onchange = function (e) { var x = e.target; if (!x.dataset || !miroir[x.dataset.out]) return;
+        Array.prototype.forEach.call(d.querySelectorAll(miroir[x.dataset.out]), function (b) { if (String(b.value).toUpperCase() === x.value) b.checked = x.checked; }); };
+    }).catch(function (e) { z.textContent = "Liste des agents indisponible (" + e.message + ") : les droits actuels sont gardés."; });
+  }
+  function lireGrille(d) {
+    var z = d.querySelector("[data-out-grille]"), o = {}; if (!z || !z.dataset.pret) return null;
+    Array.prototype.forEach.call(z.querySelectorAll("[data-out]"), function (x) { var k = x.dataset.out; o[k] = o[k] || []; if (x.checked && !x.disabled) o[k].push(x.value); });
+    return o;
+  }
   function sourcesMails(com) {
     var connues = [];
     (PO && PO.portails || []).forEach(function (p) { var g = p.signalements || {}; [g.emails, g.elus].concat((g.categories || []).map(function (k) { return k.emails; })).forEach(function (t) { connues = connues.concat(String(t || "").split(/[,;\s]+/)); }); });
@@ -289,6 +489,7 @@
             + '<input type="url" data-agenda placeholder="https://www.mairie-exemple.fr/agenda" value="' + esc((ta && ta.url) || "") + '"><button type="button" class="second" data-tester-agenda>Tester</button>'
             + '<div data-resultat-agenda class="petit">' + (ta && ta.type ? '<span class="po-ok">Agenda : ' + esc(TYPES[ta.type] || ta.type) + '</span>' : "") + '</div></div>' : "")
           + (m[0] === "signalements" ? blocSignal(r && r.signalements) : "")
+          + (m[0] === "question" ? blocChatbot(r && r.chatbot, r) : "")
           + (m[0] === "alertes" ? '<div class="po-bloc" data-bloc="alertes"><p class="petit" style="margin:0 0 6px">Accès pour publier sur le site : un compte WordPress (rôle Éditeur) et un <b>mot de passe d\'application</b> (WordPress → Utilisateurs → Profil → Mots de passe d\'application). Il reste sur le serveur et n\'est jamais réaffiché. Le site doit avoir une rubrique « Alerte ».</p>'
             + '<label class="petit">Adresse du site</label><input type="url" data-al-site placeholder="https://www.mairie-exemple.fr" value="' + esc((r && r.alertes_site) || (t && t.url ? t.url.replace(/^(https:\/\/[^\/]+).*$/, "$1") : "")) + '">'
             + '<label class="petit">Identifiant WordPress</label><input type="text" autocomplete="off" data-al-ident value="' + esc((r && r.alertes_identifiant) || "") + '">'
@@ -300,13 +501,21 @@
             + '<label class="petit">Clé API PanneauPocket</label><input type="password" autocomplete="new-password" data-al-pp placeholder="' + (r && r.alertes_panneaupocket ? "déjà enregistrée : laisser vide pour la garder" : "clé donnée par PanneauPocket") + '">'
             + '</div>' : "")
           + (m[0] === "suivre" ? '<div class="po-bloc" data-bloc="suivre">' + RESEAUX.map(function (x) {
-            return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
+            return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "")
+          + (m[0] === "mails" ? blocMails(r ? Object.assign({ commune: c.commune }, r) : { commune: c.commune }) : "");
       }).join("")
+      + blocOutils()
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
     brancherMails(d, c.commune);
     dessinerAgents(d, c.commune, ((r && r.signalements && r.signalements.agents) || []).map(function (x) { return String(x).toUpperCase(); }));
-    var maj = function () { ["signalements", "alertes", "actualites", "suivre"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
-    Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
+    brancherBlocMails(d);
+    brancherChatbot(d, c.commune, r && r.chatbot);
+    dessinerOutils(d, c.commune, r);
+    var majOutils = function () { dessinerOutils(d, c.commune, r); };
+    var cbMode = d.querySelector('[data-cb="mode"]'); if (cbMode) cbMode.addEventListener("change", majOutils);
+    var cbRef = d.querySelector('[data-cb="referent"]'); if (cbRef) cbRef.addEventListener("change", majOutils);
+    var maj = function () { ["signalements", "alertes", "actualites", "suivre", "question", "mails"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
+    Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = function () { maj(); majOutils(); }; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
       if (!u) { res.textContent = "Collez d'abord une adresse."; return; }
@@ -357,6 +566,13 @@
         corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp; corps.alertes_facebook_page = d.querySelector("[data-al-fb]").value.trim(); corps.alertes_instagram = d.querySelector("[data-al-ig]").value.trim(); corps.alertes_panneaupocket = d.querySelector("[data-al-pp]").value.trim();
         if ((corps.alertes_facebook_page && !/^\d{5,25}$/.test(corps.alertes_facebook_page)) || (corps.alertes_instagram && !/^\d{5,25}$/.test(corps.alertes_instagram))) { dire("Alertes : l'identifiant de la page Facebook et celui d'Instagram sont des nombres.", "ko"); return; }
       }
+      if (choisis.indexOf("mails") >= 0) {
+        var hb = d.querySelector("[data-ml-heb]:checked"), wm = d.querySelector("[data-ml-webmail]").value.trim();
+        if (!hb) { dire("Mes mails : touchez « Détecter » ou choisissez la messagerie de la commune.", "ko"); return; }
+        if (wm && !/^https:\/\//.test(wm)) { dire("Mes mails : l'adresse du webmail doit commencer par https://", "ko"); return; }
+        if (!wm && (hb.value === "autre" || hb.value === "ovh")) { dire("Mes mails : indiquez l'adresse du webmail.", "ko"); return; }
+        corps.mails_hebergeur = hb.value; corps.mails_webmail = wm;
+      }
       if (choisis.indexOf("signalements") >= 0) {
         corps.signalements = lireSignal(d, pj);
         if (!corps.signalements.categories.length) { dire("Signalements : indiquez au moins une catégorie.", "ko"); return; }
@@ -364,6 +580,13 @@
         if (corps.signalements.agents && !corps.signalements.agents.length && !confirm("Signalements : aucun agent coché. Seul le code administrateur commun verra les signalements. Enregistrer quand même ?")) return;
         var fx = mauvaises(corps.signalements); if (fx.length) { dire("Signalements : adresse(s) e-mail incomplète(s) : " + fx.join(", "), "ko"); return; }
       }
+      // Chatbot : réglages envoyés à chaque enregistrement (module décoché = aucun chatbot).
+      corps.chatbot = choisis.indexOf("question") >= 0 ? lireChatbot(d) : { mode: "aucun" };
+      if (corps.chatbot.mode === "cle" && !corps.chatbot.referent) { dire("Chatbot : choisissez le référent désigné par la mairie (obligatoire).", "ko"); return; }
+      if (corps.chatbot.mode === "cle" && !/^https:\/\//.test(corps.chatbot.site)) { dire("Chatbot : indiquez l'adresse du site de la mairie (https://…).", "ko"); return; }
+      if (corps.chatbot.mode === "site" && !/^https:\/\//.test(corps.chatbot.endpoint_site)) { dire("Chatbot : indiquez l'adresse du chatbot du site (https://…).", "ko"); return; }
+      var grille = lireGrille(d), agsG = (d.querySelector("[data-out-grille]") || {})._ags;
+      if (grille && agsG) { corps.outils = {}; ["alertes", "mails"].forEach(function (k) { if (grille[k]) corps.outils[k] = outilAEnvoyer(k, grille[k], agsG); }); }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
         .then(dessiner).catch(function (e) { dire(e.message, "ko"); btn.disabled = false; });

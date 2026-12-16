@@ -2302,11 +2302,11 @@
   var GA_CRIT = { global: "Note globale", simplicite: "Simplicité", fiabilite: "Fiabilité", rapidite: "Rapidité", clarte: "Clarté", utilite: "Utilité", justesse: "Justesse", gain_temps: "Gain de temps" };
   function gavNotes(a) { var o = {}; String(a.notes_detail || "").split(";").forEach(function (x) { var p = x.split(":"); if (GA_CRIT[p[0]] && Number(p[1]) >= 1) o[p[0]] = Number(p[1]); }); return o; }
   var GA_ETATS = [["", "—"], ["a_faire", "À faire"], ["en_cours", "En cours"], ["realise", "Réalisé"], ["abandonne", "Abandonné"]];
-  var GA_PAGES = { collecte: "Appli de tournée", meteo: "Météo", encart: "Encart du site", integrer: "Page « Intégrer »", console: "Console" };
+  var GA_PAGES = { collecte: "Appli de tournée", meteo: "Météo", encart: "Encart du site", integrer: "Page « Intégrer »", console: "Console", portail: "Appli de la mairie", agenda: "Agenda", salles: "Salles" };
   var GA_FILTRE = { vue: "afaire", commune: "", page: "" }, GA_ENVOI = {}, GA_EDIT = null, GA_NUM = {};
   main.insertAdjacentHTML("beforeend",
     '<section id="avis"><div class="carte"><h2>Avis des utilisateurs <button class="second" id="gav-recharger" type="button" style="float:right;padding:4px 10px;font-size:13px">Actualiser</button></h2>'
-    + '<p class="petit">Envoyés depuis le bouton « Votre avis » de l\'appli de tournée, de la météo et de l\'encart des sites. Donnez une priorité, cochez « Validé » pour une idée retenue et « Traité » quand c\'est fait ; le crayon ✏️ permet de compléter l\'avis (précisions, note de suivi). Le texte d\'origine n\'est jamais modifié.</p>'
+    + '<p class="petit">Envoyés depuis le bouton « Votre avis » de l\'appli de tournée, de la météo, de l\'encart des sites et de l\'appli de la mairie (avis, idées et 🐞 bugs avec capture d\'écran). Donnez une priorité, cochez « Validé » pour une idée retenue et « Traité » quand c\'est fait ; le crayon ✏️ permet de compléter l\'avis (précisions, note de suivi). Le texte d\'origine n\'est jamais modifié.</p>'
     + '<div id="gav-synthese"></div>'
     + '<div class="gav-filtres"><div class="gav-seg" id="gav-vue"><button type="button" data-v="afaire">À traiter</button><button type="button" data-v="valide">Validés</button><button type="button" data-v="traite">Traités</button><button type="button" data-v="tous">Tous</button></div>'
     + '<select id="gav-commune" aria-label="Commune"></select><select id="gav-page" aria-label="Page"></select></div>'
@@ -2398,7 +2398,7 @@
         + (id ? '<span class="gav-outils"><button type="button" class="gav-ic" data-gav-edit title="Modifier l\'avis (texte, précisions, suivi)" aria-label="Modifier l\'avis">✏️</button><button type="button" class="gav-ic" data-gav-suppr title="Supprimer l\'avis" aria-label="Supprimer l\'avis">🗑</button></span>' : '') + '</div>'
         + (GA_EDIT === id
           ? '<div class="gav-edit" style="margin-top:6px"><label>Texte de l\'avis (corrigeable : fautes, précision, reformulation)</label><textarea id="gav-e-idee" rows="4" maxlength="3000">' + gEsc(a.idee || "") + '</textarea></div>'
-          : '<blockquote class="gav-idee' + (a.idee ? '' : ' vide') + '">' + (a.idee ? gEsc(a.idee) : 'Note seule, sans commentaire.') + '</blockquote>')
+          : '<blockquote class="gav-idee' + (a.idee ? '' : ' vide') + '">' + (a.idee ? gEsc(a.idee).replace(/(https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view)/g, '<a href="$1" target="_blank" rel="noopener">📷 voir la capture</a>') : 'Note seule, sans commentaire.') + '</blockquote>')
         + (notes ? '<div class="gav-notes">' + notes + '</div>' : '')
         + (a.complement && GA_EDIT !== id ? '<div class="gav-comp"><b>Précisions</b>' + gEsc(a.complement) + '</div>' : '')
         + (a.suite && GA_EDIT !== id ? '<div class="gav-suivi"><b>Suivi</b>' + gEsc(a.suite) + '</div>' : '')
