@@ -19,8 +19,39 @@
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
     ["question", "Chatbot mairie", "tuile « Poser une question » : chatbot clé en main (il apprend le site de la commune, la mairie répond à ce qu'il ne sait pas) ou chatbot déjà présent sur le site"],
     ["site", "Web (site de la mairie)", "tuile vers le site"],
-    ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"]
+    ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"],
+    ["mails", "Mes mails (élus et agents)", "tuile de « Mes outils » qui ouvre la boîte mairie de la personne (Gmail, Outlook, webmail OVH…), son adresse déjà remplie. Plus besoin de configurer les téléphones. Aucun mot de passe enregistré"]
   ];
+  /* Mes mails (16/12, demande de sixtine) : messagerie de la commune. « Détecter » lit les serveurs de courrier (MX) du domaine
+     dans le navigateur (DNS public de Google), sans passer par n8n. Webmail par défaut selon l'hébergeur ; « {email} » = adresse de la personne. */
+  var HEBERGEURS = [["google", "Google (Gmail)"], ["microsoft", "Microsoft (Outlook)"], ["ovh", "OVH"], ["autre", "Autre"]];
+  var WEBMAIL = { google: "", microsoft: "", ovh: "https://mail.ovh.net/", autre: "" };
+  function domaineDe(r) { var u = (r && (r.alertes_site || r.actus_url)) || ""; var m = u.match(/^https?:\/\/(?:www\.)?([^\/:]+)/i); return m ? m[1].toLowerCase() : ""; }
+  function blocMails(r) {
+    var h = (r && r.mails_hebergeur) || "";
+    return '<div class="po-bloc" data-bloc="mails"><p class="petit" style="margin:0 0 6px">La tuile s\'affiche pour chaque élu ou agent qui a une <b>adresse e-mail dans l\'onglet Agents</b>. Elle ouvre sa boîte mairie ; il tape son mot de passe la première fois, puis le téléphone s\'en souvient. Rien n\'est enregistré chez nous.</p>'
+      + '<label class="petit">Domaine des adresses de la mairie</label><input type="text" data-ml-domaine placeholder="mairie-exemple.fr" value="' + esc(domaineDe(r)) + '"><button type="button" class="second" data-ml-detecter>Détecter</button><div data-ml-resultat class="petit"></div>'
+      + '<p class="petit" style="margin:10px 0 4px"><b>Messagerie de la commune</b></p><div class="po-ags">' + HEBERGEURS.map(function (x) {
+        return '<label class="po-ag"><input type="radio" name="ml-heb-' + esc((r && r.commune) || "") + '" data-ml-heb value="' + x[0] + '"' + (h === x[0] ? " checked" : "") + '>' + esc(x[1]) + '</label>'; }).join("") + '</div>'
+      + '<label class="petit">Adresse du webmail (vide = celle de Google ou Microsoft, avec l\'adresse de la personne déjà remplie ; « {email} » = son adresse)</label>'
+      + '<input type="url" data-ml-webmail placeholder="https://…" value="' + esc((r && r.mails_webmail) || (h ? WEBMAIL[h] : "")) + '"></div>';
+  }
+  function brancherBlocMails(d) {
+    var bt = d.querySelector("[data-ml-detecter]"); if (!bt) return;
+    Array.prototype.forEach.call(d.querySelectorAll("[data-ml-heb]"), function (x) { x.onchange = function () { var w = d.querySelector("[data-ml-webmail]"); if (!w.value || /mail\.ovh\.net/.test(w.value)) w.value = WEBMAIL[x.value] || ""; }; });
+    bt.onclick = function () {
+      var dom = d.querySelector("[data-ml-domaine]").value.trim().toLowerCase().replace(/^.*@/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, ""), res = d.querySelector("[data-ml-resultat]");
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dom)) { res.textContent = "Indiquez le domaine, par exemple mairie-albon.fr."; return; }
+      bt.disabled = true; res.textContent = "Recherche…";
+      fetch("https://dns.google/resolve?name=" + encodeURIComponent(dom) + "&type=MX").then(function (x) { return x.json(); }).then(function (j) {
+        var mx = (j.Answer || []).filter(function (a) { return a.type === 15; }).map(function (a) { return String(a.data).split(" ").pop().replace(/\.$/, "").toLowerCase(); });
+        if (!mx.length) { res.textContent = "Aucun serveur de courrier trouvé pour " + dom + "."; return; }
+        var t = mx.join(" "), heb = /google\.com|googlemail/.test(t) ? "google" : /outlook\.com|office365|microsoft/.test(t) ? "microsoft" : /ovh\.net|ovh\.com/.test(t) ? "ovh" : "autre";
+        var rb = d.querySelector('[data-ml-heb][value="' + heb + '"]'); rb.checked = true; rb.onchange();
+        res.innerHTML = '<span class="po-ok">Trouvé : ' + esc(HEBERGEURS.filter(function (x) { return x[0] === heb; })[0][1]) + '</span> <span style="opacity:.6">(' + esc(mx[0]) + ')</span>' + (heb === "autre" ? " : indiquez l'adresse du webmail." : "");
+      }).catch(function () { res.textContent = "Recherche impossible pour le moment : choisissez la messagerie à la main."; }).then(function () { bt.disabled = false; });
+    };
+  }
   /* Nom et icône des tuiles habitants, réglables par commune (15/12, demande de sixtine : « Météo des points de tri » → « Poubelles »). */
   var TUILES = ["signalements", "salles", "actualites", "meteo", "question", "site"], TUILE_ID = { signalements: "signaler" };
   var ICONES = [["", "icône d'origine"], ["poubelle", "poubelle"], ["tri", "tri / recyclage"], ["meteo", "conteneur et soleil"], ["salles", "calendrier"], ["actualites", "journal"], ["question", "bulle"], ["site", "globe"], ["signaler", "appareil photo"]];
@@ -258,7 +289,8 @@
       if (on) l.push(String(code).toUpperCase()); sg.agents = l;
       var corps = { commune: com, depot: r.depot, modules: r.modules, actus_type: r.actus_type || "", actus_url: r.actus_url || "", agenda_type: r.agenda_type || "", agenda_url: r.agenda_url || "",
         facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", signalements: sg, tuiles: r.tuiles,
-        alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "" };
+        alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "",
+        mails_hebergeur: r.mails_hebergeur || "", mails_webmail: r.mails_webmail || "" };
       return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
     });
   };
@@ -358,13 +390,15 @@
             + '<label class="petit">Clé API PanneauPocket</label><input type="password" autocomplete="new-password" data-al-pp placeholder="' + (r && r.alertes_panneaupocket ? "déjà enregistrée : laisser vide pour la garder" : "clé donnée par PanneauPocket") + '">'
             + '</div>' : "")
           + (m[0] === "suivre" ? '<div class="po-bloc" data-bloc="suivre">' + RESEAUX.map(function (x) {
-            return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "");
+            return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "")
+          + (m[0] === "mails" ? blocMails(r ? Object.assign({ commune: c.commune }, r) : { commune: c.commune }) : "");
       }).join("")
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
     brancherMails(d, c.commune);
     dessinerAgents(d, c.commune, ((r && r.signalements && r.signalements.agents) || []).map(function (x) { return String(x).toUpperCase(); }));
+    brancherBlocMails(d);
     brancherChatbot(d, c.commune, r && r.chatbot);
-    var maj = function () { ["signalements", "alertes", "actualites", "suivre", "question"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
+    var maj = function () { ["signalements", "alertes", "actualites", "suivre", "question", "mails"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
@@ -415,6 +449,13 @@
         if (!change && !(r && r.alertes_acces)) { dire("Alertes : indiquez l'accès au site (identifiant et mot de passe d'application) puis « Tester ».", "ko"); return; }
         corps.alertes_site = sit; corps.alertes_identifiant = ident; corps.alertes_motdepasse = mdp; corps.alertes_facebook_page = d.querySelector("[data-al-fb]").value.trim(); corps.alertes_instagram = d.querySelector("[data-al-ig]").value.trim(); corps.alertes_panneaupocket = d.querySelector("[data-al-pp]").value.trim();
         if ((corps.alertes_facebook_page && !/^\d{5,25}$/.test(corps.alertes_facebook_page)) || (corps.alertes_instagram && !/^\d{5,25}$/.test(corps.alertes_instagram))) { dire("Alertes : l'identifiant de la page Facebook et celui d'Instagram sont des nombres.", "ko"); return; }
+      }
+      if (choisis.indexOf("mails") >= 0) {
+        var hb = d.querySelector("[data-ml-heb]:checked"), wm = d.querySelector("[data-ml-webmail]").value.trim();
+        if (!hb) { dire("Mes mails : touchez « Détecter » ou choisissez la messagerie de la commune.", "ko"); return; }
+        if (wm && !/^https:\/\//.test(wm)) { dire("Mes mails : l'adresse du webmail doit commencer par https://", "ko"); return; }
+        if (!wm && (hb.value === "autre" || hb.value === "ovh")) { dire("Mes mails : indiquez l'adresse du webmail.", "ko"); return; }
+        corps.mails_hebergeur = hb.value; corps.mails_webmail = wm;
       }
       if (choisis.indexOf("signalements") >= 0) {
         corps.signalements = lireSignal(d, pj);
