@@ -80,6 +80,7 @@
   st.textContent = ".po-ac{position:relative}.po-ac-l{position:absolute;z-index:20;left:0;right:0;top:100%;margin:2px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--trait);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:260px;overflow:auto}"
     + ".po-ac-l li{padding:8px 12px;cursor:pointer;font-size:14px}.po-ac-l li small{opacity:.6;margin-left:6px}.po-ac-l li.sel,.po-ac-l li:hover{background:#EAF2EC}"
     + ".po-ags{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}.po-ag{display:inline-flex;gap:6px;align-items:center;font-weight:400}.po-ag input{width:16px;height:16px;margin:0}.po-cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;align-items:center;margin:0 0 6px}.po-cat input{margin:0}.po-x{border:0;background:none;font-size:16px;cursor:pointer;padding:6px;color:var(--ko,#B3261E)}"
+    + ".po-grille{border-collapse:collapse;font-size:13px}.po-grille th{font-weight:600;padding:4px 10px;text-align:center;border-bottom:1px solid var(--trait)}.po-grille td{padding:3px 10px;border-bottom:1px solid var(--trait)}.po-grille td:not(:first-child){text-align:center}.po-grille input{width:16px;height:16px;margin:0}"
     + "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
     + "#po-liste .po-l b{font-size:15px}#po-liste .po-etat{flex:1 1 200px;font-size:13px;opacity:.8}"
     + "#po-liste .po-d{padding:10px 0 16px;border-bottom:1px solid var(--trait)}#po-liste .po-mod{display:flex;gap:10px;align-items:flex-start;padding:6px 0}"
@@ -294,6 +295,110 @@
       return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
     });
   };
+  /* Tuiles de « Mes outils » réglables agent par agent (16/12, demande de sixtine : grille dans Appli mairie + cases dans Agents).
+     Alertes et Mes mails : liste « outils » (colonne Q) ; sans liste, la règle d'avant (alertes : élus et agents de l'Agenda,
+     gestionnaires des salles, administrateurs terrain ; mails : tout le monde). Signalements et Chatbot : leurs listes d'agents.
+     On n'enregistre une liste que si elle diffère de la règle automatique : un nouvel agent garde alors les droits par défaut. */
+  var OUTILS = [["alertes", "Lancer une alerte"], ["signalements", "Signalements"], ["chatbot", "Chatbot mairie"], ["mails", "Mes mails"]];
+  function outilAuto(o, a) { return o === "mails" ? true : o === "alertes" ? !!(a.admin || a.agenda === "oui" || a.agenda === "admin" || a.salles === "gestion") : false; }
+  function outilsDispo(r) {
+    var m = (r && r.modules) || [];
+    return OUTILS.filter(function (x) { return x[0] === "chatbot" ? m.indexOf("question") >= 0 && ((r.chatbot || {}).mode === "cle") : m.indexOf(x[0]) >= 0; });
+  }
+  function outilListe(r, o, ags) {   /* codes qui ont le droit aujourd'hui (liste enregistrée, sinon règle automatique) */
+    var up = function (l) { return (l || []).map(function (x) { return String(x).toUpperCase(); }); };
+    if (o === "signalements") return up((r.signalements || {}).agents);
+    if (o === "chatbot") return up((r.chatbot || {}).agents).concat((r.chatbot || {}).referent ? [String(r.chatbot.referent).toUpperCase()] : []);
+    var l = (r.outils || {})[o];
+    return Array.isArray(l) ? up(l) : ags.filter(function (a) { return outilAuto(o, a); }).map(function (a) { return String(a.code).toUpperCase(); });
+  }
+  function outilAEnvoyer(o, codes, ags) {   /* null = règle automatique */
+    var auto = ags.filter(function (a) { return outilAuto(o, a); }).map(function (a) { return String(a.code).toUpperCase(); }).sort().join();
+    return codes.slice().sort().join() === auto ? null : codes;
+  }
+  function corpsDe(com, r) {
+    return { commune: com, depot: r.depot, modules: r.modules, actus_type: r.actus_type || "", actus_url: r.actus_url || "", agenda_type: r.agenda_type || "", agenda_url: r.agenda_url || "",
+      facebook: r.facebook || "", instagram: r.instagram || "", panneaupocket: r.panneaupocket || "", tuiles: r.tuiles,
+      alertes_site: r.alertes_site || "", alertes_identifiant: r.alertes_identifiant || "", alertes_motdepasse: "", alertes_facebook_page: r.alertes_facebook_page || "", alertes_instagram: r.alertes_instagram || "", alertes_panneaupocket: "",
+      mails_hebergeur: r.mails_hebergeur || "", mails_webmail: r.mails_webmail || "" };
+  }
+  /* Onglet Agents : droits de l'agent pour chaque tuile ouverte dans la commune → [{ id, nom, on, fixe }] (fixe = référent du chatbot). */
+  PAV.portailOutilsAgent = function (com, code) {
+    return charger().then(function () {
+      var r = reglage(com); if (!r) return [];
+      var dispo = outilsDispo(r); if (!dispo.length) return [];
+      return agentsCommune(com).catch(function () { return []; }).then(function (ags) {
+        var c = String(code).toUpperCase();
+        return dispo.map(function (x) { return { id: x[0], nom: x[1], on: outilListe(r, x[0], ags).indexOf(c) >= 0, fixe: x[0] === "chatbot" && String((r.chatbot || {}).referent || "").toUpperCase() === c }; });
+      });
+    });
+  };
+  PAV.portailOutilBasculer = function (com, code, o, on) {
+    if (o === "signalements") return PAV.portailSignalBasculer(com, code, on);
+    return charger(true).then(function () { return agentsCommune(com); }).then(function (ags) {
+      var r = reglage(com); if (!r) throw new Error("Appli mairie pas réglée pour cette commune.");
+      var c = String(code).toUpperCase(), corps = corpsDe(com, r);
+      var l = outilListe(r, o, ags).filter(function (x) { return x !== c; }); if (on) l.push(c);
+      if (o === "chatbot") {
+        var cb = JSON.parse(JSON.stringify(r.chatbot || {})), ref = String(cb.referent || "").toUpperCase();
+        if (c === ref && !on) throw new Error("C'est le référent du chatbot : changez d'abord de référent (onglet Appli mairie).");
+        cb.agents = l.filter(function (x) { return x !== ref; }); corps.chatbot = cb;
+      } else { corps.outils = {}; corps.outils[o] = outilAEnvoyer(o, l, ags); }
+      return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
+    });
+  };
+  /* Code d'agent changé (onglet Agents) : le droit suit le nouveau code (alertes, mails, chatbot ; signalements a déjà le sien). */
+  PAV.portailOutilsRenommer = function (com, ancien, nouveau) {
+    var a = String(ancien).toUpperCase(), n = String(nouveau).toUpperCase(); if (a === n) return Promise.resolve();
+    return charger(true).then(function () {
+      var r = reglage(com); if (!r) return;
+      var corps = corpsDe(com, r), change = false, rep = function (l) { return (l || []).map(function (x) { x = String(x).toUpperCase(); if (x === a) { change = true; return n; } return x; }); };
+      var out = {}; ["alertes", "mails"].forEach(function (k) { if (Array.isArray((r.outils || {})[k])) out[k] = rep(r.outils[k]); }); corps.outils = out;
+      if (r.chatbot && r.chatbot.mode) { var cb = JSON.parse(JSON.stringify(r.chatbot)); cb.agents = rep(cb.agents); if (String(cb.referent || "").toUpperCase() === a) { cb.referent = n; change = true; } corps.chatbot = cb; }
+      if (!change) return;
+      return api("portail-enregistrer", corps).then(function () { return charger(true); });
+    });
+  };
+  function blocOutils() {
+    return '<div class="po-bloc" data-bloc="outils" style="margin-top:12px"><p class="petit" style="margin:0 0 6px"><b>Qui voit quoi dans « Mes outils »</b> (élus et agents). Le code administrateur commun voit tout. Se règle aussi agent par agent dans l\'onglet Agents. '
+      + 'Les cases de départ reprennent les droits actuels.</p><div data-out-grille class="petit">Chargement des agents…</div></div>';
+  }
+  function dessinerOutils(d, com, r) {
+    var z = d.querySelector("[data-out-grille]"); if (!z) return;
+    agentsCommune(com).then(function (ags) {
+      var cols = outilsDispo(Object.assign({}, r || {}, { modules: Array.prototype.filter.call(d.querySelectorAll("[data-mod]"), function (x) { return x.checked; }).map(function (x) { return x.dataset.mod; }),
+        chatbot: Object.assign({}, (r && r.chatbot) || {}, { mode: (d.querySelector('[data-cb="mode"]') || {}).value || ((r && r.chatbot) || {}).mode }) }));
+      d.querySelector('[data-bloc="outils"]').hidden = !cols.length;
+      if (!cols.length) return;
+      if (!ags.length) { z.textContent = "Aucun agent pour cette commune (onglet Agents)."; return; }
+      var base = r || {}, avant = z.dataset.pret ? lireGrille(d) : null;
+      var lst = {}; cols.forEach(function (x) { lst[x[0]] = avant && avant[x[0]] ? avant[x[0]] : outilListe(base, x[0], ags); });
+      var ref = String(((d.querySelector('[data-cb="referent"]') || {}).value) || ((base.chatbot || {}).referent) || "").toUpperCase();
+      z.innerHTML = '<table class="po-grille"><thead><tr><th></th>' + cols.map(function (x) { return '<th>' + esc(x[1]) + '</th>'; }).join("") + '</tr></thead><tbody>'
+        + ags.map(function (a) {
+          var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui";
+          return '<tr' + (off ? ' style="opacity:.55"' : "") + '><td>' + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "") + '</td>' + cols.map(function (x) {
+            var fixe = x[0] === "chatbot" && c === ref;
+            return '<td><input type="checkbox" data-out="' + x[0] + '" value="' + esc(c) + '"' + (fixe || lst[x[0]].indexOf(c) >= 0 ? " checked" : "") + (fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
+        }).join("") + '</tbody></table>';
+      z.dataset.pret = "1"; z._ags = ags;
+      /* Synchronisation avec les cases des blocs Signalements et Chatbot (mêmes droits). */
+      var miroir = { signalements: "[data-sg-ag]", chatbot: "[data-cb-ag]" };
+      Object.keys(miroir).forEach(function (o) {
+        Array.prototype.forEach.call(d.querySelectorAll(miroir[o]), function (b) {
+          var g = z.querySelector('[data-out="' + o + '"][value="' + String(b.value).toUpperCase() + '"]'); if (g && !g.disabled) g.checked = b.checked;
+          b.onchange = function () { var g2 = z.querySelector('[data-out="' + o + '"][value="' + String(b.value).toUpperCase() + '"]'); if (g2 && !g2.disabled) g2.checked = b.checked; };
+        });
+      });
+      z.onchange = function (e) { var x = e.target; if (!x.dataset || !miroir[x.dataset.out]) return;
+        Array.prototype.forEach.call(d.querySelectorAll(miroir[x.dataset.out]), function (b) { if (String(b.value).toUpperCase() === x.value) b.checked = x.checked; }); };
+    }).catch(function (e) { z.textContent = "Liste des agents indisponible (" + e.message + ") : les droits actuels sont gardés."; });
+  }
+  function lireGrille(d) {
+    var z = d.querySelector("[data-out-grille]"), o = {}; if (!z || !z.dataset.pret) return null;
+    Array.prototype.forEach.call(z.querySelectorAll("[data-out]"), function (x) { var k = x.dataset.out; o[k] = o[k] || []; if (x.checked && !x.disabled) o[k].push(x.value); });
+    return o;
+  }
   function sourcesMails(com) {
     var connues = [];
     (PO && PO.portails || []).forEach(function (p) { var g = p.signalements || {}; [g.emails, g.elus].concat((g.categories || []).map(function (k) { return k.emails; })).forEach(function (t) { connues = connues.concat(String(t || "").split(/[,;\s]+/)); }); });
@@ -393,13 +498,18 @@
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "")
           + (m[0] === "mails" ? blocMails(r ? Object.assign({ commune: c.commune }, r) : { commune: c.commune }) : "");
       }).join("")
+      + blocOutils()
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
     brancherMails(d, c.commune);
     dessinerAgents(d, c.commune, ((r && r.signalements && r.signalements.agents) || []).map(function (x) { return String(x).toUpperCase(); }));
     brancherBlocMails(d);
     brancherChatbot(d, c.commune, r && r.chatbot);
+    dessinerOutils(d, c.commune, r);
+    var majOutils = function () { dessinerOutils(d, c.commune, r); };
+    var cbMode = d.querySelector('[data-cb="mode"]'); if (cbMode) cbMode.addEventListener("change", majOutils);
+    var cbRef = d.querySelector('[data-cb="referent"]'); if (cbRef) cbRef.addEventListener("change", majOutils);
     var maj = function () { ["signalements", "alertes", "actualites", "suivre", "question", "mails"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
-    Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = maj; }); maj();
+    Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = function () { maj(); majOutils(); }; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
       if (!u) { res.textContent = "Collez d'abord une adresse."; return; }
@@ -469,6 +579,8 @@
       if (corps.chatbot.mode === "cle" && !corps.chatbot.referent) { dire("Chatbot : choisissez le référent désigné par la mairie (obligatoire).", "ko"); return; }
       if (corps.chatbot.mode === "cle" && !/^https:\/\//.test(corps.chatbot.site)) { dire("Chatbot : indiquez l'adresse du site de la mairie (https://…).", "ko"); return; }
       if (corps.chatbot.mode === "site" && !/^https:\/\//.test(corps.chatbot.endpoint_site)) { dire("Chatbot : indiquez l'adresse du chatbot du site (https://…).", "ko"); return; }
+      var grille = lireGrille(d), agsG = (d.querySelector("[data-out-grille]") || {})._ags;
+      if (grille && agsG) { corps.outils = {}; ["alertes", "mails"].forEach(function (k) { if (grille[k]) corps.outils[k] = outilAEnvoyer(k, grille[k], agsG); }); }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
         .then(dessiner).catch(function (e) { dire(e.message, "ko"); btn.disabled = false; });

@@ -2651,6 +2651,21 @@
             });
             PEINDRE_SIG = peindre;
           }).catch(function () {});
+          /* Autres tuiles de Mes outils réglables agent par agent (16/12, demande de sixtine) : un appui sur la pastille change le droit. */
+          if (PAV.portailOutilsAgent) PAV.portailOutilsAgent(com, ag.code).then(function (l) {
+            var ICO = { alertes: "🚨", chatbot: "💬", mails: "✉️" };
+            l.filter(function (o) { return o.id !== "signalements"; }).forEach(function (o) {
+              var p = pastille("", "", "", o.fixe ? "Référent du chatbot (se change dans l’onglet Appli mairie)" : "Appuyer pour changer");
+              var peindre = function (v) { o.on = v; p.textContent = ICO[o.id] + " " + o.nom.toLowerCase() + " : " + (v ? "oui" : "non") + (o.fixe ? " (référent)" : ""); p.style.color = v ? "#1F6B3A" : "#6B6B6B"; p.style.background = v ? "#E3F3E8" : "#EFEFEF"; };
+              peindre(o.on); cadreP.insertBefore(p, cadreP.querySelector("div[style*='margin-left:auto']") || null);
+              p.addEventListener("click", function () {
+                if (o.fixe) { msg("msg-agents", "C’est le référent du chatbot : changez de référent dans l’onglet Appli mairie.", "ko"); return; }
+                p.disabled = true; p.textContent = "…";
+                PAV.portailOutilBasculer(com, ag.code, o.id, !o.on).then(function (v) { peindre(v); msg("msg-agents", (ag.nom || ag.code) + (v ? " a maintenant" : " n’a plus") + " la tuile « " + o.nom + " » (rouvrir l’appli de la mairie).", "ok"); })
+                  .catch(function (er) { peindre(o.on); msg("msg-agents", er.message, "ko"); }).then(function () { p.disabled = false; });
+              });
+            });
+          }).catch(function () {});
         });
         /* Panneau de modification : nom, actif, nouveau code. */
         var SIG_ON = null, PEINDRE_SIG = null;
@@ -2739,6 +2754,10 @@
               if (sigP) sigP.then(function () { listerAgents(); msg("msg-agents", (r.nom || ag.nom) + (veut ? " voit maintenant" : " ne voit plus") + " les signalements (rouvrir l’appli de la mairie).", "ok"); })
                 .catch(function (e) { msg("msg-agents", "Signalements : " + e.message, "ko"); });
             }
+            /* Code changé : les droits Alertes, Mes mails et Chatbot suivent le nouveau code (après les signalements, pour ne pas croiser deux enregistrements). */
+            if (PAV.portailOutilsRenommer && r.code && String(r.code).toUpperCase() !== String(ag.code).toUpperCase())
+              Promise.resolve(typeof sigP !== "undefined" && sigP ? sigP.catch(function () {}) : null).then(function () { return PAV.portailOutilsRenommer(com, ag.code, r.code); })
+                .catch(function (e) { msg("msg-agents", "Appli mairie : " + e.message, "ko"); });
             var agv = valAg(), sav = valSa();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
             var agNote = (r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "")
@@ -4182,7 +4201,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=115" defer></script>
 <script src="agenda-mairie.js?v=10" defer></script>
 <script src="salles-mairie.js?v=16" defer></script>
-<script src="portail-mairie.js?v=16" defer></script>
+<script src="portail-mairie.js?v=17" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>
