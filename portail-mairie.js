@@ -128,6 +128,8 @@
         .map(function (n) { return '<button type="button" class="po-sugg" data-sugg="' + esc(n) + '">+ ' + esc(n) + '</button>'; }).join(" ") + '</span></p>'
       + '<p class="petit" style="margin:12px 0 4px"><b>Qui voit les signalements</b> (tuile « Signalements » de Mes outils, e-mails avec lien vers la fiche) : cochez les élus et agents. Le code administrateur commun les voit toujours. Se règle aussi dans l\'onglet Agents.</p>'
       + '<div data-sg-agents class="po-ags petit">Chargement des agents…</div>'
+      + '<p class="petit" style="margin:12px 0 4px"><b>📞 Numéros à appeler par les agents</b> : quand un agent de la mairie signale un problème depuis l\'appli (connecté avec son code), ces boutons « Appeler » lui sont proposés. Un par ligne : <i>Nom : numéro</i>. Jamais montrés aux habitants.</p>'
+      + '<textarea data-sg-appels rows="3" style="width:100%" placeholder="le maire : 06 12 34 56 78&#10;le responsable technique : 06 98 76 54 32">' + esc((g.appels || []).map(function (a) { return a.nom + " : " + a.tel; }).join("\n")) + '</textarea>'
       + '<label class="petit">E-mails par défaut (catégories sans e-mail)</label>' + mel("emails", g.emails, "mairie@exemple.fr, technique@exemple.fr")
       + '<label class="petit">Élus prévenus quand un problème devient urgent</label>' + mel("elus", g.elus, "maire@exemple.fr")
       + '<p class="petit" style="margin:10px 0 4px"><b>Signalé plusieurs fois</b> (même catégorie, moins de ' + esc(g.rayon || 50) + ' m, téléphones différents) : nouvel e-mail à chaque seuil.</p>'
@@ -151,7 +153,9 @@
       .filter(function (k) { return k.nom; }).slice(0, 20);
     var za = d.querySelector("[data-sg-agents]"), agents;
     if (za && za.dataset.pret) agents = Array.prototype.filter.call(za.querySelectorAll("[data-sg-ag]"), function (x) { return x.checked; }).map(function (x) { return x.value; });
-    return { agents: agents, categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite_jour: +v("limite_jour") || 100,
+    var appels = String((d.querySelector("[data-sg-appels]") || {}).value || "").split("\n").map(function (l) { var m = l.split(":"); var tel = (m.pop() || "").replace(/[^\d+]/g, ""); return { nom: m.join(":").trim(), tel: tel }; })
+      .filter(function (a) { return a.nom && /^\+?\d{6,15}$/.test(a.tel); }).slice(0, 6);
+    return { appels: appels, agents: agents, categories: cats, emails: v("emails"), elus: v("elus"), seuils: [+v("haute") || 3, +v("urgente") || 5], rayon: +v("rayon") || 50, effacement: +v("effacement") || 3, limite_jour: +v("limite_jour") || 100,
       appli: (pj && /^https:\/\//.test(pj.adresse || "")) ? pj.adresse : "",
       referents: !!(d.querySelector("[data-sg-ref]") || {}).checked, referents_test: !!(d.querySelector("[data-sg-reftest]") || {}).checked, rayon_referent: +v("rayon_referent") || 800 };
   }
