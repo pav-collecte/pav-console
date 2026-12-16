@@ -300,7 +300,7 @@
      gestionnaires des salles, administrateurs terrain ; mails : tout le monde). Signalements et Chatbot : leurs listes d'agents.
      On n'enregistre une liste que si elle diffère de la règle automatique : un nouvel agent garde alors les droits par défaut. */
   var OUTILS = [["alertes", "Lancer une alerte"], ["signalements", "Signalements"], ["chatbot", "Chatbot mairie"], ["mails", "Mes mails"]];
-  function outilAuto(o, a) { return o === "mails" ? true : o === "alertes" ? !!(a.admin || a.agenda === "oui" || a.agenda === "admin" || a.salles === "gestion") : false; }
+  function outilAuto(o, a) { return o === "mails" ? !a.referent : o === "alertes" ? !!(a.admin || a.agenda === "oui" || a.agenda === "admin" || a.salles === "gestion") : false; }
   function outilsDispo(r) {
     var m = (r && r.modules) || [];
     return OUTILS.filter(function (x) { return x[0] === "chatbot" ? m.indexOf("question") >= 0 && ((r.chatbot || {}).mode === "cle") : m.indexOf(x[0]) >= 0; });
@@ -329,7 +329,8 @@
       var dispo = outilsDispo(r); if (!dispo.length) return [];
       return agentsCommune(com).catch(function () { return []; }).then(function (ags) {
         var c = String(code).toUpperCase();
-        return dispo.map(function (x) { return { id: x[0], nom: x[1], on: outilListe(r, x[0], ags).indexOf(c) >= 0, fixe: x[0] === "chatbot" && String((r.chatbot || {}).referent || "").toUpperCase() === c }; });
+        var moi = ags.filter(function (a) { return String(a.code).toUpperCase() === c; })[0] || {};
+        return dispo.filter(function (x) { return !(x[0] === "mails" && moi.referent); }).map(function (x) { return { id: x[0], nom: x[1], on: outilListe(r, x[0], ags).indexOf(c) >= 0, fixe: x[0] === "chatbot" && String((r.chatbot || {}).referent || "").toUpperCase() === c }; });
       });
     });
   };
@@ -378,7 +379,8 @@
         + ags.map(function (a) {
           var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui";
           return '<tr' + (off ? ' style="opacity:.55"' : "") + '><td>' + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "") + '</td>' + cols.map(function (x) {
-            var fixe = x[0] === "chatbot" && c === ref;
+            var fixe = x[0] === "chatbot" && c === ref, interdit = x[0] === "mails" && a.referent;   /* Mes mails : jamais pour un référent de quartier (16/12) */
+            if (interdit) return '<td><input type="checkbox" disabled title="Pas de messagerie mairie pour un référent de quartier"></td>';
             return '<td><input type="checkbox" data-out="' + x[0] + '" value="' + esc(c) + '"' + (fixe || lst[x[0]].indexOf(c) >= 0 ? " checked" : "") + (fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
         }).join("") + '</tbody></table>';
       z.dataset.pret = "1"; z._ags = ags;
