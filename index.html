@@ -2536,16 +2536,33 @@
           if (b) { b.hidden = false; b.scrollIntoView({ behavior: "smooth", block: "center" }); b.style.transition = "background .6s"; b.style.background = "#FFF4D6"; setTimeout(function () { b.style.background = ""; }, 1800); }
         });
       }
+      /* Référents de quartier (16/12, demande de sixtine : « comment je suis les référents ») : filtre Tous / Référents. */
+      var nbRef = j.agents.filter(function (a) { return a.referent; }).length;
+      if (nbRef) {
+        var fr = document.createElement("div"); fr.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px";
+        fr.innerHTML = '<button type="button" class="second" data-ag-filtre="tous" style="padding:4px 12px;font-size:13px">Tous (' + j.agents.length + ')</button>'
+          + '<button type="button" class="second" data-ag-filtre="ref" style="padding:4px 12px;font-size:13px">⭐ Référents de quartier (' + nbRef + ')</button>';
+        var peindreF = function (v) { fr.querySelectorAll("[data-ag-filtre]").forEach(function (x) { x.style.fontWeight = x.dataset.agFiltre === v ? "700" : "400"; x.style.background = x.dataset.agFiltre === v ? "#FFF4D6" : ""; }); };
+        fr.addEventListener("click", function (e) { var x = e.target.closest("[data-ag-filtre]"); if (!x) return; peindreF(x.dataset.agFiltre);
+          box.querySelectorAll("[data-ag-cle]").forEach(function (bl) { bl.hidden = x.dataset.agFiltre === "ref" && bl.dataset.agRef !== "1"; }); });
+        peindreF("tous"); box.appendChild(fr);
+      }
       j.agents.forEach(function (ag) {
         var inactif = ag.actif && ag.actif !== "oui";
         var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
-        bloc.dataset.agCode = ag.code; bloc.dataset.agCle = sansAccent([ag.nom, ag.code, ag.email].join(" "));
+        bloc.dataset.agCode = ag.code; bloc.dataset.agRef = ag.referent ? "1" : ""; bloc.dataset.agCle = sansAccent([ag.nom, ag.code, ag.email].join(" "));
         var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
         var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px" + (inactif ? ";opacity:.55" : "");
         var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "");
         b.style.cssText = "display:block;color:var(--encre);font-size:14px";
         var s = document.createElement("span"); s.textContent = ag.code; s.style.cssText = "font:14px ui-monospace, Menlo, monospace;user-select:all";
         t.appendChild(b); t.appendChild(s);
+        if (ag.referent) {
+          var pr = document.createElement("span"); pr.className = "petit";
+          pr.style.cssText = "display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;font-weight:600;color:#7A4B00;background:#FBEFD9";
+          pr.textContent = ag.demande ? "⏳ veut devenir référent de quartier (à accepter dans l’appli)" : "⭐ référent de quartier" + (ag.quartier ? " · " + ag.quartier : " · quartier à indiquer");
+          t.appendChild(pr);
+        }
         /* E-mail de l'agent (envoi des accès, alertes « sans relevé ») et points qu'il suit. */
         var ptsAg = String(ag.points || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
         var info = document.createElement("span"); info.className = "petit"; info.style.cssText = "display:block;margin-top:2px";
@@ -2679,6 +2696,11 @@
           + '<label><b>Nom</b></label><input type="text" class="ag-nom">'
           + '<label ' + CK + '><input type="checkbox" class="ag-actif" ' + IN + '> Actif (décochez pour le suspendre partout : son code est conservé)</label>'
           + '<label ' + CK + '><input type="checkbox" class="ag-code" ' + IN + '> Générer un nouveau code (l’ancien ne fonctionnera plus, ni en collecte ni dans l’agenda)</label>'
+          + '<div style="border:1px solid var(--trait);border-radius:10px;padding:8px 12px;margin:8px 0;background:#FFFDF6">'
+          + '<label ' + CK + '><input type="checkbox" class="ag-ref" ' + IN + '> ⭐ <b>Référent de quartier</b> (habitant bénévole) : dans l’appli de la mairie, « Mon quartier », relevés des points de tri, dialogue avec la mairie. Son code ne change pas.</label>'
+          + '<div class="ag-ref-z" hidden><label><b>Adresse de son quartier</b> <span class="petit">— centre de « Mon quartier » (signalements proches)</span></label>'
+          + '<div style="display:flex;gap:6px"><input type="text" class="ag-ref-adr" placeholder="ex. 12 rue des Écoles" style="flex:1;margin:0"><button type="button" class="second ag-ref-trouver" style="padding:6px 10px">📍 Trouver</button></div>'
+          + '<div class="petit ag-ref-res" style="margin-top:4px"></div></div></div>'
           + '<label><b>E-mail</b> <span class="petit">— pour envoyer ses accès et le prévenir quand un de ses points n’a pas été relevé</span></label><input type="email" class="ag-email" inputmode="email" placeholder="prenom.nom@mairie-…">'
           + SEC("♻️ Collecte PAV")
           + '<div style="border:2px solid #E8B000;background:#FFF8E1;border-radius:10px;padding:10px 12px;margin:8px 0"><div style="font-weight:700;font-size:14px;margin-bottom:6px">⭐ Jeu, alertes et points visibles</div>'
@@ -2698,6 +2720,22 @@
           + '<label ' + CK + '><input type="checkbox" class="ag-sig" ' + IN + '> Voit les signalements des habitants (tuile « Signalements », carte, fiches)</label></div>'
         + '<button type="button" class="principal ag-ok">Enregistrer</button>';
         ed.querySelector(".ag-nom").value = ag.nom || "";
+        /* Référent de quartier : case + adresse géolocalisée (Base Adresse Nationale), envoyées avec « Enregistrer ». */
+        var QUARTIER = null, ckRef = ed.querySelector(".ag-ref"), zRef = ed.querySelector(".ag-ref-z"), resRef = ed.querySelector(".ag-ref-res"), adrRef = ed.querySelector(".ag-ref-adr");
+        ckRef.checked = !!ag.referent; adrRef.value = ag.quartier || ""; zRef.hidden = !ckRef.checked;
+        if (ag.quartier) resRef.textContent = "Quartier enregistré : " + ag.quartier;
+        ckRef.addEventListener("change", function () { zRef.hidden = !ckRef.checked; if (ckRef.checked) ed.querySelector(".ag-admin").checked = false; });
+        adrRef.addEventListener("input", function () { QUARTIER = null; resRef.textContent = "Touchez « 📍 Trouver » pour placer le quartier."; });
+        ed.querySelector(".ag-ref-trouver").addEventListener("click", function () {
+          var q = adrRef.value.trim(); if (!q) { resRef.textContent = "Indiquez une adresse."; return; }
+          resRef.textContent = "Recherche…";
+          fetch("https://api-adresse.data.gouv.fr/search/?limit=1&q=" + encodeURIComponent(q + " " + (((LISTE_COMMUNES || []).filter(function (c) { return c.commune === com; })[0] || {}).nom || com))).then(function (r) { return r.json(); }).then(function (jj) {
+            var f = jj.features && jj.features[0];
+            if (!f || f.properties.score < 0.4) { QUARTIER = null; resRef.textContent = "Adresse introuvable : précisez-la."; return; }
+            QUARTIER = { adresse: f.properties.label, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+            adrRef.value = f.properties.label; resRef.textContent = "✓ Trouvée : " + f.properties.label;
+          }).catch(function () { resRef.textContent = "Recherche impossible pour le moment."; });
+        });
         ed.querySelector(".ag-email").value = ag.email || "";
         /* Points suivis : des puces (× pour retirer) et une recherche avec complétion pour en ajouter. */
         var choisis = ptsAg.slice(), PTS = [];
@@ -2738,11 +2776,13 @@
         ed.querySelector(".ag-ok").addEventListener("click", function () {
           var bt = this, neuf = ed.querySelector(".ag-code").checked, em = ed.querySelector(".ag-email").value.trim();
           if (em && !/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(em)) { msg("msg-agents", "E-mail invalide : " + em, "ko"); ed.querySelector(".ag-email").focus(); return; }
+          if (ed.querySelector(".ag-ref").checked && !QUARTIER && !ag.quartier) { msg("msg-agents", "Référent de quartier : indiquez l’adresse de son quartier puis touchez « 📍 Trouver ».", "ko"); ed.querySelector(".ag-ref-adr").focus(); return; }
           if (neuf && !confirm("Remplacer le code " + ag.code + " ? L’agent devra saisir le nouveau code dans l’application.")) return;
           bt.disabled = true;
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
-            actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked,
+            actif: ed.querySelector(".ag-actif").checked, nouveauCode: neuf, admin: ed.querySelector(".ag-admin").checked && !ed.querySelector(".ag-ref").checked,
+            referent: ed.querySelector(".ag-ref").checked, quartier: QUARTIER || undefined,
             agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non", vue: ed.querySelector(".ag-vue").value
           }).then(function (r) {
             var ckS = ed.querySelector(".ag-sig"), veut = ckS && !ed.querySelector(".ag-sig-z").hidden ? ckS.checked : null;
