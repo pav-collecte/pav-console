@@ -17,7 +17,7 @@
     ["salles", "Réserver une salle communale", "tuile pour les habitants (demande en ligne)"],
     ["actualites", "Actualités", "tuile qui ouvre « À la une » (articles) et « À venir » (agenda), lus sur le site de la commune"],
     ["meteo", "Météo des points de tri", "tuile pour les habitants"],
-    ["question", "Poser une question à la mairie", "chatbot du site de la mairie"],
+    ["question", "Chatbot mairie", "chatbot du site de la mairie"],
     ["site", "Web (site de la mairie)", "tuile vers le site"],
     ["suivre", "Suivre la mairie", "Facebook, Instagram, PanneauPocket"]
   ];
