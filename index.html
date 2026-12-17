@@ -2648,7 +2648,11 @@
      Chaque changement est enregistré tout de suite. */
   function dessinerGrilleAgents(z, ags, com, apres) {
     z.innerHTML = '<p class="petit">Chargement…</p>';
-    var outils = PAV.portailOutilsTous ? PAV.portailOutilsTous(com).catch(function () { return null; }) : Promise.resolve(null);
+    /* Colonnes des tuiles (Alerte, Signal., Chatbot, Mails) : lues au serveur. Une lecture qui échoue (serveur ou Google
+       momentanément saturé) faisait disparaître les colonnes sans rien dire (17/12) : on réessaie 2 fois, puis on le dit. */
+    var lireOutils = function (n) { return (PAV.portailOutilsTous ? PAV.portailOutilsTous(com) : Promise.reject(new Error("absent"))).then(function (o) { if (!o || !o.cols) throw new Error("vide"); return o; })
+      .catch(function () { return n > 0 ? new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return lireOutils(n - 1); }) : null; }); };
+    var outils = PAV.portailOutilsTous ? lireOutils(2) : Promise.resolve(null);
     outils.then(function (o) {
       var cols = (o && o.cols) || [], ICO = { alertes: "🚨", signalements: "📷", chatbot: "💬", mails: "✉️" };
       var refs = ags.filter(function (a) { return a.referent; }), autres = ags.filter(function (a) { return !a.referent; });
@@ -2667,9 +2671,11 @@
               if (x.interdit) return '<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>';
               return '<td><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '"' + (x.on ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
         }).join("") + '</tbody></table></div>'
+        + (!o && PAV.portailOutilsTous ? '<p class="msg err" style="display:block">Les colonnes des tuiles (Alerte, Signalements, Chatbot, Mails) n’ont pas pu être lues : rien n’a été modifié. <button type="button" class="btn sec" data-g-reessayer>Réessayer</button></p>' : '')
         + '<p class="petit ag-note"><b>📅 Agenda</b> : Aucun · Accès (utilise l’agenda) · Admin (étiquettes, réglages). <b>🏛️ Salles</b> : Aucun · Consult. (voit le planning) · Gestion (accepte les demandes, modifie le planning).<br>Toucher une case l’enregistre tout de suite. ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
         + (cols.length ? " Les colonnes " + cols.map(function (c) { return ICO[c[0]] + " " + c[1]; }).join(", ") + " sont les tuiles de « Mes outils » de l’appli de la mairie." : "") + '</p><div class="msg" data-g-msg></div>';
       z.innerHTML = h;
+      var bRe = z.querySelector("[data-g-reessayer]"); if (bRe) bRe.onclick = function () { dessinerGrilleAgents(z, ags, com, apres); };
       var dire = function (t, g) { var m = z.querySelector("[data-g-msg]"); m.className = "msg " + (g || "info"); m.textContent = t; };
       if (apres) dire(apres[0], apres[1]);
       var occupe = function (v) { z.classList.toggle("ag-occupe", v); };
@@ -4522,7 +4528,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=116" defer></script>
 <script src="agenda-mairie.js?v=11" defer></script>
 <script src="salles-mairie.js?v=17" defer></script>
-<script src="portail-mairie.js?v=24" defer></script>
+<script src="portail-mairie.js?v=25" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>

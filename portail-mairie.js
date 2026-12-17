@@ -350,7 +350,10 @@
   };
   /* Onglet Agents, vue « Qui a quoi » (17/12) : colonnes de Mes outils et droits de chacun → { cols, droits: { CODE: { id: { on, fixe, interdit } } } }. */
   PAV.portailOutilsTous = function (com) {
-    return charger().then(function () {
+    /* Lecture ratée gardée en mémoire (serveur momentanément indisponible) : on relit, et si ça échoue encore on le signale
+       au lieu de renvoyer « aucune colonne » (17/12 : les colonnes de la grille disparaissaient). */
+    return charger().then(function () { return PO && PO.indisponible ? charger(true) : PO; }).then(function () {
+      if (!PO || PO.indisponible) throw new Error("Réglages de l'appli de la mairie indisponibles");
       var r = reglage(com); if (!r) return { cols: [], droits: {} };
       var dispo = outilsDispo(r); if (!dispo.length) return { cols: [], droits: {} };
       return agentsCommune(com).then(function (ags) {
