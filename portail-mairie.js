@@ -81,6 +81,10 @@
     + ".po-ac-l li{padding:8px 12px;cursor:pointer;font-size:14px}.po-ac-l li small{opacity:.6;margin-left:6px}.po-ac-l li.sel,.po-ac-l li:hover{background:#EAF2EC}"
     + ".po-ags{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}.po-ag{display:inline-flex;gap:6px;align-items:center;font-weight:400}.po-ag input{width:16px;height:16px;margin:0}.po-cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;align-items:center;margin:0 0 6px}.po-cat input{margin:0}.po-x{border:0;background:none;font-size:16px;cursor:pointer;padding:6px;color:var(--ko,#B3261E)}"
     + ".po-grille{border-collapse:collapse;font-size:13px}.po-grille th{font-weight:600;padding:4px 10px;text-align:center;border-bottom:1px solid var(--trait)}.po-grille td{padding:3px 10px;border-bottom:1px solid var(--trait)}.po-grille td:not(:first-child){text-align:center}.po-grille input{width:16px;height:16px;margin:0}"
+    + "[data-out-grille]{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}.po-grille{width:100%}.po-grille th{font-size:12px;line-height:1.2;padding:4px 6px;min-width:44px}.po-grille td{padding:3px 6px}"
+    + ".po-grille td:first-child,.po-grille th:first-child{position:sticky;left:0;background:var(--carte,#fff);z-index:1;text-align:left;min-width:0;min-width:84px;max-width:40vw;overflow-wrap:break-word}.po-grille th:not(:first-child){hyphens:auto;-webkit-hyphens:auto;padding:4px 3px}.po-grille td:not(:first-child){padding:3px 3px}.po-ags[hidden]{display:none!important}"
+    + ".po-coches{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.po-coche{display:flex!important;align-items:center;gap:8px;margin:0!important;color:var(--encre)}.po-coche input{width:18px!important;height:18px;flex:none;margin:0}"
+    + ".po-renvoi{margin:12px 0 4px;padding:8px 10px;background:#F4F7F4;border-radius:8px}"
     + "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
     + "#po-liste .po-l b{font-size:15px}#po-liste .po-etat{flex:1 1 200px;font-size:13px;opacity:.8}"
     + "#po-liste .po-d{padding:10px 0 16px;border-bottom:1px solid var(--trait)}#po-liste .po-mod{display:flex;gap:10px;align-items:flex-start;padding:6px 0}"
@@ -160,8 +164,10 @@
       + '<button type="button" class="second" data-sg-ajout style="padding:4px 10px;font-size:13px">+ Ajouter une catégorie</button>'
       + '<p class="petit" style="margin:8px 0 4px">Idées (un appui pour ajouter) : <span data-sg-sugg>' + CATS_SUGG.filter(function (n) { return !cats.some(function (k) { return String(k.nom).toLowerCase() === n.toLowerCase(); }); })
         .map(function (n) { return '<button type="button" class="po-sugg" data-sugg="' + esc(n) + '">+ ' + esc(n) + '</button>'; }).join(" ") + '</span></p>'
-      + '<p class="petit" style="margin:12px 0 4px"><b>Qui voit les signalements</b> (tuile « Signalements » de Mes outils, e-mails avec lien vers la fiche) : cochez les élus et agents. Le code administrateur commun les voit toujours. Se règle aussi dans l\'onglet Agents.</p>'
-      + '<div data-sg-agents class="po-ags petit">Chargement des agents…</div>'
+      /* Une seule façon de régler qui a accès (17/12, sixtine : « je ne comprends pas les cases cochées ») : la grille « Qui voit quoi ».
+         La liste reste dans la page, cachée, synchronisée avec la grille (elle sert si la grille n'a pas encore la colonne). */
+      + '<p class="petit po-renvoi">👉 Qui y a accès : grille <b>« Qui voit quoi dans Mes outils »</b> plus bas (colonne « Signalements »), ou pastilles de l\'onglet Agents. Le code administrateur commun y a toujours accès.</p>'
+      + '<div data-sg-agents class="po-ags petit" hidden>Chargement des agents…</div>'
       + '<p class="petit" style="margin:12px 0 4px"><b>📞 Numéros à appeler par les agents</b> : quand un agent de la mairie signale un problème depuis l\'appli (connecté avec son code), ces boutons « Appeler » lui sont proposés. Un par ligne : <i>Libellé : numéro</i> (libellé libre, 20 numéros au plus, numéros courts acceptés). Jamais montrés aux habitants.</p>'
       + '<textarea data-sg-appels rows="4" style="width:100%" placeholder="le maire : 06 12 34 56 78&#10;le responsable technique : 06 98 76 54 32">' + esc((g.appels || []).map(function (a) { return a.nom + " : " + a.tel; }).join("\n")) + '</textarea>'
       + '<p class="petit" style="margin:4px 0 8px">Numéros utiles (un appui pour ajouter) : ' + APPELS_SUGG.filter(function (a) { return !(g.appels || []).some(function (k) { return String(k.tel) === a[1]; }); })
@@ -186,7 +192,7 @@
     var mode = g.mode || "cle", src = g.sources || {};
     var siteDef = g.site || (r && r.alertes_site) || (r && r.actus_url ? String(r.actus_url).replace(/^(https:\/\/[^\/]+).*$/, "$1/") : "");
     var num = function (cle, v, min, max, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px">' + lib + ' <input type="number" data-cb="' + cle + '" min="' + min + '" max="' + max + '" value="' + esc(v) + '" style="width:6em"></label>'; };
-    var coche = function (cle, on, lib) { return '<label class="petit" style="display:inline-block;margin-right:14px"><input type="checkbox" data-cb-src="' + cle + '"' + (on !== false ? " checked" : "") + '> ' + lib + '</label>'; };
+    var coche = function (cle, on, lib) { return '<label class="petit po-coche"><input type="checkbox" data-cb-src="' + cle + '"' + (on !== false ? " checked" : "") + '> ' + lib + '</label>'; };
     return '<div class="po-bloc" data-bloc="question">'
       + '<label class="petit">Type de chatbot</label><select data-cb="mode">'
       + [["cle", "Clé en main (recommandé) : il apprend le site de la commune"], ["site", "Chatbot déjà présent sur le site de la mairie"], ["aucun", "Aucun : la tuile ouvre seulement son lien"]]
@@ -195,12 +201,12 @@
       + '<div data-cb-zone="cle">'
       + '<label class="petit">Site de la mairie (relu chaque nuit, sans IA)</label><input type="url" data-cb="site" placeholder="https://www.mairie-exemple.fr/" value="' + esc(siteDef) + '">'
       + '<label class="petit">Pages à ne pas lire (morceaux d\'adresse, séparés par des virgules, facultatif)</label><input type="text" data-cb="exclure" placeholder="/archives/, /mentions-legales/" value="' + esc((g.exclure || []).join(", ")) + '">'
-      + '<p class="petit" style="margin:8px 0 4px">Il apprend aussi : ' + coche("salles", src.salles, "salles (prix seulement s\'ils sont publics)") + coche("agenda", src.agenda, "événements à venir") + coche("actus", src.actus, "actualités") + '</p>'
+      + '<p class="petit" style="margin:10px 0 4px"><b>Il apprend aussi</b> (décochez ce qu\'il ne doit pas connaître) :</p><div class="po-coches">' + coche("salles", src.salles, "les salles à louer (prix seulement s\'ils sont publics)") + coche("agenda", src.agenda, "les événements à venir") + coche("actus", src.actus, "les actualités du site") + '</div>'
       + '<label class="petit">Message d\'accueil (facultatif)</label><input type="text" data-cb="accueil" maxlength="300" placeholder="Bonjour ! Posez votre question sur la commune…" value="' + esc(g.accueil || "") + '">'
       + '<p class="petit" style="margin:12px 0 4px"><b>Référent désigné par la mairie (obligatoire)</b> : il reçoit les questions que le chatbot ne sait pas traiter et y répond dans l\'appli.</p>'
       + '<select data-cb="referent"><option value="">Choisir…</option></select>'
-      + '<p class="petit" style="margin:12px 0 4px"><b>Qui d\'autre répond aux questions</b> (tuile « Questions des habitants » de Mes outils). Le code administrateur commun y a toujours accès.</p>'
-      + '<div class="po-ags" data-cb-agents>Lecture des agents…</div>'
+      + '<p class="petit po-renvoi">👉 Qui y a accès : grille <b>« Qui voit quoi dans Mes outils »</b> plus bas (colonne « Chatbot mairie »), ou pastilles de l\'onglet Agents. Le code administrateur commun et le référent y ont toujours accès.</p>'
+      + '<div class="po-ags" data-cb-agents hidden>Lecture des agents…</div>'
       + '<label class="petit" style="display:block;margin-top:8px"><input type="checkbox" data-cb="ajouter"' + (g.ajouter !== false ? " checked" : "") + '> Les réponses de la mairie sont réutilisées par le chatbot (case cochée par défaut à chaque réponse)</label>'
       + '<p class="petit" style="margin:12px 0 4px"><b>Fonctionnement et facturation</b></p>'
       + '<label class="petit" style="display:inline-block;margin-right:14px">Modèle <select data-cb="modele"><option value="haiku"' + (g.modele !== "sonnet" ? " selected" : "") + '>Haiku (recommandé, ≈ 3 €/an d\'IA)</option><option value="sonnet"' + (g.modele === "sonnet" ? " selected" : "") + '>Sonnet (≈ 40 €/an)</option></select></label>'

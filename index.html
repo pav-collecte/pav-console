@@ -17,7 +17,10 @@
   nav button { flex:1; border:0; border-radius:8px; padding:9px 6px; font:600 14px system-ui; background:rgba(255,255,255,.12); color:#fff; }
   nav button.actif { background:#fff; color:var(--vert); }
   /* Smartphone : onglets sur une ligne qui défile, assistant plus discret */
-  @media (max-width:640px) {
+  /* Onglets toujours sur une ligne qui défile (17/12 : en paysage, un téléphone dépasse 640 px de large et les onglets
+     élargissaient la page, que le téléphone affichait alors en tout petit). */
+  nav { overflow-x:auto; scrollbar-width:none; } nav::-webkit-scrollbar { display:none; } nav button { flex:1 0 auto; white-space:nowrap; }
+  @media (max-width:640px), (max-height:500px) {
     header { padding:10px 12px 8px; }
     nav { overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
     nav::-webkit-scrollbar { display:none; }
@@ -34,6 +37,8 @@
   label { display:block; font-size:13px; color:var(--doux); margin:10px 0 4px; }
   label b { color:var(--encre); font-weight:600; }
   input, select, textarea { width:100%; padding:11px 12px; border:1px solid var(--trait); border-radius:9px; font:16px system-ui; background:#fff; color:var(--encre); }
+  /* Cases à cocher : jamais en pleine largeur (17/12 : la règle des champs les étirait et les décentrait). */
+  input[type=checkbox], input[type=radio] { width:auto; padding:0; vertical-align:middle; }
   input:focus, select:focus { outline:2px solid var(--accent); border-color:transparent; }
   .requis input { border-color:#E6C39E; background:#FFFBF5; }
   button.principal { width:100%; margin-top:14px; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#fff; font:700 16px system-ui; }
@@ -4241,7 +4246,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=116" defer></script>
 <script src="agenda-mairie.js?v=10" defer></script>
 <script src="salles-mairie.js?v=16" defer></script>
-<script src="portail-mairie.js?v=20" defer></script>
+<script src="portail-mairie.js?v=21" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>
