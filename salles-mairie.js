@@ -76,6 +76,8 @@
     var a = sallesDe(com); if (!a || a.actif === "non" || !a.site) return "";
     return String(a.site).replace(/\/+$/, "");
   };
+  /* Même chose, mais attend la lecture des communes Salles (couleurs de la commune). */
+  PAV.sallesSiteSur = function (com) { return charger(false).then(function () { return PAV.sallesSite(com) || ""; }, function () { return ""; }); };
   /* Onglet Accès : lien qui ouvre l'appli Salles en gestionnaire (code administrateur commun) ; "" si pas en service, null si pas encore chargé. */
   PAV.sallesLien = function (com) {
     if (!SA) { charger(false); return null; }

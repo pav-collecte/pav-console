@@ -82,7 +82,7 @@
     + ".po-ags{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}.po-ag{display:inline-flex;gap:6px;align-items:center;font-weight:400}.po-ag input{width:16px;height:16px;margin:0}.po-cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;align-items:center;margin:0 0 6px}.po-cat input{margin:0}.po-x{border:0;background:none;font-size:16px;cursor:pointer;padding:6px;color:var(--ko,#B3261E)}"
     + ".po-grille{border-collapse:collapse;font-size:13px}.po-grille th{font-weight:600;padding:4px 10px;text-align:center;border-bottom:1px solid var(--trait)}.po-grille td{padding:3px 10px;border-bottom:1px solid var(--trait)}.po-grille td:not(:first-child){text-align:center}.po-grille input{width:16px;height:16px;margin:0}"
     + "[data-out-grille]{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}.po-grille{width:100%}.po-grille th{font-size:12px;line-height:1.2;padding:4px 6px;min-width:44px}.po-grille td{padding:3px 6px}"
-    + ".po-grille td:first-child,.po-grille th:first-child{position:sticky;left:0;background:var(--carte,#fff);z-index:1;text-align:left;min-width:0;min-width:84px;max-width:40vw;overflow-wrap:break-word}.po-grille th:not(:first-child){hyphens:auto;-webkit-hyphens:auto;padding:4px 3px}.po-grille td:not(:first-child){padding:3px 3px}.po-ags[hidden]{display:none!important}.po-sep td{position:static!important;background:none!important;padding:12px 4px 4px!important;font-weight:700;color:var(--vert,#1F3A2E);text-align:left!important;border-bottom:2px solid var(--trait)}.po-ref td:first-child{background:#FFF8E1}.po-grille td small{display:block;font-size:11px;color:var(--doux,#666);font-weight:400}"
+    + ".po-grille td:first-child,.po-grille th:first-child{position:sticky;left:0;background:var(--carte,#fff);z-index:1;text-align:left;min-width:0;min-width:84px;max-width:40vw;overflow-wrap:break-word}.po-grille th:not(:first-child){hyphens:auto;-webkit-hyphens:auto;padding:4px 3px}.po-grille td:not(:first-child){padding:3px 3px}.po-ags[hidden]{display:none!important}.po-coul{display:flex;align-items:center;gap:10px;margin:6px 0;font-weight:400}.po-coul input[type=color]{width:46px!important;height:36px;padding:0;border:1px solid var(--trait);border-radius:8px;background:#fff;flex:none}.po-coul span{display:flex;flex-direction:column}.po-coul small{color:var(--doux)}.po-coul-ap{display:flex;gap:8px;align-items:center;margin:8px 0}.po-coul-t{color:#fff;font-weight:700;padding:8px 14px;border-radius:8px}.po-coul-tu{padding:14px 18px;border-radius:10px;font-weight:700;color:#17241D}.po-sep td{position:static!important;background:none!important;padding:12px 4px 4px!important;font-weight:700;color:var(--vert,#1F3A2E);text-align:left!important;border-bottom:2px solid var(--trait)}.po-ref td:first-child{background:#FFF8E1}.po-grille td small{display:block;font-size:11px;color:var(--doux,#666);font-weight:400}"
     + ".po-coches{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.po-coche{display:flex!important;align-items:center;gap:8px;margin:0!important;color:var(--encre)}.po-coche input{width:18px!important;height:18px;flex:none;margin:0}"
     + ".po-renvoi{margin:12px 0 4px;padding:8px 10px;background:#F4F7F4;border-radius:8px}"
     + "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
@@ -391,6 +391,31 @@
       return api("portail-enregistrer", corps).then(function () { return charger(true); });
     });
   };
+  /* 🎨 Couleurs de la commune (17/12, sixtine) : un seul réglage pour l'appli de la mairie, l'Agenda et les Salles. Enregistré tout de suite. */
+  function blocCouleurs() {
+    return '<div class="po-bloc" data-bloc="couleurs" style="margin-top:12px"><p class="petit" style="margin:0 0 6px"><b>🎨 Couleurs de la commune</b> : les mêmes pour l\'appli de la mairie, l\'Agenda et les Salles.</p>'
+      + '<div data-coul class="petit">Chargement…</div></div>';
+  }
+  function brancherCouleurs(d, com) {
+    var z = d.querySelector("[data-coul]"); if (!z || !PAV.couleursCommune) return;
+    PAV.couleursCommune(com).then(function (c) {
+      if (!c.agenda && !c.salles) { z.textContent = "Disponible quand la commune a l'Agenda ou les Salles (les couleurs y sont gardées)."; return; }
+      var ligne = function (k, lib, aide, v) { return '<label class="po-coul"><input type="color" data-c="' + k + '" value="' + esc(v) + '"><span><b>' + lib + '</b><small>' + aide + '</small></span></label>'; };
+      z.innerHTML = ligne("couleur", "Couleur principale", "en-tête de l'appli, boutons", c.couleur)
+        + ligne("cadre", "Couleur d'accent", "tuiles de l'équipe, liseré, barre du téléphone", c.cadre)
+        + '<div class="po-coul-ap" data-ap><span class="po-coul-t">Mairie</span><span class="po-coul-tu">Tuile</span></div>'
+        + '<p class="petit" style="margin:6px 0">Pour rester lisible : principale foncée (texte blanc dessus), accent clair (texte foncé dessus). Sinon l\'appli de la mairie garde ses couleurs.</p>'
+        + '<button type="button" class="second" data-coul-ok>Appliquer à toutes les applis</button><div class="petit" data-coul-msg></div>';
+      var c1 = z.querySelector('[data-c="couleur"]'), c2 = z.querySelector('[data-c="cadre"]'), ap = z.querySelector("[data-ap]");
+      var peindre = function () { ap.querySelector(".po-coul-t").style.cssText = "background:" + c1.value + ";border-bottom:5px solid " + c2.value; ap.querySelector(".po-coul-tu").style.background = c2.value; };
+      c1.oninput = c2.oninput = peindre; peindre();
+      z.querySelector("[data-coul-ok]").onclick = function () {
+        var b = this, m = z.querySelector("[data-coul-msg]"); b.disabled = true; m.textContent = "Enregistrement et publication…";
+        PAV.enregistrerCouleurs(com, c1.value, c2.value).then(function () { m.textContent = "✓ Enregistré : l'Agenda et les Salles sont republiés (une à deux minutes) ; l'appli de la mairie suit à sa prochaine ouverture."; })
+          .catch(function (e) { m.textContent = e.message; }).then(function () { b.disabled = false; });
+      };
+    }).catch(function (e) { z.textContent = "Couleurs indisponibles : " + e.message; });
+  }
   function blocOutils() {
     return '<div class="po-bloc" data-bloc="outils" style="margin-top:12px"><p class="petit" style="margin:0 0 6px"><b>Qui voit quoi dans « Mes outils »</b> (élus et agents). Le code administrateur commun voit tout. Se règle aussi agent par agent dans l\'onglet Agents. '
       + 'Les cases de départ reprennent les droits actuels.</p><div data-out-grille class="petit">Chargement des agents…</div></div>';
@@ -542,6 +567,7 @@
             return '<label class="petit">' + x[1] + '</label><input type="url" data-res="' + x[0] + '" placeholder="https://…" value="' + esc((r && r[x[0]]) || "") + '">'; }).join("") + '<p class="petit" style="margin:4px 0 0">Un lien vide n\'est pas affiché.</p></div>' : "")
           + (m[0] === "mails" ? blocMails(r ? Object.assign({ commune: c.commune }, r) : { commune: c.commune }) : "");
       }).join("")
+      + blocCouleurs()
       + blocOutils()
       + '<div style="margin-top:10px"><button type="button" class="principal" data-enregistrer>Enregistrer</button></div>';
     brancherMails(d, c.commune);
@@ -549,6 +575,7 @@
     brancherBlocMails(d);
     brancherChatbot(d, c.commune, r && r.chatbot);
     dessinerOutils(d, c.commune, r);
+    brancherCouleurs(d, c.commune);
     var majOutils = function () { dessinerOutils(d, c.commune, r); };
     var cbMode = d.querySelector('[data-cb="mode"]'); if (cbMode) cbMode.addEventListener("change", majOutils);
     var cbRef = d.querySelector('[data-cb="referent"]'); if (cbRef) cbRef.addEventListener("change", majOutils);

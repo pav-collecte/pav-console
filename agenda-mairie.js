@@ -84,6 +84,27 @@
     }).then(function (r) { if (PAV.redessinerAcces) PAV.redessinerAcces(); if (PAV.redessinerAgents) PAV.redessinerAgents(); return r; });
     return AG_CHARGE;
   }
+  /* Couleurs de la commune (17/12, sixtine : un seul réglage pour toutes les applis) : couleur principale et couleur du pourtour,
+     gardées dans Agenda_Parametres (communes à l'Agenda et aux Salles) ; l'appli de la mairie les lit dans config.json de ces applis. */
+  PAV.couleursCommune = function (com) {
+    var sur = PAV.sallesSiteSur ? PAV.sallesSiteSur(com) : Promise.resolve("");
+    return Promise.all([charger(false), sur]).then(function (r) {
+      var a = agendaDe(com), p = (a && a.parametres) || {}, d = AG.defauts || {}, sal = r[1];
+      return { agenda: !!(a && a.actif !== "non"), salles: !!sal, couleur: p.couleur || d.couleur || "#1F3A2E", cadre: p.couleur_cadre || d.couleur_cadre || "#E8B000" };
+    });
+  };
+  PAV.enregistrerCouleurs = function (com, couleur, cadre) {
+    var par = { couleur: couleur, couleur_cadre: cadre };
+    var sur = PAV.sallesSiteSur ? PAV.sallesSiteSur(com) : Promise.resolve("");
+    return Promise.all([charger(false), sur]).then(function (r) {
+      var a = agendaDe(com), sal = r[1];
+      if (!(a && a.actif !== "non") && !sal) throw new Error("Cette commune n'a ni l'Agenda ni les Salles : les couleurs n'ont pas encore d'appli où s'appliquer.");
+      /* Salles en service : « salles-parametres » écrit Agenda_Parametres (partagé) et republie les deux applis, sans toucher l'adresse.
+         Agenda seul : « agenda-parametres » avec son titre et son adresse actuels (sinon l'adresse serait effacée). */
+      return sal ? api("salles-parametres", { commune: com, parametres: par })
+        : api("agenda-parametres", { commune: com, titre: a.titre || "", adresse: a.adresse || "", parametres: par });
+    }).then(function () { return charger(true); });
+  };
   function agendaDe(com) { return (AG && AG.communes || []).filter(function (x) { return x.commune === com; })[0] || null; }
   /* Pour l'onglet Accès : lien vers l'agenda de la commune, connecté avec le code administrateur commun. */
   PAV.agendaLien = function (com) {
