@@ -111,6 +111,8 @@
   .ag-hd-t b { font-size:18px; color:var(--encre); }
   .ag-hd-t small { font-size:13px; color:var(--doux); }
   .ag-code { font:13px ui-monospace, Menlo, monospace; user-select:all; }
+  .ag-copier { padding:3px 9px !important; font-size:12px !important; margin-left:8px; vertical-align:1px; }
+  .ag-pl-code { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:4px; }
   .ag-modif { flex:none; padding:7px 12px !important; font-size:14px !important; }
   .ag-alerte { margin-top:12px; padding:10px 12px; border-radius:10px; background:#FBEFE3; color:#8A4A12; font-size:14px; }
   .ag-alerte[hidden] { display:none; }
@@ -2834,6 +2836,7 @@
           + '<div class="ag-alerte" hidden></div><div class="ag-envoi"></div><p class="petit ag-envoi-n"></p>';
         var m = document.createElement("button"); m.type = "button"; m.className = "second ag-modif"; m.textContent = "Modifier";
         hd.querySelector(".ag-hd").appendChild(m);
+        var bcp = boutonCopier(ag.code, "📋 Copier"); bcp.classList.add("ag-copier"); hd.querySelector(".ag-code").insertAdjacentElement("afterend", bcp);
         bloc.appendChild(hd);
         var zEnv = hd.querySelector(".ag-envoi"), nEnv = hd.querySelector(".ag-envoi-n"), alerteEnv = hd.querySelector(".ag-alerte:not(.ag-alerte-off)");
         MAJ_FICHE[ag.code] = function () {
@@ -2916,11 +2919,13 @@
         var sp = document.createElement("div");
         var pl = function (k, v) { return '<div class="ag-pl"><span>' + echapH(k) + '</span><span>' + echapH(v) + '</span></div>'; };
         sp.innerHTML = '<div class="ag-sec">Profil</div><div class="ag-carte ag-profil">'
+          + '<div class="ag-pl"><span>Code</span><span class="ag-pl-code"><span class="ag-code">' + echapH(ag.code) + '</span></span></div>'
           + pl("E-mail", ag.email || "pas d’e-mail")
           + pl("Points suivis", ptsAg.length ? ptsAg.map(nomPoint).join(", ") : "aucun")
           + pl("Podium et alertes", ag.podium === "oui" ? "🏆 joue au podium" : "non")
           + pl("Points visibles", texteVue(ag, com, ptsAg).replace(/^📱\s*/, "")) + '</div>';
         bloc.appendChild(sp);
+        var bcp2 = boutonCopier(ag.code, "📋 Copier"); bcp2.classList.add("ag-copier"); sp.querySelector(".ag-pl-code").appendChild(bcp2);
         /* 5. En bas, à l'écart : Suspendre, Supprimer. */
         var bas = document.createElement("div"); bas.className = "ag-bas";
         var su = document.createElement("button"); su.type = "button"; su.className = "second";
