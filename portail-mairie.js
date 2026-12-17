@@ -382,6 +382,32 @@
       return api("portail-enregistrer", corps).then(function () { return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return on; });
     });
   };
+  /* Grille « Qui a quoi » (18/12, demande de sixtine) : les cases cochées sont gardées à l'écran puis enregistrées en UNE écriture
+     (signalements, chatbot et listes d'outils dans le même envoi). agsApres = agents avec leurs nouveaux Agenda/Salles,
+     pour que la règle automatique des alertes suive les changements faits dans le même lot. */
+  PAV.portailOutilsEnregistrerTout = function (com, chg, agsApres) {
+    if (!chg.length) return Promise.resolve(0);
+    return charger(true).then(function () {
+      if (!PO || PO.indisponible) throw new Error("Réglages de l'appli de la mairie indisponibles : réessayez dans une minute.");
+      return agentsCommune(com);
+    }).then(function (avant) {
+      var r = reglage(com); if (!r) throw new Error("Appli mairie pas réglée pour cette commune.");
+      var corps = corpsDe(com, r), parO = {};
+      chg.forEach(function (x) { (parO[x.o] = parO[x.o] || []).push(x); });
+      var appliquer = function (o) { var l = outilListe(r, o, avant); parO[o].forEach(function (x) { var c = String(x.code).toUpperCase(); l = l.filter(function (y) { return y !== c; }); if (x.on) l.push(c); }); return l; };
+      if (parO.signalements) {
+        if ((r.modules || []).indexOf("signalements") < 0) throw new Error("Module Signalements pas ouvert pour cette commune (onglet Appli mairie).");
+        var sg = JSON.parse(JSON.stringify(r.signalements || {})); sg.agents = appliquer("signalements"); corps.signalements = sg;
+      }
+      if (parO.chatbot) {
+        var cb = JSON.parse(JSON.stringify(r.chatbot || {})), ref = String(cb.referent || "").toUpperCase(), lc = appliquer("chatbot");
+        if (ref && lc.indexOf(ref) < 0) throw new Error("Le référent du chatbot doit garder sa tuile : changez d'abord de référent (onglet Appli mairie).");
+        cb.agents = lc.filter(function (x) { return x !== ref; }); corps.chatbot = cb;
+      }
+      ["alertes", "mails"].forEach(function (o) { if (parO[o]) { corps.outils = corps.outils || {}; corps.outils[o] = outilAEnvoyer(o, appliquer(o), agsApres || avant); } });
+      return api("portail-enregistrer", corps).then(function () { delete AGENTS[com]; return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return chg.length; });
+    });
+  };
   /* Code d'agent changé (onglet Agents) : le droit suit le nouveau code (alertes, mails, chatbot ; signalements a déjà le sien). */
   PAV.portailOutilsRenommer = function (com, ancien, nouveau) {
     var a = String(ancien).toUpperCase(), n = String(nouveau).toUpperCase(); if (a === n) return Promise.resolve();

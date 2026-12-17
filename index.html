@@ -167,6 +167,9 @@
   .ag-g-nom { border:0; background:none; padding:0; font:600 13px system-ui; color:var(--encre); text-align:left; cursor:pointer; text-decoration:underline dotted #bbb; overflow-wrap:break-word; }
   .ag-grille select { width:auto; min-width:52px; margin:0; padding:4px 2px; font-size:12px; border-radius:7px; }
   .ag-grille input[type=checkbox] { width:20px; height:20px; margin:0; accent-color:#2E7D5B; }
+  .ag-grille td.ag-modif, .ag-grille tr.ref td.ag-modif { background:#FFE98A; } .ag-grille span.ag-modif { display:inline-block; background:#FFE98A; border-radius:8px; padding:2px; }
+  .ag-g-barre { position:sticky; bottom:0; z-index:3; display:flex; gap:8px; align-items:center; justify-content:flex-end; flex-wrap:wrap; margin-top:10px; padding:10px 12px; background:#FFF8D6; border:1px solid #E8D27A; border-radius:12px; box-shadow:0 -4px 14px rgba(0,0,0,.08); }
+  .ag-g-barre[hidden] { display:none; } .ag-g-barre .ag-g-ok { background:var(--vert); color:#fff; border-color:var(--vert); } .ag-g-barre span { margin-right:auto; font-weight:600; }
   .ag-g-sep td { position:static !important; background:#EEF4F0 !important; font:700 12px system-ui; color:var(--vert); padding:7px 10px !important; text-align:left !important; }
   .ag-g-sep.ref td { background:#FFF4D6 !important; color:#7A5A00; }
   .ag-occupe { opacity:.6; pointer-events:none; }
@@ -2651,13 +2654,16 @@
     /* Colonnes des tuiles (Alerte, Signal., Chatbot, Mails) : lues au serveur. Une lecture qui échoue (serveur ou Google
        momentanément saturé) faisait disparaître les colonnes sans rien dire (17/12) : on réessaie 2 fois, puis on le dit. */
     var lireOutils = function (n) { return (PAV.portailOutilsTous ? PAV.portailOutilsTous(com) : Promise.reject(new Error("absent"))).then(function (o) { if (!o || !o.cols) throw new Error("vide"); return o; })
-      .catch(function () { return n > 0 ? new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return lireOutils(n - 1); }) : null; }); };
-    var outils = PAV.portailOutilsTous ? lireOutils(2) : Promise.resolve(null);
+      .catch(function () { return n > 0 ? new Promise(function (r) { setTimeout(r, 4000); }).then(function () { return lireOutils(n - 1); }) : null; }); };
+    var outils = PAV.portailOutilsTous ? lireOutils(1) : Promise.resolve(null);
+    /* 18/12 (demande de sixtine) : les changements restent à l'écran (z._att) et partent ensemble avec « Enregistrer ».
+       Un clic = plus aucune écriture ni relecture : Google limitait le nombre de lectures et la grille se vidait. */
+    var ATT = z._att = z._att || {};
     outils.then(function (o) {
       var cols = (o && o.cols) || [], ICO = { alertes: "🚨", signalements: "📷", chatbot: "💬", mails: "✉️" };
       var refs = ags.filter(function (a) { return a.referent; }), autres = ags.filter(function (a) { return !a.referent; });
       var lignes = [{ t: "Élus et agents (" + autres.length + ")" }].concat(autres, refs.length ? [{ t: "⭐ Référents de quartier (" + refs.length + ")", ref: 1 }] : [], refs);
-      var sel = function (k, v, opts, code) { return '<select data-g="' + k + '" data-code="' + echapH(code) + '" aria-label="' + (k === "agenda" ? "Agenda" : "Salles") + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + '>' + x[1] + '</option>'; }).join("") + '</select>'; };
+      var sel = function (k, v, opts, code) { var orig = v, at = ATT[code + "|" + k]; if (at) v = at.v; return (at ? '<span class="ag-modif">' : "") + '<select data-g="' + k + '" data-code="' + echapH(code) + '" data-orig="' + orig + '" aria-label="' + (k === "agenda" ? "Agenda" : "Salles") + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + '>' + x[1] + '</option>'; }).join("") + '</select>' + (at ? "</span>" : ""); };
       var h = '<div class="ag-grille-w"><table class="ag-grille"><thead><tr><th>Personne</th><th title="Agenda">📅<small>Agenda</small></th><th title="Salles">🏛️<small>Salles</small></th>'
         + cols.map(function (c) { return '<th title="' + echapH(c[1]) + '">' + (ICO[c[0]] || "") + '<small>' + echapH({ alertes: "Alerte", signalements: "Signal.", chatbot: "Chatbot", mails: "Mails" }[c[0]] || c[1]) + '</small></th>'; }).join("") + '</tr></thead><tbody>'
         + lignes.map(function (a) {
@@ -2669,34 +2675,62 @@
             + '<td>' + sel("salles", a.salles || "non", [["non", "Aucun"], ["oui", "Consult."], ["gestion", "Gestion"]], a.code) + '</td>'
             + cols.map(function (k) { var x = d[k[0]] || {};
               if (x.interdit) return '<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>';
-              return '<td><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '"' + (x.on ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
+              var cle = a.code + "|" + k[0], v = ATT[cle] ? ATT[cle].on : x.on;
+              return '<td' + (ATT[cle] ? ' class="ag-modif"' : "") + '><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '" data-orig="' + (x.on ? 1 : 0) + '"' + (v ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
         }).join("") + '</tbody></table></div>'
         + (!o && PAV.portailOutilsTous ? '<p class="msg err" style="display:block">Les colonnes des tuiles (Alerte, Signalements, Chatbot, Mails) n’ont pas pu être lues : rien n’a été modifié. <button type="button" class="btn sec" data-g-reessayer>Réessayer</button></p>' : '')
-        + '<p class="petit ag-note"><b>📅 Agenda</b> : Aucun · Accès (utilise l’agenda) · Admin (étiquettes, réglages). <b>🏛️ Salles</b> : Aucun · Consult. (voit le planning) · Gestion (accepte les demandes, modifie le planning).<br>Toucher une case l’enregistre tout de suite. ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
-        + (cols.length ? " Les colonnes " + cols.map(function (c) { return ICO[c[0]] + " " + c[1]; }).join(", ") + " sont les tuiles de « Mes outils » de l’appli de la mairie." : "") + '</p><div class="msg" data-g-msg></div>';
+        + '<p class="petit ag-note"><b>📅 Agenda</b> : Aucun · Accès (utilise l’agenda) · Admin (étiquettes, réglages). <b>🏛️ Salles</b> : Aucun · Consult. (voit le planning) · Gestion (accepte les demandes, modifie le planning).<br>Les changements apparaissent en jaune et partent ensemble quand vous touchez « Enregistrer ». ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
+        + (cols.length ? " Les colonnes " + cols.map(function (c) { return ICO[c[0]] + " " + c[1]; }).join(", ") + " sont les tuiles de « Mes outils » de l’appli de la mairie." : "") + '</p><div class="msg" data-g-msg></div>'
+        + '<div class="ag-g-barre" data-g-barre hidden><span data-g-nb></span><button type="button" class="second" data-g-annuler>Annuler</button><button type="button" class="second ag-g-ok" data-g-ok>💾 Enregistrer</button></div>';
       z.innerHTML = h;
       var bRe = z.querySelector("[data-g-reessayer]"); if (bRe) bRe.onclick = function () { dessinerGrilleAgents(z, ags, com, apres); };
       var dire = function (t, g) { var m = z.querySelector("[data-g-msg]"); m.className = "msg " + (g || "info"); m.textContent = t; };
       if (apres) dire(apres[0], apres[1]);
       var occupe = function (v) { z.classList.toggle("ag-occupe", v); };
       z.onclick = function (e) { var b = e.target.closest(".ag-g-nom"); if (b && FICHES[b.dataset.code]) FICHES[b.dataset.code](); };
+      var barre = function () { var n = Object.keys(ATT).length, br = z.querySelector("[data-g-barre]"); br.hidden = !n; z.querySelector("[data-g-nb]").textContent = n + (n > 1 ? " changements à enregistrer" : " changement à enregistrer"); };
+      barre();
       z.onchange = function (e) {
-        var x = e.target, code = x.dataset.code, a = ags.filter(function (y) { return y.code === code; })[0]; if (!a) return;
-        occupe(true); dire("Enregistrement…");
-        var p;
-        if (x.dataset.g) {
+        var x = e.target, code = x.dataset.code; if (!code) return;
+        var k = x.dataset.g || x.dataset.o, cle = code + "|" + k, cel = x.closest("td");
+        if (x.dataset.g) { if (x.value === x.dataset.orig) delete ATT[cle]; else ATT[cle] = { code: code, g: k, v: x.value }; }
+        else { if (x.checked === (x.dataset.orig === "1")) delete ATT[cle]; else ATT[cle] = { code: code, o: k, on: x.checked }; }
+        cel.classList.toggle("ag-modif", !!ATT[cle]); barre();
+      };
+      z.querySelector("[data-g-annuler]").onclick = function () { Object.keys(ATT).forEach(function (c) { delete ATT[c]; }); dessinerGrilleAgents(z, ags, com, ["Changements annulés : rien n’a été enregistré.", "info"]); };
+      z.querySelector("[data-g-ok]").onclick = function () {
+        var liste = Object.keys(ATT).map(function (c) { return ATT[c]; }), parAgent = {}, outilsChg = liste.filter(function (x) { return x.o; });
+        liste.filter(function (x) { return x.g; }).forEach(function (x) { (parAgent[x.code] = parAgent[x.code] || {})[x.g] = x.v; });
+        var codes = Object.keys(parAgent), fait = 0, i = 0;
+        occupe(true);
+        var pause = function () { return new Promise(function (r) { setTimeout(r, 1200); }); };
+        /* Agenda / Salles : un envoi par personne (les deux à la fois), espacés pour ne pas saturer Google. */
+        var suivant = function () {
+          if (i >= codes.length) return Promise.resolve();
+          var code = codes[i++], a = ags.filter(function (y) { return y.code === code; })[0];
+          if (!a) return suivant();
+          dire("Enregistrement… " + (a.nom || code) + " (" + i + "/" + codes.length + ")");
           var corps = { commune: com, code: a.code, nom: a.nom || "", actif: !(a.actif && a.actif !== "oui"), nouveauCode: false };
-          corps[x.dataset.g] = x.value;
-          p = api("modifier-agent", corps).then(function (r) {
-            if (r[x.dataset.g] === undefined) throw new Error("Le serveur n’a pas confirmé le changement.");
-            a[x.dataset.g] = x.value; if (PAV.portailOublierAgents) PAV.portailOublierAgents(com);
-            return (a.nom || a.code) + " : " + (x.dataset.g === "agenda" ? "Agenda" : "Salles") + " → " + x.options[x.selectedIndex].text + ".";
-          });
-        } else {
-          p = PAV.portailOutilBasculer(com, a.code, x.dataset.o, x.checked).then(function (on) { return (a.nom || a.code) + (on ? " a maintenant" : " n’a plus") + " cette tuile (rouvrir l’appli de la mairie)."; });
-        }
-        p.then(function (t) { BESOIN_RELIRE = true; occupe(false); if (x.dataset.g) dessinerGrilleAgents(z, ags, com, [t, "ok"]); else dire(t, "ok"); })
-          .catch(function (er) { occupe(false); dessinerGrilleAgents(z, ags, com, [er.message, "ko"]); });
+          Object.keys(parAgent[code]).forEach(function (g) { corps[g] = parAgent[code][g]; });
+          return api("modifier-agent", corps).then(function (r) {
+            Object.keys(parAgent[code]).forEach(function (g) { if (r[g] === undefined) throw new Error("Le serveur n’a pas confirmé le changement de " + (a.nom || code) + "."); a[g] = parAgent[code][g]; delete ATT[code + "|" + g]; fait++; });
+          }).then(function () { return i < codes.length ? pause().then(suivant) : null; });
+        };
+        suivant().then(function () {
+          if (!outilsChg.length) return;
+          dire("Enregistrement des tuiles (" + outilsChg.length + ")…");
+          if (PAV.portailOublierAgents) PAV.portailOublierAgents(com);
+          return (codes.length ? pause() : Promise.resolve()).then(function () { return PAV.portailOutilsEnregistrerTout(com, outilsChg); })
+            .then(function () { outilsChg.forEach(function (x) { delete ATT[x.code + "|" + x.o]; fait++; }); });
+        }).then(function () {
+          BESOIN_RELIRE = true; occupe(false);
+          dessinerGrilleAgents(z, ags, com, ["✓ " + fait + (fait > 1 ? " changements enregistrés" : " changement enregistré") + ". Les tuiles changent à la prochaine ouverture de l’appli de la mairie.", "ok"]);
+        }).catch(function (er) {
+          if (fait) BESOIN_RELIRE = true; occupe(false);
+          var reste = Object.keys(ATT).length;
+          if (/too many requests|quota|indisponibles/i.test(er.message)) er = new Error("Google est saturé un instant (trop de lectures en une minute).");
+          dessinerGrilleAgents(z, ags, com, [(fait ? fait + " enregistré(s). " : "") + er.message + (reste ? " Les " + reste + " changement(s) restant(s) sont gardés en jaune : réessayez « Enregistrer » dans une minute." : ""), "ko"]);
+        });
       };
     });
   }
@@ -4528,7 +4562,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=116" defer></script>
 <script src="agenda-mairie.js?v=11" defer></script>
 <script src="salles-mairie.js?v=17" defer></script>
-<script src="portail-mairie.js?v=25" defer></script>
+<script src="portail-mairie.js?v=26" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>
