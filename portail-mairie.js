@@ -348,6 +348,23 @@
       });
     });
   };
+  /* Onglet Agents, vue « Qui a quoi » (17/12) : colonnes de Mes outils et droits de chacun → { cols, droits: { CODE: { id: { on, fixe, interdit } } } }. */
+  PAV.portailOutilsTous = function (com) {
+    return charger().then(function () {
+      var r = reglage(com); if (!r) return { cols: [], droits: {} };
+      var dispo = outilsDispo(r); if (!dispo.length) return { cols: [], droits: {} };
+      return agentsCommune(com).then(function (ags) {
+        var ref = String((r.chatbot || {}).referent || "").toUpperCase(), listes = {}, droits = {};
+        dispo.forEach(function (x) { listes[x[0]] = outilListe(r, x[0], ags); });
+        ags.forEach(function (a) {
+          var c = String(a.code).toUpperCase(), d = droits[c] = {};
+          dispo.forEach(function (x) { d[x[0]] = { on: listes[x[0]].indexOf(c) >= 0, fixe: x[0] === "chatbot" && c === ref, interdit: x[0] === "mails" && !!a.referent }; });
+        });
+        return { cols: dispo, droits: droits };
+      });
+    });
+  };
+  PAV.portailOublierAgents = function (com) { delete AGENTS[com]; };
   PAV.portailOutilBasculer = function (com, code, o, on) {
     if (o === "signalements") return PAV.portailSignalBasculer(com, code, on);
     return charger(true).then(function () { return agentsCommune(com); }).then(function (ags) {

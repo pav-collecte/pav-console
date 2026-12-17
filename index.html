@@ -63,6 +63,108 @@
   button.second:hover { background:#F4F1EA; }
   button.second:active { transform:scale(.96); }
   button.second.actif { background:var(--vert); color:#fff; border-color:var(--vert); }
+  /* Onglet Agents rangé (17/12) */
+  .ag-barre { position:sticky; top:0; z-index:3; display:flex; gap:8px; align-items:center; background:var(--carte); padding:6px 0 8px; }
+  .ag-rech { flex:1; display:flex; align-items:center; gap:8px; border:2px solid var(--vert); border-radius:12px; padding:0 12px; background:#fff; }
+  .ag-rech input { border:0; margin:0; padding:12px 0; font-size:16px; background:transparent; }
+  .ag-rech input:focus { outline:none; }
+  .ag-rech:focus-within { box-shadow:0 0 0 3px #E7D2B8; }
+  .ag-barre .principal { width:auto; margin:0; padding:12px 14px; white-space:nowrap; font-size:15px; }
+  .ag-filtres, .ag-vues { display:flex; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:2px 0 8px; }
+  .ag-filtres button, .ag-vues button { flex:none; padding:7px 12px; border:1px solid var(--trait); border-radius:999px; background:#fff; font:600 13px system-ui; color:var(--encre); cursor:pointer; white-space:nowrap; }
+  .ag-filtres button.actif, .ag-vues button.actif { background:var(--vert); border-color:var(--vert); color:#fff; }
+  .ag-vues button { border-radius:9px; }
+  .ag-groupe { margin:6px 0 10px; border:1px solid var(--trait); border-radius:12px; overflow:hidden; background:#fff; }
+  .ag-groupe-t { padding:8px 12px; background:#EEF4F0; font:700 13px system-ui; color:var(--vert); }
+  .ag-groupe-t span { font-weight:400; }
+  .ag-groupe-ref .ag-groupe-t { background:#FFF4D6; color:#7A5A00; }
+  .ag-ligne { display:flex; align-items:center; gap:10px; padding:10px 12px; border-top:1px solid #EEE9DF; cursor:pointer; }
+  .ag-ligne[hidden] { display:none; }
+  .ag-ligne:hover, .ag-ligne:focus-visible { background:#FAF8F3; outline:none; }
+  .ag-ligne.ag-ref { background:#FFFCF0; }
+  .ag-ligne.ag-off { opacity:.6; }
+  .ag-av { flex:none; width:38px; height:38px; border-radius:50%; background:#DCE8E1; color:var(--vert); font:700 14px system-ui; display:flex; align-items:center; justify-content:center; }
+  .ag-ref .ag-av { background:#FBEFD0; color:#7A5A00; }
+  .ag-av-g { width:52px; height:52px; font-size:18px; }
+  .ag-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .ag-t b { color:var(--encre); font-size:15px; }
+  .ag-t small { color:var(--doux); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ag-susp { font-weight:400; font-size:12px; color:var(--doux); }
+  .ag-ps { display:flex; flex-wrap:wrap; gap:4px; margin-top:2px; }
+  .ag-p { font-size:11px; font-weight:600; color:var(--vert); background:#E9F1EC; border-radius:999px; padding:1px 7px; }
+  .ag-env-b { flex:none; font:700 11px system-ui; color:#8A4A12; background:#FBEFE3; border-radius:999px; padding:3px 8px; }
+  .ag-env-b[hidden] { display:none; }
+  .ag-chev { flex:none; color:#9AA49E; font-size:22px; }
+  body.ag-fiche-ouverte { overflow:hidden; }
+  #ag-fiche { position:fixed; inset:0; z-index:20; background:rgba(20,30,25,.45); display:flex; justify-content:center; align-items:stretch; }
+  #ag-fiche[hidden] { display:none; }
+  .ag-fiche-p { width:100%; max-width:620px; background:var(--fond); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  @media (min-width:700px) { #ag-fiche { padding:24px; } .ag-fiche-p { border-radius:16px; } }
+  .ag-fiche-h { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; background:var(--vert); color:#fff; padding:10px 14px; }
+  .ag-fiche-h b { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ag-fiche-x { border:0; background:rgba(255,255,255,.14); color:#fff; font-size:22px; width:38px; height:38px; border-radius:9px; cursor:pointer; flex:none; }
+  .ag-fiche-m { padding:0 14px; } .ag-fiche-m .msg { margin-top:10px; }
+  .ag-fiche-b { padding:12px 14px 30px; }
+  .ag-carte { background:#fff; border-radius:14px; padding:14px; border:1px solid #EAE5DA; }
+  .ag-hd { display:flex; align-items:center; gap:12px; }
+  .ag-hd-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .ag-hd-t b { font-size:18px; color:var(--encre); }
+  .ag-hd-t small { font-size:13px; color:var(--doux); }
+  .ag-code { font:13px ui-monospace, Menlo, monospace; user-select:all; }
+  .ag-modif { flex:none; padding:7px 12px !important; font-size:14px !important; }
+  .ag-alerte { margin-top:12px; padding:10px 12px; border-radius:10px; background:#FBEFE3; color:#8A4A12; font-size:14px; }
+  .ag-alerte[hidden] { display:none; }
+  .ag-alerte-off { background:#EFEFEF; color:#555; }
+  .ag-envoi .principal { margin-top:12px; }
+  .ag-envoi-n { text-align:center; margin:6px 0 0; }
+  .ag-sec { margin:18px 2px 6px; font:700 12px system-ui; color:var(--doux); text-transform:uppercase; letter-spacing:.05em; }
+  .ag-sec span { text-transform:none; letter-spacing:0; font-weight:400; }
+  .ag-liste { padding:0; overflow:hidden; }
+  .ag-app { border-top:1px solid #EEE9DF; padding:10px 12px; } .ag-app:first-child { border-top:0; }
+  .ag-app.ag-off .ag-app-l { opacity:.6; }
+  .ag-app-l { display:flex; align-items:center; gap:10px; }
+  .ag-ico { flex:none; width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:17px; background:#E9F1EC; }
+  .ag-ico-agenda { background:#E6ECF7; } .ag-ico-salles { background:#F3E9F5; } .ag-ico-portail { background:#FFF4D6; }
+  .ag-app-t { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .ag-app-t b { font-size:15px; color:var(--encre); }
+  .ag-app-t small, .ag-app-t .trace-acces { font-size:12px; color:var(--doux); margin:0 !important; }
+  .ag-role { flex:none; border:1px solid var(--trait); border-radius:8px; background:#F4F1EA; padding:6px 8px; font:600 13px system-ui; color:#666; cursor:pointer; }
+  .ag-role.on { color:var(--vert); background:#E9F1EC; border-color:#CFE0D5; }
+  .ag-plus { flex:none; border:0; background:none; font-size:22px; line-height:1; color:var(--doux); padding:4px 8px; border-radius:8px; cursor:pointer; }
+  .ag-plus.actif { background:#EEE9DF; }
+  .ag-app-a { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px 44px; }
+  .ag-app-a[hidden] { display:none; }
+  .ag-app-a button { padding:7px 10px !important; font-size:13px !important; }
+  .ag-tog { display:flex; align-items:center; gap:10px; padding:11px 12px; border-top:1px solid #EEE9DF; cursor:pointer; margin:0; font-weight:400; color:var(--encre); }
+  .ag-tog:first-child { border-top:0; }
+  .ag-tog-i { font-size:17px; } .ag-tog-t { flex:1; font-size:15px; } .ag-tog-t small { color:var(--doux); }
+  input.ag-sw { appearance:none; -webkit-appearance:none; width:44px !important; height:26px; border-radius:13px; background:#CFCAC0; position:relative; cursor:pointer; flex:none; margin:0; border:0; transition:background .2s; }
+  input.ag-sw::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .2s; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+  input.ag-sw:checked { background:#2E7D5B; } input.ag-sw:checked::after { left:21px; }
+  input.ag-sw:disabled { opacity:.5; cursor:default; }
+  .ag-note { margin:6px 2px 0; }
+  .ag-profil { padding:4px 14px; }
+  .ag-pl { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid #EEE9DF; font-size:14px; }
+  .ag-pl:first-child { border-top:0; } .ag-pl span:first-child { color:var(--doux); flex:none; } .ag-pl span:last-child { text-align:right; overflow-wrap:anywhere; }
+  .ag-bas { display:flex; gap:10px; margin-top:22px; } .ag-bas button { flex:1; }
+  .ag-fiche-c .en-edition { padding-left:12px !important; }
+  .ag-outils-tous { margin-top:14px; }
+  .ag-grille-w { overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--trait); border-radius:12px; background:#fff; }
+  .ag-grille { border-collapse:collapse; width:100%; font-size:13px; }
+  .ag-grille th { font:600 11px system-ui; color:var(--doux); padding:8px 4px; text-align:center; border-bottom:1px solid var(--trait); }
+  .ag-grille th small { display:block; font-size:10px; font-weight:400; }
+  .ag-grille th:first-child { text-align:left; padding-left:10px; }
+  .ag-grille td { padding:6px 4px; border-top:1px solid #EEE9DF; text-align:center; }
+  .ag-grille td:first-child, .ag-grille th:first-child { position:sticky; left:0; background:#fff; z-index:1; text-align:left; min-width:96px; max-width:38vw; }
+  .ag-grille tr.ref td:first-child { background:#FFFCF0; } .ag-grille tr.ref td { background:#FFFCF0; } .ag-grille tr.off { opacity:.55; }
+  .ag-grille td small { display:block; font-size:11px; color:#8A4A12; }
+  .ag-g-nom { border:0; background:none; padding:0; font:600 13px system-ui; color:var(--encre); text-align:left; cursor:pointer; text-decoration:underline dotted #bbb; overflow-wrap:break-word; }
+  .ag-grille select { width:auto; min-width:52px; margin:0; padding:4px 2px; font-size:12px; border-radius:7px; }
+  .ag-grille input[type=checkbox] { width:20px; height:20px; margin:0; accent-color:#2E7D5B; }
+  .ag-g-sep td { position:static !important; background:#EEF4F0 !important; font:700 12px system-ui; color:var(--vert); padding:7px 10px !important; text-align:left !important; }
+  .ag-g-sep.ref td { background:#FFF4D6 !important; color:#7A5A00; }
+  .ag-occupe { opacity:.6; pointer-events:none; }
+  .carte[hidden] { display:none; }
   .en-edition { background:#FFF6EC; box-shadow:inset 4px 0 0 var(--accent); padding-left:10px !important; border-radius:6px; }
   .carte.edition { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
   .prog { margin:8px 0 10px; }
@@ -315,8 +417,8 @@
   </section>
 
   <section id="agents">
-    <div class="carte">
-      <h2>Nouvel agent</h2>
+    <div class="carte" id="carte-nouvel-agent">
+      <h2>Ajouter une personne <button class="second" type="button" onclick="this.closest('.carte').hidden=true" style="float:right;padding:4px 10px;font-size:13px">Fermer</button></h2>
       <p class="petit">Le code d'accès est créé avec le préfixe de la commune et ajouté à l'onglet Releveurs. Il reste consultable dans la liste ci-dessous.</p>
       <label for="commune-agent"><b>Commune</b></label>
       <select id="commune-agent" class="choix-commune"></select>
@@ -342,7 +444,7 @@
       </div>
     </div>
     <div class="carte">
-      <h2>Agents de la commune <button class="second" id="rafraichir-agents" type="button" style="float:right;padding:4px 10px;font-size:13px">Actualiser</button></h2>
+      <h2>L’équipe de la commune <button class="second" id="rafraichir-agents" type="button" style="float:right;padding:4px 10px;font-size:13px">Actualiser</button></h2>
       <div id="liste-agents" class="petit">—</div>
       <div class="msg" id="msg-agents"></div>
     </div>
@@ -2322,6 +2424,7 @@
   /* Liste des agents (codes d'accès) de la commune choisie, avec suppression. */
   function listerAgentsBrouillon(com) {
     var box = $("liste-agents"), b = brouillonDe(com); box.innerHTML = "";
+    montrerAjout(true);
     if (!b) { box.textContent = "Brouillon introuvable."; return; }
     var ags = (b.donnees.agents = b.donnees.agents || []);
     var info = document.createElement("p"); info.textContent = "Brouillon « " + b.nom + " » : les codes seront créés à la validation de la commune.";
@@ -2508,188 +2611,338 @@
     if (c.v === "siens" && !ptsAg.length) return "📱 voit tous les points (aucun point suivi ; « ses points » hérité de " + src + ")";
     return c.v === "siens" ? "📱 ne voit que ses points (hérité de " + src + ")" : "📱 voit tous les points (hérité de " + src + ")";
   }
+  /* Onglet Agents rangé (17/12) : fiche d'une personne en fenêtre, ajout replié, grille « Qui a quoi ». */
+  var AG_VUE = "liste", FICHES = {}, MAJ_FICHE = {}, FICHE_OUVERTE = "", FICHE_HIST = false;
+  function montrerAjout(v) { var c = $("carte-nouvel-agent"); if (c) c.hidden = !v; }
+  function ouvrirFiche(ag, bloc) {
+    var f = $("ag-fiche");
+    if (!f) {
+      f = document.createElement("div"); f.id = "ag-fiche"; f.hidden = true;
+      f.innerHTML = '<div class="ag-fiche-p" role="dialog" aria-modal="true" aria-labelledby="ag-fiche-t"><div class="ag-fiche-h"><button type="button" class="ag-fiche-x" aria-label="Retour à la liste">‹</button><b id="ag-fiche-t"></b></div><div class="ag-fiche-m"></div><div class="ag-fiche-b"></div></div>';
+      document.body.appendChild(f);
+      f.querySelector(".ag-fiche-x").addEventListener("click", function () { fermerFiche(); });
+      f.addEventListener("click", function (e) { if (e.target === f) fermerFiche(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !f.hidden) fermerFiche(); });
+      window.addEventListener("popstate", function () { if (!f.hidden) { FICHE_HIST = false; fermerFiche(true); } });
+    }
+    f.querySelector("#ag-fiche-t").textContent = (ag.referent ? "⭐ " : "") + (ag.nom || ag.code);
+    var zm = f.querySelector(".ag-fiche-m"), mg = $("msg-agents"); if (mg && mg.parentNode !== zm) { if (!mg._maison) mg._maison = mg.parentNode; zm.appendChild(mg); }
+    if (FICHE_OUVERTE !== ag.code || f.hidden) cacher("msg-agents");
+    var zb = f.querySelector(".ag-fiche-b"); zb.innerHTML = ""; zb.appendChild(bloc);
+    var dejaOuverte = !f.hidden;
+    f.hidden = false; document.body.classList.add("ag-fiche-ouverte"); FICHE_OUVERTE = ag.code;
+    if (!dejaOuverte) { zb.parentNode.scrollTop = 0; if (!FICHE_HIST) { try { history.pushState({ agFiche: 1 }, ""); FICHE_HIST = true; } catch (e) {} } }
+  }
+  function fermerFiche(parRetour) {
+    var f = $("ag-fiche"); if (!f || f.hidden) return;
+    f.hidden = true; document.body.classList.remove("ag-fiche-ouverte"); FICHE_OUVERTE = "";
+    var mg = $("msg-agents"); if (mg && mg._maison) mg._maison.appendChild(mg);
+    if (!parRetour && FICHE_HIST) { FICHE_HIST = false; try { history.back(); } catch (e) {} }
+  }
+  /* Grille « Qui a quoi » : une ligne par personne, Agenda et Salles (menus), puis les tuiles de Mes outils (cases).
+     Chaque changement est enregistré tout de suite. */
+  function dessinerGrilleAgents(z, ags, com, apres) {
+    z.innerHTML = '<p class="petit">Chargement…</p>';
+    var outils = PAV.portailOutilsTous ? PAV.portailOutilsTous(com).catch(function () { return null; }) : Promise.resolve(null);
+    outils.then(function (o) {
+      var cols = (o && o.cols) || [], ICO = { alertes: "🚨", signalements: "📷", chatbot: "💬", mails: "✉️" };
+      var refs = ags.filter(function (a) { return a.referent; }), autres = ags.filter(function (a) { return !a.referent; });
+      var lignes = [{ t: "Élus et agents (" + autres.length + ")" }].concat(autres, refs.length ? [{ t: "⭐ Référents de quartier (" + refs.length + ")", ref: 1 }] : [], refs);
+      var sel = function (k, v, opts, code) { return '<select data-g="' + k + '" data-code="' + echapH(code) + '" aria-label="' + (k === "agenda" ? "Agenda" : "Salles") + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + '>' + x[1] + '</option>'; }).join("") + '</select>'; };
+      var h = '<div class="ag-grille-w"><table class="ag-grille"><thead><tr><th>Personne</th><th title="Agenda">📅<small>Agenda</small></th><th title="Salles">🏛️<small>Salles</small></th>'
+        + cols.map(function (c) { return '<th title="' + echapH(c[1]) + '">' + (ICO[c[0]] || "") + '<small>' + echapH({ alertes: "Alerte", signalements: "Signal.", chatbot: "Chatbot", mails: "Mails" }[c[0]] || c[1]) + '</small></th>'; }).join("") + '</tr></thead><tbody>'
+        + lignes.map(function (a) {
+          if (a.t) return '<tr class="ag-g-sep' + (a.ref ? " ref" : "") + '"><td colspan="' + (3 + cols.length) + '">' + echapH(a.t) + '</td></tr>';
+          var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui", d = (o && o.droits[c]) || {};
+          var q = a.referent && a.quartier ? String(a.quartier).replace(/\s+\d{5}\s.*$/, "") : "";
+          return '<tr class="' + (a.referent ? "ref" : "") + (off ? " off" : "") + '"><td><button type="button" class="ag-g-nom" data-code="' + echapH(a.code) + '">' + (a.referent ? "⭐ " : "") + echapH(a.nom || "(sans nom)") + '</button>' + (q || off ? '<small>' + echapH(off ? "⏸ suspendu" : q) + '</small>' : "") + '</td>'
+            + '<td>' + sel("agenda", a.agenda || "non", [["non", "—"], ["oui", "✓"], ["admin", "Admin"]], a.code) + '</td>'
+            + '<td>' + sel("salles", a.salles || "non", [["non", "—"], ["oui", "✓"], ["gestion", "Gest."]], a.code) + '</td>'
+            + cols.map(function (k) { var x = d[k[0]] || {};
+              if (x.interdit) return '<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>';
+              return '<td><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '"' + (x.on ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
+        }).join("") + '</tbody></table></div>'
+        + '<p class="petit ag-note">Toucher une case l’enregistre tout de suite. ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
+        + (cols.length ? " Les colonnes " + cols.map(function (c) { return ICO[c[0]] + " " + c[1]; }).join(", ") + " sont les tuiles de « Mes outils » de l’appli de la mairie." : "") + '</p><div class="msg" data-g-msg></div>';
+      z.innerHTML = h;
+      var dire = function (t, g) { var m = z.querySelector("[data-g-msg]"); m.className = "msg " + (g || "info"); m.textContent = t; };
+      if (apres) dire(apres[0], apres[1]);
+      var occupe = function (v) { z.classList.toggle("ag-occupe", v); };
+      z.onclick = function (e) { var b = e.target.closest(".ag-g-nom"); if (b && FICHES[b.dataset.code]) FICHES[b.dataset.code](); };
+      z.onchange = function (e) {
+        var x = e.target, code = x.dataset.code, a = ags.filter(function (y) { return y.code === code; })[0]; if (!a) return;
+        occupe(true); dire("Enregistrement…");
+        var p;
+        if (x.dataset.g) {
+          var corps = { commune: com, code: a.code, nom: a.nom || "", actif: !(a.actif && a.actif !== "oui"), nouveauCode: false };
+          corps[x.dataset.g] = x.value;
+          p = api("modifier-agent", corps).then(function (r) {
+            if (r[x.dataset.g] === undefined) throw new Error("Le serveur n’a pas confirmé le changement.");
+            a[x.dataset.g] = x.value; if (PAV.portailOublierAgents) PAV.portailOublierAgents(com);
+            return (a.nom || a.code) + " : " + (x.dataset.g === "agenda" ? "Agenda" : "Salles") + " → " + x.options[x.selectedIndex].text + ".";
+          });
+        } else {
+          p = PAV.portailOutilBasculer(com, a.code, x.dataset.o, x.checked).then(function (on) { return (a.nom || a.code) + (on ? " a maintenant" : " n’a plus") + " cette tuile (rouvrir l’appli de la mairie)."; });
+        }
+        p.then(function (t) { BESOIN_RELIRE = true; occupe(false); if (x.dataset.g) dessinerGrilleAgents(z, ags, com, [t, "ok"]); else dire(t, "ok"); })
+          .catch(function (er) { occupe(false); dessinerGrilleAgents(z, ags, com, [er.message, "ko"]); });
+      };
+    });
+  }
+  var BESOIN_RELIRE = false;
   function listerAgents() {
     var box = $("liste-agents"), com = $("commune-agent").value;
     if (!com) { box.textContent = "—"; return; }
     if (estBrouillon(com)) return listerAgentsBrouillon(com);
-    box.textContent = "Chargement…"; cacher("msg-agents");
+    box.textContent = "Chargement…"; cacher("msg-agents"); if (PAV.portailOublierAgents) PAV.portailOublierAgents(com);
     pointsCommune(com).then(function (pts) { pts.forEach(function (p) { NOMS_PTS[p.code] = String(p.nom || p.code).replace(/^Îlot\s+/i, ""); }); })
     .then(function () { return vueCommune(com); })
     .then(function () { return api("agents", { commune: com }); }).then(function (j) {
       box.innerHTML = "";
-      if (!j.agents.length) { box.textContent = "Aucun agent pour l'instant."; return; }
-      outilAlertes(box, com);
-      outilsAcces(box, j.agents, com, "collecte"); outilsAcces(box, j.agents, com, "agenda");
-      /* Recherche d'un agent (nom, code, e-mail), avec complétion : la liste se filtre en direct,
-         et choisir un agent l'amène à l'écran. */
-      if (j.agents.length > 3) {
-        var rq = document.createElement("input"); rq.type = "search"; rq.placeholder = "🔍 Rechercher un agent (nom, code, e-mail)…";
-        rq.style.cssText = "margin:4px 0 8px"; box.appendChild(rq);
-        var filtrer = function () {
-          var t = sansAccent(rq.value).trim();
-          box.querySelectorAll("[data-ag-cle]").forEach(function (b) { b.hidden = !!t && b.dataset.agCle.indexOf(t) < 0; });
-        };
-        rq.addEventListener("input", filtrer);
-        completion(rq, function (q) {
-          var t = sansAccent(q).trim(); if (!t) return [];
-          return j.agents.filter(function (a) { return sansAccent([a.nom, a.code, a.email].join(" ")).indexOf(t) >= 0; })
-            .map(function (a) { return { v: a.code, lib: a.nom || "(sans nom)", sous: a.code + (a.email ? " · " + a.email : "") + (a.actif && a.actif !== "oui" ? " · suspendu" : "") }; });
-        }, function (x) {
-          var ag = j.agents.find(function (a) { return a.code === x.v; });
-          rq.value = ag ? (ag.nom || ag.code) : x.v; filtrer();
-          var b = box.querySelector('[data-ag-code="' + x.v.replace(/"/g, "") + '"]');
-          if (b) { b.hidden = false; b.scrollIntoView({ behavior: "smooth", block: "center" }); b.style.transition = "background .6s"; b.style.background = "#FFF4D6"; setTimeout(function () { b.style.background = ""; }, 1800); }
+      /* Onglet Agents rangé (17/12, maquette validée par sixtine : « bien plus clair ») :
+         recherche bien visible en haut, filtres, liste compacte groupée, fiche qui s'ouvre en touchant une personne,
+         et vue « Grille » (qui a quoi, toutes les applis). Mêmes fonctions qu'avant. */
+      if (!j.agents.length) { box.textContent = "Personne pour l'instant : ajoutez la première avec « + Ajouter une personne »."; montrerAjout(true); return; }
+      montrerAjout(false);
+      var refs = j.agents.filter(function (a) { return a.referent; }), autres = j.agents.filter(function (a) { return !a.referent; });
+      var nbOff = j.agents.filter(function (a) { return a.actif && a.actif !== "oui"; }).length;
+      /* Recherche : toujours en haut, grande, avec la complétion. */
+      var barre = document.createElement("div"); barre.className = "ag-barre";
+      barre.innerHTML = '<div class="ag-rech"><span aria-hidden="true">🔍</span><input type="search" id="ag-recherche" placeholder="Rechercher une personne…" title="Nom, code ou e-mail" aria-label="Rechercher une personne"></div>'
+        + '<button type="button" class="principal ag-ajout">+ Ajouter</button>';
+      box.appendChild(barre);
+      var rq = barre.querySelector("input");
+      barre.querySelector(".ag-ajout").addEventListener("click", function () { montrerAjout(true); var c = $("carte-nouvel-agent"); if (c) { c.scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(function () { $("nom-agent").focus(); }, 300); } });
+      /* Filtres et vue. */
+      var fl = document.createElement("div"); fl.className = "ag-filtres";
+      var CHIPS = [["tous", "Tous " + j.agents.length], ["equipe", "Élus et agents " + autres.length]];
+      if (refs.length) CHIPS.push(["ref", "⭐ Référents " + refs.length]);
+      CHIPS.push(["env", "✉️ Accès à envoyer …"]);
+      if (nbOff) CHIPS.push(["off", "⏸ Suspendus " + nbOff]);
+      fl.innerHTML = CHIPS.map(function (c) { return '<button type="button" data-ag-filtre="' + c[0] + '">' + echapH(c[1]) + '</button>'; }).join("");
+      box.appendChild(fl);
+      var vues = document.createElement("div"); vues.className = "ag-vues";
+      vues.innerHTML = '<button type="button" data-ag-vue="liste">☰ Liste</button><button type="button" data-ag-vue="grille">▦ Qui a quoi (grille)</button>';
+      box.appendChild(vues);
+      var zl = document.createElement("div"), zg = document.createElement("div"); zg.hidden = true; zg.className = "ag-grille-z";
+      box.appendChild(zl); box.appendChild(zg);
+      var FILTRE = "tous";
+      var filtrer = function () {
+        var t = sansAccent(rq.value).trim();
+        zl.querySelectorAll(".ag-ligne").forEach(function (r) {
+          var ok = (!t || r.dataset.agCle.indexOf(t) >= 0)
+            && (FILTRE === "tous" || (FILTRE === "ref" && r.dataset.agRef === "1") || (FILTRE === "equipe" && r.dataset.agRef !== "1")
+              || (FILTRE === "env" && r.dataset.agEnv === "1") || (FILTRE === "off" && r.dataset.agOff === "1"));
+          r.hidden = !ok;
         });
-      }
-      /* Référents de quartier (16/12, demande de sixtine : « comment je suis les référents ») : filtre Tous / Référents. */
-      var nbRef = j.agents.filter(function (a) { return a.referent; }).length;
-      if (nbRef) {
-        var fr = document.createElement("div"); fr.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px";
-        fr.innerHTML = '<button type="button" class="second" data-ag-filtre="tous" style="padding:4px 12px;font-size:13px">Tous (' + j.agents.length + ')</button>'
-          + '<button type="button" class="second" data-ag-filtre="ref" style="padding:4px 12px;font-size:13px">⭐ Référents de quartier (' + nbRef + ')</button>';
-        var peindreF = function (v) { fr.querySelectorAll("[data-ag-filtre]").forEach(function (x) { x.style.fontWeight = x.dataset.agFiltre === v ? "700" : "400"; x.style.background = x.dataset.agFiltre === v ? "#FFF4D6" : ""; }); };
-        fr.addEventListener("click", function (e) { var x = e.target.closest("[data-ag-filtre]"); if (!x) return; peindreF(x.dataset.agFiltre);
-          box.querySelectorAll("[data-ag-cle]").forEach(function (bl) { bl.hidden = x.dataset.agFiltre === "ref" && bl.dataset.agRef !== "1"; }); });
-        peindreF("tous"); box.appendChild(fr);
-      }
+        zl.querySelectorAll(".ag-groupe").forEach(function (g) { g.hidden = !g.querySelector(".ag-ligne:not([hidden])"); });
+        var vide = zl.querySelector(".ag-vide"); if (vide) vide.hidden = !!zl.querySelector(".ag-ligne:not([hidden])");
+      };
+      var peindreF = function () { fl.querySelectorAll("[data-ag-filtre]").forEach(function (x) { x.classList.toggle("actif", x.dataset.agFiltre === FILTRE); }); };
+      fl.addEventListener("click", function (e) { var x = e.target.closest("[data-ag-filtre]"); if (!x) return; FILTRE = x.dataset.agFiltre; peindreF(); filtrer(); if (AG_VUE === "grille") choisirVue("liste"); });
+      peindreF();
+      rq.addEventListener("input", function () { if (AG_VUE === "grille" && rq.value) choisirVue("liste"); filtrer(); });
+      rq.addEventListener("keydown", function (e) { if (e.key === "Enter") { var r = zl.querySelector(".ag-ligne:not([hidden])"); if (r && !document.querySelector(".compl:not([hidden]) .sel")) { e.preventDefault(); r.click(); } } });
+      completion(rq, function (q) {
+        var t = sansAccent(q).trim(); if (!t) return [];
+        return j.agents.filter(function (a) { return sansAccent([a.nom, a.code, a.email].join(" ")).indexOf(t) >= 0; })
+          .map(function (a) { return { v: a.code, lib: (a.referent ? "⭐ " : "") + (a.nom || "(sans nom)"), sous: a.code + (a.email ? " · " + a.email : "") + (a.actif && a.actif !== "oui" ? " · suspendu" : "") }; });
+      }, function (x) {
+        var ag = j.agents.find(function (a) { return a.code === x.v; });
+        rq.value = ag ? (ag.nom || ag.code) : x.v; filtrer();
+        if (FICHES[x.v]) FICHES[x.v]();
+      });
+      var choisirVue = function (v) {
+        AG_VUE = v; vues.querySelectorAll("[data-ag-vue]").forEach(function (x) { x.classList.toggle("actif", x.dataset.agVue === v); });
+        zl.hidden = v !== "liste"; zg.hidden = v !== "grille";
+        if (v === "grille") dessinerGrilleAgents(zg, j.agents, com);
+        else if (BESOIN_RELIRE) { BESOIN_RELIRE = false; listerAgents(); }
+      };
+      vues.addEventListener("click", function (e) { var x = e.target.closest("[data-ag-vue]"); if (x) choisirVue(x.dataset.agVue); });
+      /* Outils pour toute l'équipe (alertes du matin, accès de tous d'un coup) : rangés à part, en bas. */
+      var outT = document.createElement("details"); outT.className = "grp-edit ag-outils-tous";
+      outT.innerHTML = '<summary>🧰 Outils pour toute l’équipe <span class="petit" style="font-weight:400">— alertes du matin, podium, accès de tous d’un coup</span></summary>';
+      var outC = document.createElement("div"); outT.appendChild(outC);
+      outilAlertes(outC, com);
+      outilsAcces(outC, j.agents, com, "collecte"); outilsAcces(outC, j.agents, com, "agenda");
+      /* Groupes : élus et agents, puis référents de quartier. */
+      var GRP = {};
+      [["equipe", "Élus et agents", autres], ["ref", "⭐ Référents de quartier", refs]].forEach(function (g) {
+        if (!g[2].length) return;
+        var d = document.createElement("div"); d.className = "ag-groupe" + (g[0] === "ref" ? " ag-groupe-ref" : "");
+        d.innerHTML = '<div class="ag-groupe-t">' + echapH(g[1]) + ' <span>(' + g[2].length + ')</span></div>';
+        zl.appendChild(d); GRP[g[0]] = d;
+      });
+      var vide = document.createElement("p"); vide.className = "petit ag-vide"; vide.hidden = true; vide.textContent = "Personne ne correspond."; zl.appendChild(vide);
+      box.appendChild(outT);
+      /* Accès à envoyer : d'après le journal des envois. Avec l'appli de la mairie, c'est son accès qui compte (il ouvre tous les outils). */
+      var ENV = {};
+      var accesManquants = function (ag, t, portail) {
+        var mods = ["collecte"];   /* seulement les applis en service dans la commune */
+        if ((ag.agenda === "oui" || ag.agenda === "admin") && PAV.agendaSite && PAV.agendaSite(com)) mods.push("agenda");
+        if ((ag.salles === "oui" || ag.salles === "gestion") && PAV.sallesSite && PAV.sallesSite(com)) mods.push("salles");
+        if (portail) mods.push("portail");
+        return mods.filter(function (m) { return !(t[m + "|" + ag.code] || []).length; });
+      };
+      Promise.all([tracesCommune(com), portailCommune(com)]).then(function (x) {
+        var t = x[0], p = x[1] && x[1].adresse, n = 0;
+        if (!t) { var c0 = fl.querySelector('[data-ag-filtre="env"]'); if (c0) c0.remove(); return; }
+        j.agents.forEach(function (ag) {
+          var manq = accesManquants(ag, t, p), off = ag.actif && ag.actif !== "oui";
+          var a = !off && (p ? manq.indexOf("portail") >= 0 : manq.length > 0);
+          ENV[ag.code] = manq; if (a) n++;
+          var r = zl.querySelector('.ag-ligne[data-ag-code="' + String(ag.code).replace(/"/g, "") + '"]');
+          if (r) { r.dataset.agEnv = a ? "1" : ""; var bd = r.querySelector(".ag-env-b"); if (bd) bd.hidden = !a; }
+          if (MAJ_FICHE[ag.code]) MAJ_FICHE[ag.code]();
+        });
+        var c = fl.querySelector('[data-ag-filtre="env"]'); if (c) c.textContent = "✉️ Accès à envoyer " + n;
+        filtrer();
+      });
+      var initiales = function (nom) { var m = String(nom || "?").trim().split(/[\s-]+/).filter(Boolean); return ((m[0] || "?")[0] + (m.length > 1 ? m[m.length - 1][0] : "")).toUpperCase(); };
+      var MODS = [["collecte", "♻️", "Collecte"], ["agenda", "📅", "Agenda"], ["salles", "🏛️", "Salles"], ["portail", "🏠", "Appli de la mairie"]];
       j.agents.forEach(function (ag) {
         var inactif = ag.actif && ag.actif !== "oui";
-        var bloc = document.createElement("div"); bloc.style.cssText = "padding:9px 0;border-bottom:1px solid var(--trait)";
-        bloc.dataset.agCode = ag.code; bloc.dataset.agRef = ag.referent ? "1" : ""; bloc.dataset.agCle = sansAccent([ag.nom, ag.code, ag.email].join(" "));
-        var l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center";
-        var t = document.createElement("div"); t.style.cssText = "flex:1;min-width:150px" + (inactif ? ";opacity:.55" : "");
-        var b = document.createElement("b"); b.textContent = (ag.nom || "(sans nom)") + (inactif ? " — ⏸ suspendu" : "");
-        b.style.cssText = "display:block;color:var(--encre);font-size:14px";
-        var s = document.createElement("span"); s.textContent = ag.code; s.style.cssText = "font:14px ui-monospace, Menlo, monospace;user-select:all";
-        t.appendChild(b); t.appendChild(s);
-        if (ag.referent) {
-          var pr = document.createElement("span"); pr.className = "petit";
-          pr.style.cssText = "display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;font-weight:600;color:#7A4B00;background:#FBEFD9";
-          pr.textContent = ag.demande ? "⏳ veut devenir référent de quartier (à accepter dans l’appli)" : "⭐ référent de quartier" + (ag.quartier ? " · " + ag.quartier : " · quartier à indiquer");
-          t.appendChild(pr);
-        }
-        /* E-mail de l'agent (envoi des accès, alertes « sans relevé ») et points qu'il suit. */
+        /* Ligne de la liste. */
+        var r = document.createElement("div"); r.className = "ag-ligne" + (inactif ? " ag-off" : "") + (ag.referent ? " ag-ref" : "");
+        r.tabIndex = 0; r.setAttribute("role", "button");
+        r.dataset.agCode = ag.code; r.dataset.agRef = ag.referent ? "1" : ""; r.dataset.agOff = inactif ? "1" : ""; r.dataset.agCle = sansAccent([ag.nom, ag.code, ag.email, ag.quartier].join(" "));
+        var sous = ag.referent ? (ag.demande ? "⏳ veut devenir référent (à accepter dans l’appli)" : (ag.quartier ? String(ag.quartier).replace(/\s+\d{5}\s.*$/, "") : "quartier à indiquer")) : (ag.admin ? "Administrateur terrain" : (ag.email || ""));
+        var pas = ['<span class="ag-p">♻️ Collecte</span>'];
+        if (ag.agenda === "oui" || ag.agenda === "admin") pas.push('<span class="ag-p">📅 Agenda' + (ag.agenda === "admin" ? " admin" : "") + '</span>');
+        if (ag.salles === "oui" || ag.salles === "gestion") pas.push('<span class="ag-p">🏛️ Salles' + (ag.salles === "gestion" ? " gestion" : "") + '</span>');
+        r.innerHTML = '<span class="ag-av">' + echapH(initiales(ag.nom || ag.code)) + '</span>'
+          + '<span class="ag-t"><b>' + (ag.referent ? "⭐ " : "") + echapH(ag.nom || "(sans nom)") + (inactif ? ' <span class="ag-susp">⏸ suspendu</span>' : "") + '</b>'
+          + (sous ? '<small>' + echapH(sous) + '</small>' : "") + '<span class="ag-ps">' + pas.join("") + '</span></span>'
+          + '<span class="ag-env-b" hidden>à envoyer</span><span class="ag-chev" aria-hidden="true">›</span>';
+        (GRP[ag.referent ? "ref" : "equipe"] || zl).appendChild(r);
+        portailCommune(com).then(function (p) { if (p && p.adresse) r.querySelector(".ag-ps").insertAdjacentHTML("beforeend", '<span class="ag-p">🏠 Mairie</span>'); });
+        /* Fiche : construite à l'ouverture. */
+        var bloc = document.createElement("div"); bloc.className = "ag-fiche-c";
+        var construite = false;
+        var ouvrir = function () { if (!construite) { construire(); construite = true; } ouvrirFiche(ag, bloc); };
+        FICHES[ag.code] = ouvrir;
+        r.addEventListener("click", ouvrir);
+        r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); } });
+        function construire() {
         var ptsAg = String(ag.points || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-        var info = document.createElement("span"); info.className = "petit"; info.style.cssText = "display:block;margin-top:2px";
-        info.textContent = (ag.email ? "✉️ " + ag.email : "✉️ pas d'e-mail") + " · " + (ptsAg.length ? "♻️ suit " + ptsAg.map(nomPoint).join(", ") : "♻️ aucun point suivi") + " · " + (ag.podium === "oui" ? "🏆 joue au podium" : "pas de podium ni d’alerte") + " · " + texteVue(ag, com, ptsAg);
-        t.appendChild(info);
-        var m = document.createElement("button"); m.type = "button"; m.className = "second"; m.textContent = "Modifier";
-        m.style.cssText = "padding:6px 10px;font-size:13px";
-        var x = document.createElement("button"); x.type = "button"; x.className = "second"; x.textContent = "Supprimer";
-        x.style.cssText = "padding:6px 10px;font-size:13px;color:var(--ko)";
-        x.addEventListener("click", function () {
-          if (!confirm("Supprimer le code " + ag.code + " (" + (ag.nom || "") + ") ? L'agent ne pourra plus se connecter, ni à la collecte ni à l'agenda. Ses relevés déjà faits restent dans l'onglet Observations.")) return;
-          x.disabled = true;
-          api("supprimer-agent", { commune: com, code: ag.code }).then(function () {
-            msg("msg-agents", "Code " + ag.code + " supprimé.", "ok"); listerAgents();
-          }).catch(function (er) { msg("msg-agents", er.message, "ko"); x.disabled = false; });
+        /* 1. En-tête : qui, Modifier, accès à envoyer, un seul bouton d'envoi. */
+        var hd = document.createElement("div"); hd.className = "ag-carte";
+        hd.innerHTML = '<div class="ag-hd"><span class="ag-av ag-av-g">' + echapH(initiales(ag.nom || ag.code)) + '</span><div class="ag-hd-t"><b>' + (ag.referent ? "⭐ " : "") + echapH(ag.nom || "(sans nom)") + '</b>'
+          + '<small>' + echapH(ag.referent ? "Référent de quartier" + (ag.quartier ? " · " + ag.quartier : "") : ag.admin ? "Agent · administrateur terrain" : "Élu ou agent") + '</small>'
+          + '<small>Code : <span class="ag-code">' + echapH(ag.code) + '</span></small></div></div>'
+          + (inactif ? '<div class="ag-alerte ag-alerte-off">⏸ Suspendu : aucune appli ne s’ouvre avec son code (le code est gardé).</div>' : "")
+          + '<div class="ag-alerte" hidden></div><div class="ag-envoi"></div><p class="petit ag-envoi-n"></p>';
+        var m = document.createElement("button"); m.type = "button"; m.className = "second ag-modif"; m.textContent = "Modifier";
+        hd.querySelector(".ag-hd").appendChild(m);
+        bloc.appendChild(hd);
+        var zEnv = hd.querySelector(".ag-envoi"), nEnv = hd.querySelector(".ag-envoi-n"), alerteEnv = hd.querySelector(".ag-alerte:not(.ag-alerte-off)");
+        MAJ_FICHE[ag.code] = function () {
+          var manq = (ENV[ag.code] || []).filter(function (x) { return x !== "collecte" || !ag.referent || true; });
+          if (inactif || !manq.length) { alerteEnv.hidden = true; return; }
+          alerteEnv.hidden = false;
+          alerteEnv.textContent = "⚠️ Accès jamais envoyé" + (manq.length > 1 ? "s" : "") + " : " + manq.map(function (x) { return MODS.filter(function (y) { return y[0] === x; })[0][2]; }).join(", ") + ".";
+        };
+        MAJ_FICHE[ag.code]();
+        if (!inactif) portailCommune(com).then(function (p) {
+          var mod = p && p.adresse ? "portail" : "collecte", be = boutonPartager(ag, com, mod);
+          be.className = "principal"; be.textContent = "✉️ Envoyer ses accès"; be.style.cssText = "margin-top:10px";
+          zEnv.appendChild(be);
+          nEnv.textContent = mod === "portail" ? "Un seul mail : l’appli de la mairie lui ouvre tous ses outils. Pour une seule appli, menu ⋯ ci-dessous." : "Pour l’agenda ou les salles : menu ⋯ de l’appli ci-dessous.";
         });
-        /* Suspendre : bloque l'agent sans effacer son code (colonne actif de Releveurs), pour tous les modules. */
-        var su = document.createElement("button"); su.type = "button"; su.className = "second";
-        su.textContent = inactif ? "▶ Réactiver" : "⏸ Suspendre";
-        su.title = inactif ? "Rétablit l'accès de l'agent, avec le même code" : "Bloque momentanément l'agent (collecte et agenda) sans effacer son code";
-        su.style.cssText = "padding:6px 10px;font-size:13px" + (inactif ? ";color:var(--vert);font-weight:700" : "");
-        su.addEventListener("click", function () {
-          if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Il ne pourra plus utiliser la collecte ni l'agenda, mais son code reste le même : il suffira de le réactiver.")) return;
-          su.disabled = true;
-          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non", salles: ag.salles || "non", email: ag.email || "", points: ag.points || "", podium: ag.podium === "oui" ? "oui" : "non" }).then(function () {
-            msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok"); listerAgents();
-          }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
-        });
-        /* En-tête : l'agent, puis les actions communes à tous les modules. */
-        var g2 = document.createElement("div"); g2.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto";
-        g2.appendChild(su); g2.appendChild(m); g2.appendChild(x);
-        l.appendChild(t); l.appendChild(g2);
-        bloc.appendChild(l);
-        /* Un cadre par module : Collecte PAV, Agenda mairie. */
-        function pastille(txt, coul, fond, titre) {
-          var p = document.createElement(titre ? "button" : "span"); p.textContent = txt;
-          if (titre) { p.type = "button"; p.title = titre; }
-          p.style.cssText = "padding:1px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;vertical-align:1px;color:" + coul + ";background:" + fond + (titre ? ";cursor:pointer" : "");
+        /* 2. Ses applis : une ligne par appli, rôle, dernier envoi, menu ⋯ (lancer, envoyer seule, QR, copier le code). */
+        var sa = document.createElement("div"); sa.innerHTML = '<div class="ag-sec">Ses applis</div><div class="ag-carte ag-liste"></div>';
+        bloc.appendChild(sa); var la = sa.querySelector(".ag-liste");
+        function pastille(txt, on, titre) {
+          var p = document.createElement("button"); p.type = "button"; p.className = "ag-role" + (on ? " on" : ""); p.textContent = txt + " ▾"; p.title = titre || "Changer dans « Modifier »";
           return p;
         }
-        function cadreModule(titre, pastilles, boutons, note, mod) {
-          var c = document.createElement("div");
-          c.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px;padding:7px 10px;border:1px solid var(--trait);border-radius:9px;background:#FCFBF8" + (inactif ? ";opacity:.55" : "");
-          var h = document.createElement("b"); h.textContent = titre; h.style.cssText = "color:var(--encre);font-size:13px;min-width:120px";
-          c.appendChild(h); pastilles.forEach(function (p) { c.appendChild(p); });
-          var g = document.createElement("div"); g.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto";
-          boutons.forEach(function (bt) { g.appendChild(bt); });
-          if (note) { var n = document.createElement("span"); n.className = "petit"; n.textContent = note; g.appendChild(n); }
-          c.appendChild(g);
-          if (mod && !inactif) c.appendChild(elTrace(ag, com, mod));
-          bloc.appendChild(c);
+        function ligneApp(mod, ico, nom, role, roleOn, etat) {
+          var w = document.createElement("div"); w.className = "ag-app" + (inactif ? " ag-off" : "");
+          var top = document.createElement("div"); top.className = "ag-app-l";
+          top.innerHTML = '<span class="ag-ico ag-ico-' + mod + '">' + ico + '</span><span class="ag-app-t"><b>' + echapH(nom) + '</b></span>';
+          var tt = top.querySelector(".ag-app-t");
+          if (role) top.appendChild(role);
+          w.appendChild(top);
+          if (etat === "ok") {
+            if (!inactif) tt.appendChild(elTrace(ag, com, mod));
+            var bm = document.createElement("button"); bm.type = "button"; bm.className = "ag-plus"; bm.textContent = "⋯"; bm.title = "Lancer, envoyer cette appli seule, QR, copier le code"; bm.setAttribute("aria-label", "Actions " + nom);
+            top.appendChild(bm);
+            var act = document.createElement("div"); act.className = "ag-app-a"; act.hidden = true;
+            if (!inactif) { act.appendChild(boutonLancer(ag.code, com, mod)); var bp = boutonPartager(ag, com, mod); bp.textContent = "✉️ Envoyer cette appli seule"; act.appendChild(bp); }
+            act.appendChild(boutonQR(ag.code, ag.nom, com, mod)); act.appendChild(boutonCopier(ag.code, "Copier le code"));
+            w.appendChild(act);
+            bm.addEventListener("click", function () { act.hidden = !act.hidden; bm.classList.toggle("actif", !act.hidden); });
+          } else if (etat) { var n = document.createElement("small"); n.textContent = etat; tt.appendChild(n); }
+          la.appendChild(w); return w;
         }
-        function boutonsModule(mod) {
-          var l2 = [];
-          if (!inactif) { l2.push(boutonLancer(ag.code, com, mod)); l2.push(boutonPartager(ag, com, mod)); }
-          l2.push(boutonQR(ag.code, ag.nom, com, mod)); l2.push(boutonCopier(ag.code, "Copier code"));
-          return l2;
-        }
-        cadreModule("♻️ Collecte PAV", ag.admin ? [pastille("administrateur terrain", "#7A4B00", "#FBEFD9")] : [], boutonsModule("collecte"), null, "collecte");
-        /* Droit Agenda mairie : la pastille ouvre « Modifier » pour le changer. */
-        var agd = ag.agenda === "admin" ? ["admin", "#1F6B3A", "#E3F3E8"] : ag.agenda === "oui" ? ["accès", "#1F6B3A", "#E3F3E8"] : ["pas d'accès", "#6B6B6B", "#EFEFEF"];
-        var agb = pastille(agd[0], agd[1], agd[2], "Changer le droit Agenda mairie");
+        ligneApp("collecte", "♻️", "Collecte", ag.admin ? pastille("Admin terrain", true) : null, true, "ok");
+        var agd = ag.agenda === "admin" ? "Admin" : ag.agenda === "oui" ? "Accès" : "Pas d’accès";
+        var agb = pastille(agd, ag.agenda === "oui" || ag.agenda === "admin", "Changer le droit Agenda");
         var siteAg = PAV.agendaSite ? PAV.agendaSite(com) : "";
-        if (ag.agenda !== "oui" && ag.agenda !== "admin") {
-          var don = document.createElement("button"); don.type = "button"; don.className = "second"; don.textContent = "Donner l'accès";
-          don.style.cssText = "padding:6px 10px;font-size:13px";
-          don.addEventListener("click", function () { agb.click(); });
-          cadreModule("📅 Agenda", [agb], [don]);
-        } else if (siteAg === null) cadreModule("📅 Agenda", [agb], [], "Chargement…");
-        else if (!siteAg) cadreModule("📅 Agenda", [agb], [], "Agenda pas encore déployé pour cette commune (onglet Agenda mairie).");
-        else cadreModule("📅 Agenda", [agb], boutonsModule("agenda"), null, "agenda");
-        /* Droit Salles (colonne I de Releveurs) : la pastille ouvre « Modifier » pour le changer. */
-        var sad = ag.salles === "gestion" ? ["gestionnaire", "#1F6B3A", "#E3F3E8"] : ag.salles === "oui" ? ["consultation", "#1F6B3A", "#E3F3E8"] : ["pas d'accès", "#6B6B6B", "#EFEFEF"];
-        var sab = pastille(sad[0], sad[1], sad[2], "Changer le droit Salles");
+        ligneApp("agenda", "📅", "Agenda", agb, null, (ag.agenda !== "oui" && ag.agenda !== "admin") ? "Pas d’accès : touchez la pastille pour en donner" : siteAg === null ? "Chargement…" : !siteAg ? "Agenda pas encore déployé pour cette commune" : "ok");
+        var sad = ag.salles === "gestion" ? "Gestion" : ag.salles === "oui" ? "Consultation" : "Pas d’accès";
+        var sab = pastille(sad, ag.salles === "oui" || ag.salles === "gestion", "Changer le droit Salles");
         var siteSa = PAV.sallesSite ? PAV.sallesSite(com) : "";
-        if (ag.salles !== "oui" && ag.salles !== "gestion") {
-          var dsa = document.createElement("button"); dsa.type = "button"; dsa.className = "second"; dsa.textContent = "Donner l'accès";
-          dsa.style.cssText = "padding:6px 10px;font-size:13px";
-          dsa.addEventListener("click", function () { sab.click(); });
-          cadreModule("🏛️ Salles", [sab], [dsa]);
-        } else if (siteSa === null) cadreModule("🏛️ Salles", [sab], [], "Chargement…");
-        else if (!siteSa) cadreModule("🏛️ Salles", [sab], [], "Appli Salles pas encore en service pour cette commune (onglet Salles).");
-        else cadreModule("🏛️ Salles", [sab], boutonsModule("salles"), null, "salles");
-        /* Appli de la mairie (portail) : en plus des modules, pour les communes qui l'ont (portail.json). */
-        var placePortail = document.createElement("div"); bloc.appendChild(placePortail);
+        ligneApp("salles", "🏛️", "Salles", sab, null, (ag.salles !== "oui" && ag.salles !== "gestion") ? "Pas d’accès : touchez la pastille pour en donner" : siteSa === null ? "Chargement…" : !siteSa ? "Appli Salles pas encore en service pour cette commune" : "ok");
+        var place = document.createElement("div"); la.appendChild(place);
+        /* 3. Mes outils (appli de la mairie) : interrupteurs, synchronisés avec la grille. */
+        var so = document.createElement("div"); so.hidden = true; so.innerHTML = '<div class="ag-sec">Mes outils <span>(appli de la mairie)</span></div><div class="ag-carte ag-liste ag-outils"></div><p class="petit ag-note">Même réglage que la grille « Qui a quoi » et que l’onglet Appli mairie.</p>';
+        bloc.appendChild(so);
         portailCommune(com).then(function (p) {
-          if (!p || !p.adresse) { placePortail.remove(); return; }
-          cadreModule("🏠 Appli de la mairie", [], boutonsModule("portail"), null, "portail");
-          var cadreP = bloc.lastChild; placePortail.replaceWith(cadreP);
-          /* Droit « Signalements » de l'agent (15/12) : pastille + bouton clair, et case dans « Modifier ». */
-          if (PAV.portailSignalDroit) PAV.portailSignalDroit(com, ag.code).then(function (on) {
-            if (on === null) return;
-            var ps = pastille("", "", ""), bs = document.createElement("button"); bs.type = "button"; bs.className = "second"; bs.style.cssText = "padding:6px 10px;font-size:13px";
-            var peindre = function (v) { ps.textContent = "📷 signalements : " + (v ? "oui" : "non"); ps.style.color = v ? "#1F6B3A" : "#6B6B6B"; ps.style.background = v ? "#E3F3E8" : "#EFEFEF";
-              bs.textContent = v ? "📷 Retirer les signalements" : "📷 Donner les signalements"; SIG_ON = v; var ck = ed.querySelector(".ag-sig"); if (ck) ck.checked = v; };
-            peindre(on); cadreP.insertBefore(ps, cadreP.children[1] || null);
-            var grp = cadreP.querySelector("div[style*='margin-left:auto']") || cadreP; grp.insertBefore(bs, grp.firstChild);
-            var zs = ed.querySelector(".ag-sig-z"); if (zs) zs.hidden = false;
-            bs.addEventListener("click", function () {
-              bs.disabled = true; bs.textContent = "…";
-              PAV.portailSignalBasculer(com, ag.code, !SIG_ON).then(function (v) { peindre(v); msg("msg-agents", (ag.nom || ag.code) + (v ? " voit maintenant" : " ne voit plus") + " les signalements (rouvrir l’appli de la mairie).", "ok"); })
-                .catch(function (er) { peindre(SIG_ON); msg("msg-agents", er.message, "ko"); }).then(function () { bs.disabled = false; });
-            });
-            PEINDRE_SIG = peindre;
-          }).catch(function () {});
-          /* Autres tuiles de Mes outils réglables agent par agent (16/12, demande de sixtine) : un appui sur la pastille change le droit. */
-          if (PAV.portailOutilsAgent) PAV.portailOutilsAgent(com, ag.code).then(function (l) {
-            var ICO = { alertes: "🚨", chatbot: "💬", mails: "✉️" };
-            l.filter(function (o) { return o.id !== "signalements"; }).forEach(function (o) {
-              var p = pastille("", "", "", o.fixe ? "Référent du chatbot (se change dans l’onglet Appli mairie)" : "Appuyer pour changer");
-              var peindre = function (v) { o.on = v; p.textContent = ICO[o.id] + " " + o.nom.toLowerCase() + " : " + (v ? "oui" : "non") + (o.fixe ? " (référent)" : ""); p.style.color = v ? "#1F6B3A" : "#6B6B6B"; p.style.background = v ? "#E3F3E8" : "#EFEFEF"; };
-              peindre(o.on); cadreP.insertBefore(p, cadreP.querySelector("div[style*='margin-left:auto']") || null);
-              p.addEventListener("click", function () {
-                if (o.fixe) { msg("msg-agents", "C’est le référent du chatbot : changez de référent dans l’onglet Appli mairie.", "ko"); return; }
-                p.disabled = true; p.textContent = "…";
-                PAV.portailOutilBasculer(com, ag.code, o.id, !o.on).then(function (v) { peindre(v); msg("msg-agents", (ag.nom || ag.code) + (v ? " a maintenant" : " n’a plus") + " la tuile « " + o.nom + " » (rouvrir l’appli de la mairie).", "ok"); })
-                  .catch(function (er) { peindre(o.on); msg("msg-agents", er.message, "ko"); }).then(function () { p.disabled = false; });
+          if (!p || !p.adresse) { place.remove(); return; }
+          var w = ligneApp("portail", "🏠", "Appli de la mairie", null, null, "ok"); place.replaceWith(w);
+          if (!PAV.portailOutilsAgent) return;
+          PAV.portailOutilsAgent(com, ag.code).then(function (l) {
+            if (!l.length) return;
+            var ICO = { alertes: "🚨", signalements: "📷", chatbot: "💬", mails: "✉️" }, zo = so.querySelector(".ag-outils");
+            l.forEach(function (o) {
+              var li = document.createElement("label"); li.className = "ag-tog";
+              li.innerHTML = '<span class="ag-tog-i">' + (ICO[o.id] || "•") + '</span><span class="ag-tog-t">' + echapH(o.nom) + (o.fixe ? ' <small>(référent du chatbot)</small>' : "") + '</span><input type="checkbox" class="ag-sw" role="switch">';
+              var ck = li.querySelector("input"); ck.checked = !!o.on; ck.disabled = !!o.fixe;
+              if (o.id === "signalements") { SIG_ON = !!o.on; var cs = ed.querySelector(".ag-sig"); if (cs) cs.checked = SIG_ON; }
+              ck.addEventListener("change", function () {
+                var v = ck.checked; ck.disabled = true;
+                PAV.portailOutilBasculer(com, ag.code, o.id, v).then(function (on) {
+                  o.on = on; if (o.id === "signalements") { SIG_ON = on; var cs2 = ed.querySelector(".ag-sig"); if (cs2) cs2.checked = on; }
+                  msg("msg-agents", (ag.nom || ag.code) + (on ? " a maintenant" : " n’a plus") + " la tuile « " + o.nom + " » (rouvrir l’appli de la mairie).", "ok");
+                }).catch(function (er) { ck.checked = !v; msg("msg-agents", er.message, "ko"); }).then(function () { ck.disabled = !!o.fixe; });
               });
+              zo.appendChild(li);
             });
+            so.hidden = false;
           }).catch(function () {});
         });
-        /* Panneau de modification : nom, actif, nouveau code. */
+        /* 4. Profil. */
+        var sp = document.createElement("div");
+        var pl = function (k, v) { return '<div class="ag-pl"><span>' + echapH(k) + '</span><span>' + echapH(v) + '</span></div>'; };
+        sp.innerHTML = '<div class="ag-sec">Profil</div><div class="ag-carte ag-profil">'
+          + pl("E-mail", ag.email || "pas d’e-mail")
+          + pl("Points suivis", ptsAg.length ? ptsAg.map(nomPoint).join(", ") : "aucun")
+          + pl("Podium et alertes", ag.podium === "oui" ? "🏆 joue au podium" : "non")
+          + pl("Points visibles", texteVue(ag, com, ptsAg).replace(/^📱\s*/, "")) + '</div>';
+        bloc.appendChild(sp);
+        /* 5. En bas, à l'écart : Suspendre, Supprimer. */
+        var bas = document.createElement("div"); bas.className = "ag-bas";
+        var su = document.createElement("button"); su.type = "button"; su.className = "second";
+        su.textContent = inactif ? "▶ Réactiver" : "⏸ Suspendre";
+        su.title = inactif ? "Rétablit l'accès, avec le même code" : "Bloque momentanément toutes ses applis sans effacer son code";
+        if (inactif) su.style.cssText = "color:var(--ok);font-weight:700";
+        su.addEventListener("click", function () {
+          if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Plus aucune appli ne s’ouvrira avec son code, mais son code reste le même : il suffira de le réactiver.")) return;
+          su.disabled = true;
+          api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non", salles: ag.salles || "non", email: ag.email || "", points: ag.points || "", podium: ag.podium === "oui" ? "oui" : "non" }).then(function () {
+            listerAgents(); msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok");
+          }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
+        });
+        var x = document.createElement("button"); x.type = "button"; x.className = "second"; x.textContent = "Supprimer"; x.style.color = "var(--ko)";
+        x.addEventListener("click", function () {
+          if (!confirm("Supprimer le code " + ag.code + " (" + (ag.nom || "") + ") ? Plus aucune appli ne s’ouvrira avec ce code. Ses relevés déjà faits restent dans l'onglet Observations.")) return;
+          x.disabled = true;
+          api("supprimer-agent", { commune: com, code: ag.code }).then(function () {
+            fermerFiche(); listerAgents(); msg("msg-agents", "Code " + ag.code + " supprimé.", "ok");
+          }).catch(function (er) { msg("msg-agents", er.message, "ko"); x.disabled = false; });
+        });
+        bas.appendChild(su); bas.appendChild(x);
         var SIG_ON = null, PEINDRE_SIG = null;
         var ed = document.createElement("div");
         ed.style.cssText = "display:none;margin-top:8px;padding:10px 12px;background:#FAF8F3;border:1px solid var(--trait);border-radius:9px";
@@ -2776,7 +3029,8 @@
           var ouvert = ed.style.display === "none";
           ed.style.display = ouvert ? "block" : "none";
           m.classList.toggle("actif", ouvert); m.textContent = ouvert ? "Fermer" : "Modifier";
-          bloc.classList.toggle("en-edition", ouvert);
+          ed.classList.toggle("en-edition", ouvert);
+          if (ouvert) setTimeout(function () { ed.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
         });
         ed.querySelector(".ag-ok").addEventListener("click", function () {
           var bt = this, neuf = ed.querySelector(".ag-code").checked, em = ed.querySelector(".ag-email").value.trim();
@@ -2790,7 +3044,7 @@
             referent: ed.querySelector(".ag-ref").checked, quartier: QUARTIER || undefined,
             agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non", vue: ed.querySelector(".ag-vue").value
           }).then(function (r) {
-            var ckS = ed.querySelector(".ag-sig"), veut = ckS && !ed.querySelector(".ag-sig-z").hidden ? ckS.checked : null;
+            var ckS = ed.querySelector(".ag-sig"), veut = ckS && SIG_ON !== null ? ckS.checked : null;   /* signalements : réglés par l'interrupteur de la fiche ; suivent un nouveau code */
             if (veut !== null && SIG_ON !== null && PAV.portailSignalBasculer) {
               var nv = String(r.code || ag.code).toUpperCase();
               var sigP = null;
@@ -2807,14 +3061,20 @@
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
             var agNote = (r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "")
               + (r.salles === undefined && sav !== (ag.salles || "non") ? " Attention : le droit Salles n’a pas été enregistré (serveur n8n à mettre à jour)." : "");
+            if (FICHE_OUVERTE) FICHE_OUVERTE = r.code || ag.code;
             listerAgents(); // avant le message : la liste efface le message en se rechargeant
             msg("msg-agents", neuf
               ? "Nouveau code pour " + r.nom + " : " + r.code + " (l’ancien ne fonctionne plus)." + agNote
               : "Agent " + r.nom + " mis à jour" + (r.actif === "non" ? " : inactif" : "") + (r.admin ? " — administrateur terrain (il doit rouvrir l’appli)." : ".") + agNote, agNote ? "ko" : "ok");
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); bt.disabled = false; });
         });
-        bloc.appendChild(ed); box.appendChild(bloc);
+        bloc.insertBefore(ed, hd.nextSibling); bloc.appendChild(bas);
+        }
       });
+      filtrer();
+      if (AG_VUE === "grille") choisirVue("grille"); else choisirVue("liste");
+      /* Fiche ouverte pendant un enregistrement : on la rouvre à jour (ou on la ferme si la personne n'existe plus). */
+      if (FICHE_OUVERTE) { if (FICHES[FICHE_OUVERTE]) FICHES[FICHE_OUVERTE](); else fermerFiche(); }
     }).catch(function (er) { box.textContent = ""; msg("msg-agents", er.message, "ko"); });
   }
   /* Agenda mairie chargé après la liste : on la redessine pour afficher ses boutons. */
@@ -4246,7 +4506,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=116" defer></script>
 <script src="agenda-mairie.js?v=10" defer></script>
 <script src="salles-mairie.js?v=16" defer></script>
-<script src="portail-mairie.js?v=22" defer></script>
+<script src="portail-mairie.js?v=23" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>
