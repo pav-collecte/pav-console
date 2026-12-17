@@ -82,7 +82,7 @@
     + ".po-ags{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 8px}.po-ag{display:inline-flex;gap:6px;align-items:center;font-weight:400}.po-ag input{width:16px;height:16px;margin:0}.po-cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;align-items:center;margin:0 0 6px}.po-cat input{margin:0}.po-x{border:0;background:none;font-size:16px;cursor:pointer;padding:6px;color:var(--ko,#B3261E)}"
     + ".po-grille{border-collapse:collapse;font-size:13px}.po-grille th{font-weight:600;padding:4px 10px;text-align:center;border-bottom:1px solid var(--trait)}.po-grille td{padding:3px 10px;border-bottom:1px solid var(--trait)}.po-grille td:not(:first-child){text-align:center}.po-grille input{width:16px;height:16px;margin:0}"
     + "[data-out-grille]{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}.po-grille{width:100%}.po-grille th{font-size:12px;line-height:1.2;padding:4px 6px;min-width:44px}.po-grille td{padding:3px 6px}"
-    + ".po-grille td:first-child,.po-grille th:first-child{position:sticky;left:0;background:var(--carte,#fff);z-index:1;text-align:left;min-width:0;min-width:84px;max-width:40vw;overflow-wrap:break-word}.po-grille th:not(:first-child){hyphens:auto;-webkit-hyphens:auto;padding:4px 3px}.po-grille td:not(:first-child){padding:3px 3px}.po-ags[hidden]{display:none!important}"
+    + ".po-grille td:first-child,.po-grille th:first-child{position:sticky;left:0;background:var(--carte,#fff);z-index:1;text-align:left;min-width:0;min-width:84px;max-width:40vw;overflow-wrap:break-word}.po-grille th:not(:first-child){hyphens:auto;-webkit-hyphens:auto;padding:4px 3px}.po-grille td:not(:first-child){padding:3px 3px}.po-ags[hidden]{display:none!important}.po-sep td{position:static!important;background:none!important;padding:12px 4px 4px!important;font-weight:700;color:var(--vert,#1F3A2E);text-align:left!important;border-bottom:2px solid var(--trait)}.po-ref td:first-child{background:#FFF8E1}.po-grille td small{display:block;font-size:11px;color:var(--doux,#666);font-weight:400}"
     + ".po-coches{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.po-coche{display:flex!important;align-items:center;gap:8px;margin:0!important;color:var(--encre)}.po-coche input{width:18px!important;height:18px;flex:none;margin:0}"
     + ".po-renvoi{margin:12px 0 4px;padding:8px 10px;background:#F4F7F4;border-radius:8px}"
     + "#po-liste .po-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--trait)}"
@@ -390,9 +390,17 @@
       var lst = {}; cols.forEach(function (x) { lst[x[0]] = avant && avant[x[0]] ? avant[x[0]] : outilListe(base, x[0], ags); });
       var ref = String(((d.querySelector('[data-cb="referent"]') || {}).value) || ((base.chatbot || {}).referent) || "").toUpperCase();
       z.innerHTML = '<table class="po-grille"><thead><tr><th></th>' + cols.map(function (x) { return '<th>' + esc(x[1]) + '</th>'; }).join("") + '</tr></thead><tbody>'
-        + ags.map(function (a) {
+        /* Élus et agents d'abord, puis les référents de quartier à part, avec ⭐ et leur quartier (17/12, sixtine : « distinguer les référents »). */
+        + (function () {
+          var refs = ags.filter(function (a) { return a.referent; }), autres = ags.filter(function (a) { return !a.referent; });
+          var titre = function (t) { return { __titre: t }; };
+          return refs.length ? [titre("Élus et agents (" + autres.length + ")")].concat(autres, [titre("⭐ Référents de quartier (" + refs.length + ")")], refs) : autres;
+        })().map(function (a) {
+          if (a.__titre) return '<tr class="po-sep"><td colspan="' + (cols.length + 1) + '">' + esc(a.__titre) + '</td></tr>';
           var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui";
-          return '<tr' + (off ? ' style="opacity:.55"' : "") + '><td>' + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "") + '</td>' + cols.map(function (x) {
+          var quartier = a.referent && a.quartier && a.quartier.adresse ? String(a.quartier.adresse).replace(/\s+\d{5}\s.*$/, "") : "";
+          return '<tr' + (off ? ' style="opacity:.55"' : "") + (a.referent ? ' class="po-ref"' : "") + '><td>' + (a.referent ? "⭐ " : "") + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "")
+            + (quartier ? '<small>' + esc(quartier) + '</small>' : "") + '</td>' + cols.map(function (x) {
             var fixe = x[0] === "chatbot" && c === ref, interdit = x[0] === "mails" && a.referent;   /* Mes mails : jamais pour un référent de quartier (16/12) */
             if (interdit) return '<td><input type="checkbox" disabled title="Pas de messagerie mairie pour un référent de quartier"></td>';
             return '<td><input type="checkbox" data-out="' + x[0] + '" value="' + esc(c) + '"' + (fixe || lst[x[0]].indexOf(c) >= 0 ? " checked" : "") + (fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
