@@ -63,6 +63,10 @@
   button.second:hover { background:#F4F1EA; }
   button.second:active { transform:scale(.96); }
   button.second.actif { background:var(--vert); color:#fff; border-color:var(--vert); }
+  /* Commune de l'onglet Agents, toujours visible en haut (17/12, sixtine : « je ne vois plus comment changer de commune ») */
+  .ag-commune { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; }
+  .ag-commune label { margin: 0; font-weight: 700; white-space: nowrap; color: var(--vert); }
+  .ag-commune select { flex: 1; margin: 0; font-size: 16px; font-weight: 600; }
   /* Onglet Agents rangé (17/12) */
   .ag-barre { position:sticky; top:0; z-index:3; display:flex; gap:8px; align-items:center; background:var(--carte); padding:6px 0 8px; }
   .ag-rech { flex:1; display:flex; align-items:center; gap:8px; border:2px solid var(--vert); border-radius:12px; padding:0 12px; background:#fff; }
@@ -419,11 +423,10 @@
   </section>
 
   <section id="agents">
+    <div class="ag-commune"><label for="commune-agent">🏘️ Commune</label><select id="commune-agent" class="choix-commune"></select></div>
     <div class="carte" id="carte-nouvel-agent">
       <h2>Ajouter une personne <button class="second" type="button" onclick="this.closest('.carte').hidden=true" style="float:right;padding:4px 10px;font-size:13px">Fermer</button></h2>
       <p class="petit">Le code d'accès est créé avec le préfixe de la commune et ajouté à l'onglet Releveurs. Il reste consultable dans la liste ci-dessous.</p>
-      <label for="commune-agent"><b>Commune</b></label>
-      <select id="commune-agent" class="choix-commune"></select>
       <label for="nom-agent"><b>Nom de l'agent</b></label>
       <input id="nom-agent" type="text" placeholder="Dupont">
       <label for="agenda-agent"><b>📅 Agenda mairie</b></label>
