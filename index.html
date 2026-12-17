@@ -2661,13 +2661,13 @@
           var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui", d = (o && o.droits[c]) || {};
           var q = a.referent && a.quartier ? String(a.quartier).replace(/\s+\d{5}\s.*$/, "") : "";
           return '<tr class="' + (a.referent ? "ref" : "") + (off ? " off" : "") + '"><td><button type="button" class="ag-g-nom" data-code="' + echapH(a.code) + '">' + (a.referent ? "⭐ " : "") + echapH(a.nom || "(sans nom)") + '</button>' + (q || off ? '<small>' + echapH(off ? "⏸ suspendu" : q) + '</small>' : "") + '</td>'
-            + '<td>' + sel("agenda", a.agenda || "non", [["non", "—"], ["oui", "✓"], ["admin", "Admin"]], a.code) + '</td>'
-            + '<td>' + sel("salles", a.salles || "non", [["non", "—"], ["oui", "✓"], ["gestion", "Gest."]], a.code) + '</td>'
+            + '<td>' + sel("agenda", a.agenda || "non", [["non", "Aucun"], ["oui", "Accès"], ["admin", "Admin"]], a.code) + '</td>'
+            + '<td>' + sel("salles", a.salles || "non", [["non", "Aucun"], ["oui", "Consult."], ["gestion", "Gestion"]], a.code) + '</td>'
             + cols.map(function (k) { var x = d[k[0]] || {};
               if (x.interdit) return '<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>';
               return '<td><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '"' + (x.on ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
         }).join("") + '</tbody></table></div>'
-        + '<p class="petit ag-note">Toucher une case l’enregistre tout de suite. ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
+        + '<p class="petit ag-note"><b>📅 Agenda</b> : Aucun · Accès (utilise l’agenda) · Admin (étiquettes, réglages). <b>🏛️ Salles</b> : Aucun · Consult. (voit le planning) · Gestion (accepte les demandes, modifie le planning).<br>Toucher une case l’enregistre tout de suite. ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
         + (cols.length ? " Les colonnes " + cols.map(function (c) { return ICO[c[0]] + " " + c[1]; }).join(", ") + " sont les tuiles de « Mes outils » de l’appli de la mairie." : "") + '</p><div class="msg" data-g-msg></div>';
       z.innerHTML = h;
       var dire = function (t, g) { var m = z.querySelector("[data-g-msg]"); m.className = "msg " + (g || "info"); m.textContent = t; };
