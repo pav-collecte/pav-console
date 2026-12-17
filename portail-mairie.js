@@ -147,7 +147,7 @@
   /* Autres problèmes proposés (15/12, demande de sixtine) : un appui les ajoute ; au-delà des 6 premières, les catégories
      sont dans la liste « Autre problème » de l'appli. Chacune a son petit dessin (choisi d'après son nom). */
   // Numéros utiles proposés en un appui (17/12, sixtine : urgences + numéros quelconques saisis librement).
-  var APPELS_SUGG = [["Pompiers", "18"], ["SAMU", "15"], ["Gendarmerie", "17"], ["Urgences (112)", "112"], ["Urgence gaz GRDF", "0800473333"]];
+  var APPELS_SUGG = [["Pompiers", "18"], ["SAMU", "15"], ["Gendarmerie", "17"], ["Urgences (européen)", "112"], ["Urgence gaz GRDF", "0800473333"]];
   var CATS_SUGG = ["Stationnement gênant", "Tag, graffiti", "Mobilier urbain abîmé", "Fuite d'eau, inondation", "Signalisation, feu", "Animal errant ou mort", "Déjections canines", "Bruit, nuisance", "Neige, verglas"];
   function blocSignal(g) {
     g = g || {}; var s = g.seuils || [3, 5];
