@@ -169,7 +169,7 @@
   .ag-grille input[type=checkbox] { width:20px; height:20px; margin:0; accent-color:#2E7D5B; }
   .ag-grille td.ag-modif, .ag-grille tr.ref td.ag-modif { background:#FFE98A; } .ag-grille span.ag-modif { display:inline-block; background:#FFE98A; border-radius:8px; padding:2px; }
   .ag-g-barre { position:sticky; bottom:0; z-index:3; display:flex; gap:8px; align-items:center; justify-content:flex-end; flex-wrap:wrap; margin-top:10px; padding:10px 12px; background:#FFF8D6; border:1px solid #E8D27A; border-radius:12px; box-shadow:0 -4px 14px rgba(0,0,0,.08); }
-  .ag-g-barre[hidden] { display:none; } .ag-g-barre .ag-g-ok { background:var(--vert); color:#fff; border-color:var(--vert); } .ag-g-barre span { margin-right:auto; font-weight:600; }
+  .ag-g-barre[hidden] { display:none; } .ag-grille td.ag-g-refexp { text-align:left; font-size:12px; line-height:1.35; color:#5A4A1A; } .ag-grille td.ag-g-refexp small { color:#8A7A50; } .ag-g-barre .ag-g-ok { background:var(--vert); color:#fff; border-color:var(--vert); } .ag-g-barre span { margin-right:auto; font-weight:600; }
   .ag-g-sep td { position:static !important; background:#EEF4F0 !important; font:700 12px system-ui; color:var(--vert); padding:7px 10px !important; text-align:left !important; }
   .ag-g-sep.ref td { background:#FFF4D6 !important; color:#7A5A00; }
   .ag-occupe { opacity:.6; pointer-events:none; }
@@ -2671,12 +2671,14 @@
           var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui", d = (o && o.droits[c]) || {};
           var q = a.referent && a.quartier ? String(a.quartier).replace(/\s+\d{5}\s.*$/, "") : "";
           return '<tr class="' + (a.referent ? "ref" : "") + (off ? " off" : "") + '"><td><button type="button" class="ag-g-nom" data-code="' + echapH(a.code) + '">' + (a.referent ? "⭐ " : "") + echapH(a.nom || "(sans nom)") + '</button>' + (q || off ? '<small>' + echapH(off ? "⏸ suspendu" : q) + '</small>' : "") + '</td>'
-            + '<td>' + sel("agenda", a.agenda || "non", [["non", "Aucun"], ["oui", "Accès"], ["admin", "Admin"]], a.code) + '</td>'
+            + (a.referent && (a.agenda || "non") === "non" && (a.salles || "non") === "non" && !cols.some(function (k) { return (d[k[0]] || {}).on; })
+              ? '<td colspan="' + (2 + cols.length) + '" class="ag-g-refexp">⭐ <b>Espace référent</b> (toujours) : signaler un problème, météo de son quartier, dialogue avec la mairie, incidents du quartier.<br><small>Pas d’outils de l’équipe : s’il est aussi élu ou agent, il a un 2ᵉ code dans « Élus et agents ».</small></td></tr>'
+              : '<td>' + sel("agenda", a.agenda || "non", [["non", "Aucun"], ["oui", "Accès"], ["admin", "Admin"]], a.code) + '</td>'
             + '<td>' + sel("salles", a.salles || "non", [["non", "Aucun"], ["oui", "Consult."], ["gestion", "Gestion"]], a.code) + '</td>'
             + cols.map(function (k) { var x = d[k[0]] || {};
               if (x.interdit) return '<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>';
               var cle = a.code + "|" + k[0], v = ATT[cle] ? ATT[cle].on : x.on;
-              return '<td' + (ATT[cle] ? ' class="ag-modif"' : "") + '><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '" data-orig="' + (x.on ? 1 : 0) + '"' + (v ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
+              return '<td' + (ATT[cle] ? ' class="ag-modif"' : "") + '><input type="checkbox" data-o="' + k[0] + '" data-code="' + echapH(a.code) + '" data-orig="' + (x.on ? 1 : 0) + '"' + (v ? " checked" : "") + (x.fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>');
         }).join("") + '</tbody></table></div>'
         + (!o && PAV.portailOutilsTous ? '<p class="msg err" style="display:block">Les colonnes des tuiles (Alerte, Signalements, Chatbot, Mails) n’ont pas pu être lues : rien n’a été modifié. <button type="button" class="btn sec" data-g-reessayer>Réessayer</button></p>' : '')
         + '<p class="petit ag-note"><b>📅 Agenda</b> : Aucun · Accès (utilise l’agenda) · Admin (étiquettes, réglages). <b>🏛️ Salles</b> : Aucun · Consult. (voit le planning) · Gestion (accepte les demandes, modifie le planning).<br>Les changements apparaissent en jaune et partent ensemble quand vous touchez « Enregistrer ». ♻️ Collecte : tout le monde a un code. Toucher un nom ouvre sa fiche.'
