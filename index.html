@@ -2660,12 +2660,12 @@
        Un clic = plus aucune écriture ni relecture : Google limitait le nombre de lectures et la grille se vidait. */
     var ATT = z._att = z._att || {};
     outils.then(function (o) {
-      var cols = (o && o.cols) || [], ICO = { alertes: "🚨", signalements: "📷", chatbot: "💬", mails: "✉️" };
+      var cols = (o && o.cols) || [], ICO = { alertes: "🚨", signalements: "📷", chatbot: "💬", mails: "✉️", equipe: "👥" };
       var refs = ags.filter(function (a) { return a.referent; }), autres = ags.filter(function (a) { return !a.referent; });
       var lignes = [{ t: "Élus et agents (" + autres.length + ")" }].concat(autres, refs.length ? [{ t: "⭐ Référents de quartier (" + refs.length + ")", ref: 1 }] : [], refs);
       var sel = function (k, v, opts, code) { var orig = v, at = ATT[code + "|" + k]; if (at) v = at.v; return (at ? '<span class="ag-modif">' : "") + '<select data-g="' + k + '" data-code="' + echapH(code) + '" data-orig="' + orig + '" aria-label="' + (k === "agenda" ? "Agenda" : "Salles") + '">' + opts.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + '>' + x[1] + '</option>'; }).join("") + '</select>' + (at ? "</span>" : ""); };
       var h = '<div class="ag-grille-w"><table class="ag-grille"><thead><tr><th>Personne</th><th title="Agenda">📅<small>Agenda</small></th><th title="Salles">🏛️<small>Salles</small></th>'
-        + cols.map(function (c) { return '<th title="' + echapH(c[1]) + '">' + (ICO[c[0]] || "") + '<small>' + echapH({ alertes: "Alerte", signalements: "Signal.", chatbot: "Chatbot", mails: "Mails" }[c[0]] || c[1]) + '</small></th>'; }).join("") + '</tr></thead><tbody>'
+        + cols.map(function (c) { return '<th title="' + echapH(c[1]) + '">' + (ICO[c[0]] || "") + '<small>' + echapH({ alertes: "Alerte", signalements: "Signal.", chatbot: "Chatbot", mails: "Mails", equipe: "Équipe" }[c[0]] || c[1]) + '</small></th>'; }).join("") + '</tr></thead><tbody>'
         + lignes.map(function (a) {
           if (a.t) return '<tr class="ag-g-sep' + (a.ref ? " ref" : "") + '"><td colspan="' + (3 + cols.length) + '">' + echapH(a.t) + '</td></tr>';
           var c = String(a.code).toUpperCase(), off = a.actif && a.actif !== "oui", d = (o && o.droits[c]) || {};
@@ -4564,7 +4564,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 <script src="gestion.js?v=116" defer></script>
 <script src="agenda-mairie.js?v=11" defer></script>
 <script src="salles-mairie.js?v=17" defer></script>
-<script src="portail-mairie.js?v=26" defer></script>
+<script src="portail-mairie.js?v=27" defer></script>
 <script src="drive-partages.js?v=3" defer></script>
 <script src="rgpd.js?v=6" defer></script>
 <script>
