@@ -313,11 +313,11 @@
      Alertes et Mes mails : liste « outils » (colonne Q) ; sans liste, la règle d'avant (alertes : élus et agents de l'Agenda,
      gestionnaires des salles, administrateurs terrain ; mails : tout le monde). Signalements et Chatbot : leurs listes d'agents.
      On n'enregistre une liste que si elle diffère de la règle automatique : un nouvel agent garde alors les droits par défaut. */
-  var OUTILS = [["alertes", "Lancer une alerte"], ["signalements", "Signalements"], ["chatbot", "Chatbot mairie"], ["mails", "Mes mails"]];
-  function outilAuto(o, a) { return o === "mails" ? !a.referent : o === "alertes" ? !!(a.admin || a.agenda === "oui" || a.agenda === "admin" || a.salles === "gestion") : false; }
+  var OUTILS = [["alertes", "Lancer une alerte"], ["signalements", "Signalements"], ["chatbot", "Chatbot mairie"], ["mails", "Mes mails"], ["equipe", "Gérer l'équipe"]];
+  function outilAuto(o, a) { return o === "equipe" ? !a.referent && !!(a.admin || a.agenda === "admin") : o === "mails" ? !a.referent : o === "alertes" ? !!(a.admin || a.agenda === "oui" || a.agenda === "admin" || a.salles === "gestion") : false; }
   function outilsDispo(r) {
     var m = (r && r.modules) || [];
-    return OUTILS.filter(function (x) { return x[0] === "chatbot" ? m.indexOf("question") >= 0 && ((r.chatbot || {}).mode === "cle") : m.indexOf(x[0]) >= 0; });
+    return OUTILS.filter(function (x) { return x[0] === "equipe" ? true : x[0] === "chatbot" ? m.indexOf("question") >= 0 && ((r.chatbot || {}).mode === "cle") : m.indexOf(x[0]) >= 0; });
   }
   function outilListe(r, o, ags) {   /* codes qui ont le droit aujourd'hui (liste enregistrée, sinon règle automatique) */
     var up = function (l) { return (l || []).map(function (x) { return String(x).toUpperCase(); }); };
@@ -344,7 +344,7 @@
       return agentsCommune(com).catch(function () { return []; }).then(function (ags) {
         var c = String(code).toUpperCase();
         var moi = ags.filter(function (a) { return String(a.code).toUpperCase() === c; })[0] || {};
-        return dispo.filter(function (x) { return !(x[0] === "mails" && moi.referent); }).map(function (x) { return { id: x[0], nom: x[1], on: outilListe(r, x[0], ags).indexOf(c) >= 0, fixe: x[0] === "chatbot" && String((r.chatbot || {}).referent || "").toUpperCase() === c }; });
+        return dispo.filter(function (x) { return !((x[0] === "mails" || x[0] === "equipe") && moi.referent); }).map(function (x) { return { id: x[0], nom: x[1], on: outilListe(r, x[0], ags).indexOf(c) >= 0, fixe: x[0] === "chatbot" && String((r.chatbot || {}).referent || "").toUpperCase() === c }; });
       });
     });
   };
@@ -361,7 +361,7 @@
         dispo.forEach(function (x) { listes[x[0]] = outilListe(r, x[0], ags); });
         ags.forEach(function (a) {
           var c = String(a.code).toUpperCase(), d = droits[c] = {};
-          dispo.forEach(function (x) { d[x[0]] = { on: listes[x[0]].indexOf(c) >= 0, fixe: x[0] === "chatbot" && c === ref, interdit: x[0] === "mails" && !!a.referent }; });
+          dispo.forEach(function (x) { d[x[0]] = { on: listes[x[0]].indexOf(c) >= 0, fixe: x[0] === "chatbot" && c === ref, interdit: (x[0] === "mails" || x[0] === "equipe") && !!a.referent }; });
         });
         return { cols: dispo, droits: droits };
       });
@@ -404,7 +404,7 @@
         if (ref && lc.indexOf(ref) < 0) throw new Error("Le référent du chatbot doit garder sa tuile : changez d'abord de référent (onglet Appli mairie).");
         cb.agents = lc.filter(function (x) { return x !== ref; }); corps.chatbot = cb;
       }
-      ["alertes", "mails"].forEach(function (o) { if (parO[o]) { corps.outils = corps.outils || {}; corps.outils[o] = outilAEnvoyer(o, appliquer(o), agsApres || avant); } });
+      ["alertes", "mails", "equipe"].forEach(function (o) { if (parO[o]) { corps.outils = corps.outils || {}; corps.outils[o] = outilAEnvoyer(o, appliquer(o), agsApres || avant); } });
       return api("portail-enregistrer", corps).then(function () { delete AGENTS[com]; return charger(true); }).then(function () { if (OUVERT === com) dessiner(); return chg.length; });
     });
   };
@@ -414,7 +414,7 @@
     return charger(true).then(function () {
       var r = reglage(com); if (!r) return;
       var corps = corpsDe(com, r), change = false, rep = function (l) { return (l || []).map(function (x) { x = String(x).toUpperCase(); if (x === a) { change = true; return n; } return x; }); };
-      var out = {}; ["alertes", "mails"].forEach(function (k) { if (Array.isArray((r.outils || {})[k])) out[k] = rep(r.outils[k]); }); corps.outils = out;
+      var out = {}; ["alertes", "mails", "equipe"].forEach(function (k) { if (Array.isArray((r.outils || {})[k])) out[k] = rep(r.outils[k]); }); corps.outils = out;
       if (r.chatbot && r.chatbot.mode) { var cb = JSON.parse(JSON.stringify(r.chatbot)); cb.agents = rep(cb.agents); if (String(cb.referent || "").toUpperCase() === a) { cb.referent = n; change = true; } corps.chatbot = cb; }
       if (!change) return;
       return api("portail-enregistrer", corps).then(function () { return charger(true); });
@@ -472,8 +472,8 @@
           var quartier = a.referent && a.quartier && a.quartier.adresse ? String(a.quartier.adresse).replace(/\s+\d{5}\s.*$/, "") : "";
           return '<tr' + (off ? ' style="opacity:.55"' : "") + (a.referent ? ' class="po-ref"' : "") + '><td>' + (a.referent ? "⭐ " : "") + esc(a.nom || "(sans nom)") + (off ? " · suspendu" : "")
             + (quartier ? '<small>' + esc(quartier) + '</small>' : "") + '</td>' + cols.map(function (x) {
-            var fixe = x[0] === "chatbot" && c === ref, interdit = x[0] === "mails" && a.referent;   /* Mes mails : jamais pour un référent de quartier (16/12) */
-            if (interdit) return '<td><input type="checkbox" disabled title="Pas de messagerie mairie pour un référent de quartier"></td>';
+            var fixe = x[0] === "chatbot" && c === ref, interdit = (x[0] === "mails" || x[0] === "equipe") && a.referent;   /* Mes mails : jamais pour un référent de quartier (16/12) */
+            if (interdit) return '<td><input type="checkbox" disabled title="' + (x[0] === "equipe" ? "Pas de gestion de l'équipe pour un référent de quartier" : "Pas de messagerie mairie pour un référent de quartier") + '"></td>';
             return '<td><input type="checkbox" data-out="' + x[0] + '" value="' + esc(c) + '"' + (fixe || lst[x[0]].indexOf(c) >= 0 ? " checked" : "") + (fixe ? ' disabled title="Référent du chatbot"' : "") + '></td>'; }).join("") + '</tr>';
         }).join("") + '</tbody></table>';
       z.dataset.pret = "1"; z._ags = ags;
@@ -680,7 +680,7 @@
       if (corps.chatbot.mode === "cle" && !/^https:\/\//.test(corps.chatbot.site)) { dire("Chatbot : indiquez l'adresse du site de la mairie (https://…).", "ko"); return; }
       if (corps.chatbot.mode === "site" && !/^https:\/\//.test(corps.chatbot.endpoint_site)) { dire("Chatbot : indiquez l'adresse du chatbot du site (https://…).", "ko"); return; }
       var grille = lireGrille(d), agsG = (d.querySelector("[data-out-grille]") || {})._ags;
-      if (grille && agsG) { corps.outils = {}; ["alertes", "mails"].forEach(function (k) { if (grille[k]) corps.outils[k] = outilAEnvoyer(k, grille[k], agsG); }); }
+      if (grille && agsG) { corps.outils = {}; ["alertes", "mails", "equipe"].forEach(function (k) { if (grille[k]) corps.outils[k] = outilAEnvoyer(k, grille[k], agsG); }); }
       btn.disabled = true; dire("Enregistrement…");
       api("portail-enregistrer", corps).then(function (j) { dire(j.message || "Enregistré.", "ok"); return charger(true); })
         .then(dessiner).catch(function (e) { dire(e.message, "ko"); btn.disabled = false; });
