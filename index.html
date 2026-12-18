@@ -2585,6 +2585,7 @@
           if (x.motif && !x.points) h += "<div>⚠️ " + echapH(x.motif) + "</div>";
           else if (x.motif) h += "<div>⚠️ " + echapH((x.agent ? x.agent + " : " : "") + x.motif + " — " + x.points.join(", ")) + "</div>";
           if (x.attente) h += "<div>⏳ " + echapH(x.agent + " : " + x.attente) + "</div>";
+          if (x.course) h += "<div>🏁 Mail « la course » : " + echapH([].concat(x.course).join(" · ")) + "</div>";
           if (x.enRetard) h += "<div>Points en retard (seuil " + x.seuil + " j) : " + echapH(x.enRetard.join(", ") || "aucun") + "</div><div>Classement : " + echapH((x.classement || []).join(" · ") || "—") + "</div>";
         });
         (j.mails || []).forEach(function (m) { h += "<div>" + (m.envoye ? "✉️ envoyé à " : "✉️ partirait à ") + echapH(m.a) + " — « " + echapH(m.objet) + " »</div>"; });
@@ -3693,6 +3694,43 @@
           res.innerHTML = h || "Aucun mail.";
         }).catch(function (er) { res.textContent = er.message; }).then(function () { bt.disabled = false; });
       });
+      /* « Écrire à tous les joueurs » : joueurs du challenge et référents de quartier de la commune,
+         adresses lues dans la liste des agents au moment de l'envoi (rien n'est tapé à la main). */
+      var an = document.createElement("div"); an.style.cssText = "margin:10px 0 0;border:2px solid #1F6B3A;border-radius:10px;padding:10px 12px;background:#F1F8F3";
+      an.innerHTML = '<b style="font-size:14px">✉️ Écrire à tous les joueurs</b> <span class="petit">— joueurs du challenge et référents de quartier de ' + echapH(RG.nom || RG.commune) + ', avec leur adresse de la liste des agents. {prenom} = prénom de chacun.</span>'
+        + '<input type="text" class="an-objet" maxlength="200" placeholder="Objet, par exemple : 🏆 Qui sera le premier champion ?" style="width:100%;margin:8px 0 6px;padding:6px 8px;font-size:14px">'
+        + '<textarea class="an-texte" rows="8" maxlength="8000" placeholder="Bonjour {prenom},&#10;&#10;Votre message…" style="width:100%;margin:0 0 6px;padding:8px;font-size:14px;line-height:1.45"></textarea>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="second an-qui" style="padding:6px 10px;font-size:13px">Voir qui le recevra</button>'
+        + '<input type="email" class="an-dest" placeholder="votre e-mail" style="flex:1;min-width:160px;margin:0;padding:6px 8px;font-size:14px"><button type="button" class="second an-es" style="padding:6px 10px;font-size:13px">M’envoyer un essai</button>'
+        + '<button type="button" class="an-go" style="padding:6px 12px;font-size:13px;width:auto" disabled>Envoyer à tous</button></div><div class="an-res petit" style="margin-top:6px"></div>';
+      tb.appendChild(an);
+      if (MAILS_VUS[0]) an.querySelector(".an-dest").value = MAILS_VUS[0];
+      var anRes = an.querySelector(".an-res"), anNb = 0;
+      var anLancer = function (essai, dest, bt) {
+        var o = an.querySelector(".an-objet").value.trim(), t = an.querySelector(".an-texte").value.trim();
+        if (!o || !t) { anRes.textContent = "Écrivez l’objet et le texte du message."; return; }
+        bt.disabled = true; anRes.textContent = essai ? "Préparation…" : "Envoi en cours…";
+        api("annonce-joueurs", { commune: RG.commune, essai: essai, destinataire: dest || "", objet: o, texte: t }).then(function (j) {
+          var det = (j.detail || []).filter(function (x) { return x.commune === RG.commune; });
+          var h = det.map(function (x) { return x.motif ? "<div>⚠️ " + echapH((x.agent ? x.agent + " : " : "") + x.motif) + "</div>" : x.annonce ? "<div>👥 " + echapH(x.annonce) + "</div>" : ""; }).join("");
+          var ms = j.mails || [];
+          if (essai && !dest) { anNb = ms.length; an.querySelector(".an-go").disabled = !anNb; an.querySelector(".an-go").textContent = "Envoyer à tous (" + anNb + ")"; }
+          h += ms.map(function (m) { return "<div>" + (m.envoye ? "✉️ envoyé à " : "✉️ partirait à ") + echapH(m.a) + (m.agent ? " (" + echapH(m.agent) + ")" : "") + "</div>"; }).join("");
+          if (essai && dest) h += "<div class=\"petit\">Essai : les 2 premiers mails partent à votre adresse, avec le vrai destinataire en objet.</div>";
+          anRes.innerHTML = h || "Aucun destinataire.";
+        }).catch(function (er) { anRes.textContent = er.message; }).then(function () { bt.disabled = false; if (essai && !dest) {} else if (!essai) an.querySelector(".an-go").disabled = true; });
+      };
+      an.querySelector(".an-qui").addEventListener("click", function () { anLancer(true, "", this); });
+      an.querySelector(".an-es").addEventListener("click", function () {
+        var e = an.querySelector(".an-dest").value.trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { anRes.textContent = "Indiquez votre e-mail pour l’essai."; return; }
+        memoMails(e); anLancer(true, e, this);
+      });
+      an.querySelector(".an-go").addEventListener("click", function () {
+        if (!anNb || !confirm("Envoyer ce message à " + anNb + " personne" + (anNb > 1 ? "s" : "") + " de " + (RG.nom || RG.commune) + " ?")) return;
+        anLancer(false, "", this);
+      });
+      ["input", "change"].forEach(function (ev) { an.addEventListener(ev, function (e) { if (e.target.matches(".an-objet,.an-texte")) { anNb = 0; var g = an.querySelector(".an-go"); g.disabled = true; g.textContent = "Envoyer à tous"; } }); });
     }
   }
   function rgValeurs() {

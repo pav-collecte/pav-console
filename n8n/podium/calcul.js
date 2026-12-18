@@ -61,6 +61,9 @@ const BAREME = { releve: Number(R['podium.releve']), signal: Number(R['podium.si
 const ACTIF = R['podium.actif'] !== 'non';
 const SEUIL = Number(R['terrain.alerteMailJours']) > 0 ? Number(R['terrain.alerteMailJours']) : (Number(R['podium.seuilRattrapage']) || 7);
 const MOT = '';
+/* Course à l'ouverture de l'appli (console → Jeu & alertes) : jour (une fois par jour), toujours, non. Clé récente,
+   lue directement (la copie du bloc de réglages de ce nœud est plus ancienne). */
+const OUVERTURE = (() => { const v = txt(params['podium.ouverture']) || txt(MODELE_C['podium.ouverture']); return ['jour', 'toujours', 'non'].includes(v) ? v : 'jour'; })();
 const REGLEMENT = rendreReglement(R);
 
 const jourParis = (d) => new Date(d).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
@@ -165,7 +168,7 @@ const m = cl.find(x => x.code === MOI);
 const devant = m ? cl.filter(x => x.score > m.score).pop() : null;
 const publie = (x) => ({ rang: x.rang, pseudo: x.pseudo, score: x.score, moi: x.code === MOI });
 return [{ json: { ecrire: false, reponse: {
-  ok: true, participe: true, actif: ACTIF, mot: MOT, reglement: REGLEMENT, mois, nomMois: nomMois(mois), bareme: BAREME, seuil: SEUIL,
+  ok: true, participe: true, actif: ACTIF, ouverture: OUVERTURE, mot: MOT, reglement: REGLEMENT, mois, nomMois: nomMois(mois), bareme: BAREME, seuil: SEUIL,
   classement: cl.map(publie),
   moi: m ? { rang: m.rang, score: m.score, pseudo: m.pseudo, perso: !!(moi && moi.pseudoPerso), detail: m.detail, sur: cl.length,
     devant: devant ? { pseudo: devant.pseudo, ecart: devant.score - m.score + 1 } : null } : null,
