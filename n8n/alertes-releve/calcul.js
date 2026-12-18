@@ -144,13 +144,19 @@ function mime(a, objet, html, logo) {
   } else m = ['To: ' + a, 'Subject: ' + enTete(objet), 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', L(b64(html))].join('\r\n');
   return Buffer.from(m, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-/* Logos des communes, téléchargés une fois (publiés avec l'appli : <site>/logo.png). */
-const LOGOS = {};
+/* Logos des communes, téléchargés une fois (publiés avec l'appli : <site>/logo.png).
+   Appli de la mairie (portail) : si le site Collecte a un portail.json ({adresse, nom}), le bouton des mails y mène. */
+const LOGOS = {}, PORTAILS = {};
 for (let k = 0; k < communes.length; k++) {
   const c = communes[k]; if (!c || !c.commune || (SEULE && norm(c.commune) !== SEULE)) continue;
   const p = Object.fromEntries(tableau(((lus[k] && lus[k].valueRanges) || [])[0]).map(r => [txt(r[0]), txt(r[1])]));
   const site = (p['adresses.application'] || c.site || '').replace(/\/+$/, ''), f = (p['commune.logo'] || 'logo.png').replace(/^\/+/, '');
   if (!site) continue;
+  try {
+    const pj = await this.helpers.httpRequest({ method: 'GET', url: site + '/portail.json', json: true, timeout: 10000 });
+    const ad = String((pj && pj.adresse) || '').trim();
+    if (/^https:\/\/[^\s"'<>]+$/i.test(ad)) PORTAILS[k] = ad;
+  } catch (e) { /* pas de portail : bouton vers Collecte */ }
   try {
     const rep = await this.helpers.httpRequest({ method: 'GET', url: site + '/' + f, encoding: 'arraybuffer', json: false, timeout: 15000 });
     const buf = Buffer.from(rep);
@@ -171,7 +177,8 @@ communes.forEach((c, k) => {
      (Communes → Modifier → Réglages de la tournée). Absent ou 0 : aucune alerte. */
   const seuil = Number(R['terrain.alerteMailJours'] || 0);
   const nomCommune = params['commune.nom'] || c.nom || c.commune;
-  const appli = params['adresses.application'] || c.site || '';
+  const appliCollecte = params['adresses.application'] || c.site || '';
+  const appli = PORTAILS[k] || appliCollecte;
   const COURSE_JOURS = R['podium.actif'] === 'non' ? 0 : Number(R['course.jours']) || 0;
   if (MODE === 'alertes' && !(seuil > 0) && !(COURSE_JOURS > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées : délai à 0, et mail « la course » coupé (console → Jeu & alertes)' }); return; }
   if (MODE === 'alertes' && !(seuil > 0)) bilan.push({ commune: c.commune, motif: 'alertes du matin non activées (délai à 0) : seul le mail « la course » peut partir' });
@@ -254,14 +261,14 @@ communes.forEach((c, k) => {
     + classement.slice(0, 8).concat(moi && !classement.slice(0, 8).some(x => x.code === moi) ? classement.filter(x => x.code === moi) : [])
       .map(x => `<tr style="${x.code === moi ? 'font-weight:700;background:#FFF4D6' : ''}"><td style="padding:6px 8px;width:42px">${medaille(x.rang)}</td><td style="padding:6px 8px">${esc(x.code === moi ? 'Toi (' + x.pseudo + ')' : x.pseudo)}</td><td style="padding:6px 8px;text-align:right;white-space:nowrap">${fmt(x.score)} pts</td></tr>`).join('')
     + '</table>';
-  const bouton = appli ? `<p style="margin:22px 0"><a href="${esc(appli)}" style="display:inline-block;background:#E8B000;color:#1A1F1C;padding:13px 22px;border-radius:10px;font-weight:700;text-decoration:none">♻️ Ouvrir l'appli Collecte</a></p>` : '';
+  const bouton = appli ? `<p style="margin:22px 0"><a href="${esc(appli)}" style="display:inline-block;background:#E8B000;color:#1A1F1C;padding:13px 22px;border-radius:10px;font-weight:700;text-decoration:none">${PORTAILS[k] ? '📱 Ouvrir l\'appli de la mairie' : '♻️ Ouvrir l\'appli Collecte'}</a></p>` : '';
   const pied = `<p style="color:#6b6b6b;font-size:13px;margin-top:26px">Collecte — ${esc(nomCommune)}. Règlement : ${esc(rendreReglement(R)).replace(/\n/g, ' ')}</p>`;
   const cadre = (corps) => `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;color:#1A1F1C;max-width:560px;margin:auto;padding:8px 4px;line-height:1.45">${corps}</div>`;
   /* Mails modifiables : repères communs, logo de la commune (publié avec son appli) et signature. */
   const deCommune = /^[aeiouyhâéèêîôû]/i.test(nomCommune) ? "d'" + nomCommune : 'de ' + nomCommune;
   const dPrec = new Date(mois + '-01T12:00:00Z'); dPrec.setUTCDate(0);
   const moisPrec = moisParis(dPrec), nomMoisPrec = dPrec.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
-  const logoUrl = appli ? appli.replace(/\/+$/, '') + '/' + (params['commune.logo'] || 'logo.png').replace(/^\/+/, '') : '';
+  const logoUrl = appliCollecte ? appliCollecte.replace(/\/+$/, '') + '/' + (params['commune.logo'] || 'logo.png').replace(/^\/+/, '') : '';
   const VALS = { commune: nomCommune, de_commune: deCommune, mois: nomMois, mois_passe: nomMoisPrec, lien: appli };
   const LOGO = LOGOS[k] && LOGOS[k].b64 ? LOGOS[k] : null;
   const srcLogo = LOGO ? 'cid:logo-commune' : logoUrl;
