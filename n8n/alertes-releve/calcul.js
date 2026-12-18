@@ -36,7 +36,7 @@ const SPEC_COLLECTE = [
   { cle: 'podium.semaine', groupe: 'Jeu podium', lib: 'Bonus du lundi', aide: 'aucun point suivi en retard la semaine passée', defaut: '150', type: 'entier', min: 0, max: 10000, unite: 'pts' },
   { cle: 'podium.ouverture', groupe: 'Jeu podium', lib: 'Montrer la course à l’ouverture de l’appli', aide: '2 secondes, puis elle se range dans l’encart ; un appui la ferme', defaut: 'jour', type: 'choix', choix: [['jour', 'Une fois par jour'], ['toujours', 'À chaque ouverture'], ['non', 'Jamais (encart seul)']] },
   { cle: 'podium.recompense', groupe: 'Jeu podium', lib: 'Récompense du vainqueur du mois', aide: 'facultatif, par exemple « un apéro offert par la mairie » ; annoncée dans le mail du vainqueur', defaut: '', type: 'ligne', max: 200, reperes: [] },
-  { cle: 'course.jours', groupe: 'Jeu podium', lib: 'Mail « la course » aux joueurs, au plus tous les', aide: 'seulement s’il se passe quelque chose : dépassement, écart serré, mi-mois, 3 derniers jours ; 0 = jamais', defaut: '7', type: 'entier', min: 0, max: 31, unite: 'jours' },
+  { cle: 'course.jours', groupe: 'Jeu podium', lib: 'Mail « la course » aux joueurs, au plus tous les', aide: 'seulement s’il se passe quelque chose : dépassement, écart serré, mi-mois, 3 derniers jours ; 0 = jamais (7 conseillé)', defaut: '0', type: 'entier', min: 0, max: 31, unite: 'jours' },
   { cle: 'podium.vainqueur', groupe: 'Jeu podium', lib: 'Mail spécial au vainqueur du mois', aide: 'le 1er à 8 h, à la place du mail des champions, avec la récompense', defaut: 'oui', type: 'ouinon' },
   { cle: 'podium.reglement', groupe: 'Règlement', lib: 'Règlement du jeu', aide: 'repères remplacés par les vrais chiffres : {releve} {rattrapage} {seuil} {signal} {semaine} {alerte} {rappel}', defaut: REGLEMENT_DEFAUT, type: 'texte', max: 3000 },
   { cle: 'mails.alerte.objet', groupe: 'Mails', lib: 'Mail d’alerte — objet', aide: '{objet_auto} = objet calculé (« 🏆 Saint-Martin t’attend — +150 pts à gagner »)', defaut: MAIL_ALERTE_OBJET_DEFAUT, type: 'ligne', max: 200, reperes: ['objet_auto', 'premier_point', 'nb_points', 'gain', 'prenom', 'pseudo', 'commune'] },
@@ -172,7 +172,7 @@ communes.forEach((c, k) => {
   const seuil = Number(R['terrain.alerteMailJours'] || 0);
   const nomCommune = params['commune.nom'] || c.nom || c.commune;
   const appli = params['adresses.application'] || c.site || '';
-  const COURSE_JOURS = R['podium.actif'] === 'non' ? 0 : Number(R['course.jours'] === undefined ? 7 : R['course.jours']) || 0;
+  const COURSE_JOURS = R['podium.actif'] === 'non' ? 0 : Number(R['course.jours']) || 0;
   if (MODE === 'alertes' && !(seuil > 0) && !(COURSE_JOURS > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées : délai à 0, et mail « la course » coupé (console → Jeu & alertes)' }); return; }
   if (MODE === 'alertes' && !(seuil > 0)) bilan.push({ commune: c.commune, motif: 'alertes du matin non activées (délai à 0) : seul le mail « la course » peut partir' });
   if (MODE === 'champions' && R['podium.actif'] === 'non') { bilan.push({ commune: c.commune, motif: 'jeu podium coupé pour cette commune' }); return; }

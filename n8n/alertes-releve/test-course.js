@@ -23,13 +23,13 @@ const run = (dep, params, mem) => new AF('$', '$input', '$getWorkflowStaticData'
 const corps = (raw) => { const m = Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString(); const parts = m.split('\r\n\r\n'); return Buffer.from(parts[parts.length > 2 ? 2 : 1].split('\r\n--')[0].replace(/\r\n/g, ''), 'base64').toString(); };
 (async () => {
   // 18 déc 7 h, alertes coupées (délai 0) : seul le mail « la course » part.
-  let r = await run({ mode: 'alertes', essai: false, maintenant: '2026-12-18T06:00:00Z' });
+  let r = await run({ mode: 'alertes', essai: false, maintenant: '2026-12-18T06:00:00Z' }, [['course.jours', '7']]);
   const b = r[r.length - 1].json;
   console.log('COURSE envoyés:', r.filter(x => !x.json.bilan).map(x => x.json.a + ' | ' + x.json.objet));
   console.log('bilan:', JSON.stringify(b.detail), 'mémoire:', JSON.stringify(b.memoire));
   const m1 = r.find(x => x.json.a === 'l@x.fr'); if (m1) fs.writeFileSync('/tmp/course.html', corps(m1.json.raw));
   // 2e passage le lendemain avec la mémoire : rien
-  r = await run({ mode: 'alertes', essai: false, maintenant: '2026-12-19T06:00:00Z' }, null, b.memoire);
+  r = await run({ mode: 'alertes', essai: false, maintenant: '2026-12-19T06:00:00Z' }, [['course.jours', '7']], b.memoire);
   console.log('lendemain:', r.filter(x => !x.json.bilan).length, JSON.stringify(r[r.length - 1].json.detail));
   // course coupée
   r = await run({ mode: 'alertes', essai: false, maintenant: '2026-12-18T06:00:00Z' }, [['course.jours', '0']]);
