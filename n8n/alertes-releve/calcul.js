@@ -412,11 +412,12 @@ communes.forEach((c, k) => {
       const derriere = classement.filter(x => x.score < moi.score)[0];
       const ancienChef = avant.length ? avant[0] : null;
       const nom = (x) => mascotte(x.pseudo) + ' ' + x.pseudo;
+      const exAequo = classement.filter(x => x.score === haut.score).length;
       let accroche = '', objetAuto = '';
       if (dePasse.length) { const x = dePasse[0]; accroche = `${esc(nom(x))} vient de te doubler ! Tu es maintenant ${medaille(moi.rang)} sur ${joueurs}.`; objetAuto = `${nom(x)} t’a doublé !`; }
       else if (doubles.length) { const x = doubles[doubles.length - 1]; accroche = `Bravo, tu as doublé ${esc(nom(x))} : te voilà ${medaille(moi.rang)}${moi.rang === 1 ? ', en tête de la course' : ''} !`; objetAuto = `${mM} Tu as doublé ${x.pseudo} !`; }
-      else if (ancienChef && haut && haut.code !== ancienChef.code && haut.score > 0) { accroche = `Changement en tête : ${esc(nom(haut))} prend la première place !`; objetAuto = `${nom(haut)} prend la tête de la course`; }
-      else if (jourM >= 15 && (!isFinite(prec) || prec < debutMois + 14 * JOUR)) { accroche = `Mi-course ! ${esc(nom(haut))} mène avec ${fmt(haut.score)} pts, mais rien n’est joué.`; objetAuto = `${mM} Mi-course : rien n’est joué !`; }
+      else if (ancienChef && haut && exAequo === 1 && haut.code !== ancienChef.code && haut.score > 0) { accroche = `Changement en tête : ${esc(nom(haut))} prend la première place !`; objetAuto = `${nom(haut)} prend la tête de la course`; }
+      else if (jourM >= 15 && (!isFinite(prec) || prec < debutMois + 14 * JOUR)) { accroche = exAequo > 1 ? `Mi-course ! ${exAequo} joueurs sont à égalité en tête avec ${fmt(haut.score)} pts : tout reste à jouer.` : `Mi-course ! ${esc(nom(haut))} mène avec ${fmt(haut.score)} pts, mais rien n’est joué.`; objetAuto = `${mM} Mi-course : rien n’est joué !`; }
       else if (restants <= 3 && (!isFinite(prec) || prec < debutMois + (finMois - 4) * JOUR)) { accroche = `Dernière ligne droite : le podium de ${esc(nomMois)} se joue maintenant !`; objetAuto = `${mM} Plus que ${restants + 1} jours pour le podium !`; }
       else if (devant && devant.score - moi.score <= 2 * BAREME.releve) { const e = devant.score - moi.score + 1; accroche = `Plus que ${fmt(e)} pts entre ${esc(nom(devant))} et toi : un ou deux relevés et tu passes devant !`; objetAuto = `${mM} Plus que ${fmt(e)} pts pour doubler ${devant.pseudo}`; }
       else if (moi.score === 0 && jourM >= 7) { accroche = `La course de ${esc(nomMois)} a commencé sans toi : un relevé rapporte +${fmt(BAREME.releve)} pts.`; objetAuto = `${mM} La course a commencé sans toi !`; }
