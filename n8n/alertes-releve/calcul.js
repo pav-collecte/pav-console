@@ -47,6 +47,8 @@ const SPEC_COLLECTE = [
   { cle: 'mails.course.corps', groupe: 'Mails', lib: 'Mail « la course » — texte', aide: 'envoyé de temps en temps aux joueurs quand la course bouge', defaut: MAIL_COURSE_DEFAUT, type: 'html', max: 20000, reperes: ['prenom', 'pseudo', 'mascotte', 'accroche', 'elan', 'course', 'rang', 'score', 'mois', 'date', 'fin_du_mois', 'bouton', 'commune', 'de_commune', 'logo'] },
   { cle: 'mails.vainqueur.objet', groupe: 'Mails', lib: 'Mail du vainqueur — objet', aide: 'le 1er du mois à 8 h, au 1er du classement', defaut: MAIL_VAINQUEUR_OBJET_DEFAUT, type: 'ligne', max: 200, reperes: ['mois_passe', 'prenom', 'pseudo', 'commune'] },
   { cle: 'mails.vainqueur.corps', groupe: 'Mails', lib: 'Mail du vainqueur — texte', aide: '{diplome} = carte « Champion du mois » avec sa mascotte ; {recompense} = la récompense réglée plus haut', defaut: MAIL_VAINQUEUR_DEFAUT, type: 'html', max: 20000, reperes: ['prenom', 'pseudo', 'mascotte', 'mois_passe', 'diplome', 'podium', 'recompense', 'score', 'bouton', 'commune', 'de_commune', 'logo'] },
+  { cle: 'mails.bouton.cible', groupe: 'Mails', lib: 'Bouton des mails — mène à', aide: 'Automatique = l’appli de la mairie si la commune l’a, sinon l’appli Collecte ; jamais de code dans le lien', defaut: 'auto', type: 'choix', choix: [['auto', 'Automatique'], ['portail', 'Appli de la mairie'], ['collecte', 'Appli Collecte']] },
+  { cle: 'mails.bouton.texte', groupe: 'Mails', lib: 'Bouton des mails — texte', aide: 'vide = « 📱 Ouvrir l’appli de la mairie » ou « ♻️ Ouvrir l’appli Collecte » selon la destination', defaut: '', type: 'ligne', max: 60 },
   { cle: 'mails.signature', groupe: 'Mails', lib: 'Signature des mails', aide: 'commune à tous ces mails ; {logo} = logo de la commune', defaut: MAIL_SIGNATURE_DEFAUT, type: 'html', max: 5000, reperes: ['logo', 'commune', 'de_commune'] }
 ];
 /* Valeur en vigueur : commune (non vide) → modèle (non vide) → défaut. */
@@ -178,7 +180,9 @@ communes.forEach((c, k) => {
   const seuil = Number(R['terrain.alerteMailJours'] || 0);
   const nomCommune = params['commune.nom'] || c.nom || c.commune;
   const appliCollecte = params['adresses.application'] || c.site || '';
-  const appli = PORTAILS[k] || appliCollecte;
+  const cibleBouton = R['mails.bouton.cible'] || 'auto';
+  const versPortail = !!PORTAILS[k] && cibleBouton !== 'collecte';
+  const appli = versPortail ? PORTAILS[k] : appliCollecte;
   const COURSE_JOURS = R['podium.actif'] === 'non' ? 0 : Number(R['course.jours']) || 0;
   if (MODE === 'alertes' && !(seuil > 0) && !(COURSE_JOURS > 0)) { bilan.push({ commune: c.commune, motif: 'alertes non activées : délai à 0, et mail « la course » coupé (console → Jeu & alertes)' }); return; }
   if (MODE === 'alertes' && !(seuil > 0)) bilan.push({ commune: c.commune, motif: 'alertes du matin non activées (délai à 0) : seul le mail « la course » peut partir' });
@@ -261,7 +265,7 @@ communes.forEach((c, k) => {
     + classement.slice(0, 8).concat(moi && !classement.slice(0, 8).some(x => x.code === moi) ? classement.filter(x => x.code === moi) : [])
       .map(x => `<tr style="${x.code === moi ? 'font-weight:700;background:#FFF4D6' : ''}"><td style="padding:6px 8px;width:42px">${medaille(x.rang)}</td><td style="padding:6px 8px">${esc(x.code === moi ? 'Toi (' + x.pseudo + ')' : x.pseudo)}</td><td style="padding:6px 8px;text-align:right;white-space:nowrap">${fmt(x.score)} pts</td></tr>`).join('')
     + '</table>';
-  const bouton = appli ? `<p style="margin:22px 0"><a href="${esc(appli)}" style="display:inline-block;background:#E8B000;color:#1A1F1C;padding:13px 22px;border-radius:10px;font-weight:700;text-decoration:none">${PORTAILS[k] ? '📱 Ouvrir l\'appli de la mairie' : '♻️ Ouvrir l\'appli Collecte'}</a></p>` : '';
+  const bouton = appli ? `<p style="margin:22px 0"><a href="${esc(appli)}" style="display:inline-block;background:#E8B000;color:#1A1F1C;padding:13px 22px;border-radius:10px;font-weight:700;text-decoration:none">${esc(R['mails.bouton.texte'] || (versPortail ? '📱 Ouvrir l\'appli de la mairie' : '♻️ Ouvrir l\'appli Collecte'))}</a></p>` : '';
   const pied = `<p style="color:#6b6b6b;font-size:13px;margin-top:26px">Collecte — ${esc(nomCommune)}. Règlement : ${esc(rendreReglement(R)).replace(/\n/g, ' ')}</p>`;
   const cadre = (corps) => `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;color:#1A1F1C;max-width:560px;margin:auto;padding:8px 4px;line-height:1.45">${corps}</div>`;
   /* Mails modifiables : repères communs, logo de la commune (publié avec son appli) et signature. */
