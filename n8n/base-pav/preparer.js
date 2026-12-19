@@ -5,7 +5,8 @@ const txt = v => String(v == null ? '' : v).trim();
 const iso = v => { const s = txt(v); if (!s) return null; const d = new Date(s); return isNaN(d) ? null : d.toISOString(); };
 const num = v => { const s = txt(v).replace(',', '.'); if (!s) return null; const n = Number(s); return isFinite(n) ? n : null; };
 const ent = v => { const n = num(v); return n == null ? null : Math.round(n); };
-const url = v => /^https?:\/\//i.test(txt(v)) ? txt(v).slice(0, 500) : null;
+// Photo : adresse web, ou identifiant de fichier Drive (gardé sous la forme « drive:<id> »).
+const url = v => /^https?:\/\//i.test(txt(v)) ? txt(v).slice(0, 500) : /^[A-Za-z0-9_-]{20,80}$/.test(txt(v)) ? 'drive:' + txt(v) : null;
 const oui = v => /^(oui|true|vrai|1|x)$/i.test(txt(v));
 const objets = rows => { const h = (rows[0] || []).map(x => txt(x).toLowerCase()); return rows.slice(1).map(r => { const o = {}; h.forEach((k, i) => { if (k && !/\s/.test(k)) o[k] = txt(r[i]); }); return o; }); };
 return $input.all().map((it, i) => {
