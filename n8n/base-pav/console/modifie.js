@@ -1,6 +1,7 @@
 // La ligne réellement écrite : plages A:E (code, nom, actif, rôle, agenda), I (salles), J:K (points, e-mail), M:N (podium, vue).
 const lot = (($('Ligne de l agent').first().json.corpsBatch || {}).data) || [];
-const plage = re => (lot.find(d => re.test(d.range || '')) || {}).values;
+// La ligne 1 (en-têtes) est aussi réécrite dans le même lot : on ne garde que les plages de la ligne de l'agent.
+const plage = re => (lot.find(d => re.test(d.range || '') && !/^Releveurs![A-Z]+1(:[A-Z]+1)?$/.test(d.range)) || {}).values;
 const a = plage(/^Releveurs!A\d+:E\d+$/);
 if (!a || !a[0] || !txt(a[0][0])) return [{ json: { copier: false } }];
 const [code, nom, actif, role, agenda] = a[0].map(txt);
