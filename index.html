@@ -1157,7 +1157,7 @@
   /* Base pav (étape 5, 20/12) : après un enregistrement réussi qui touche aux réglages, aux communes ou aux agents,
      la base est remise à jour depuis les classeurs (workflow « PAV — réglages vers la base »). Aucune donnée ni code
      n'est envoyé : seulement le nom de la commune. Sans réponse attendue ; la copie de nuit rattrape un échec. */
-  var REGLAGES_BASE = /^(creer|modifier-commune|adresse|commune-(suspendre|supprimer|restaurer)|collecte-params-ecrire|bareme-ecrire|agent|modifier-agent|supprimer-agent|logo)$/;
+  var REGLAGES_BASE = /^(creer|modifier-commune|adresse|commune-(suspendre|supprimer|restaurer)|collecte-params-ecrire|bareme-ecrire|agent|modifier-agent|supprimer-agent|logo|portail-enregistrer|(agenda|salles)-(deployer|mettre-a-jour|parametres|supprimer)|salles-import-teamup)$/;
   function recopierReglages(commune) {
     try {
       fetch(String(API).replace(/pav-console-api\/?$/, "pav-reglages-base"), { method: "POST", headers: { "Content-Type": "application/json" },
