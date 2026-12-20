@@ -3610,7 +3610,29 @@
         inp.placeholder = her.v; inp.title = "Vide = hérite : " + rgAff(s, her.v) + " (" + her.d + ")";
       }
       inp.dataset.cle = s.cle; inp.style.margin = "0"; inp.style.flex = /^(texte|ligne)$/.test(s.type) ? "1 1 100%" : "0 1 260px";
+      var pmMoins = null, pmPlus = null;
+      if (inp.type === "number") {
+        /* − / + partent de la valeur affichée : la valeur propre, sinon la valeur héritée (et non de zéro quand le champ est vide). */
+        inp.classList.add("rg-num"); inp.style.flex = "0 1 140px";
+        var pas = function (sens) {
+          var base = inp.value !== "" ? Number(inp.value) : Number(her.v);
+          if (!isFinite(base)) base = Number(s.min) || 0;
+          var v = Math.round(base) + sens, mn = s.min !== undefined ? Number(s.min) : -Infinity, mx = s.max !== undefined ? Number(s.max) : Infinity;
+          v = Math.max(mn, Math.min(mx, v));
+          inp.value = String(v); inp.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        inp.addEventListener("keydown", function (e) { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); pas(e.key === "ArrowUp" ? 1 : -1); } });
+        inp.addEventListener("wheel", function () { inp.blur(); }, { passive: true });
+        pmMoins = document.createElement("button"); pmPlus = document.createElement("button");
+        [[pmMoins, "−", -1, "Diminuer"], [pmPlus, "+", 1, "Augmenter"]].forEach(function (x) {
+          x[0].type = "button"; x[0].className = "second"; x[0].textContent = x[1]; x[0].setAttribute("aria-label", x[3]);
+          x[0].style.cssText = "margin:0;width:38px;height:38px;padding:0;font-size:20px;line-height:1";
+          x[0].addEventListener("click", function (e) { e.preventDefault(); pas(x[2]); });
+        });
+      }
+      if (pmMoins) row.appendChild(pmMoins);
       row.appendChild(inp); if (ed) row.appendChild(ed);
+      if (pmPlus) row.appendChild(pmPlus);
       if (s.unite && s.type === "entier") { var u = document.createElement("span"); u.textContent = s.unite; row.appendChild(u); }
       var badge = document.createElement("span"); badge.className = "petit";
       function majBadge() {
@@ -4573,6 +4595,7 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==
 .jg-pm.verrou input[type=range]{pointer-events:none;opacity:.6}
 .jg-pm.verrou{cursor:pointer}
 .jg-pm:not(.verrou) input[type=range]{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+input.rg-num{-moz-appearance:textfield;appearance:textfield;text-align:center}input.rg-num::-webkit-outer-spin-button,input.rg-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 </style>
 <script>/* Jauges (Bac-Score, simulateur) : un défilement du doigt ne doit plus changer une valeur.
    Chaque jauge est verrouillée : − / + règlent pas à pas ; un appui sur la jauge la
