@@ -1157,12 +1157,14 @@
   /* Base pav (étape 5, 20/12) : après un enregistrement réussi qui touche aux réglages, aux communes ou aux agents,
      la base est remise à jour depuis les classeurs (workflow « PAV — réglages vers la base »). Aucune donnée ni code
      n'est envoyé : seulement le nom de la commune. Sans réponse attendue ; la copie de nuit rattrape un échec. */
-  var REGLAGES_BASE = /^(creer|modifier-commune|adresse|commune-(suspendre|supprimer|restaurer)|collecte-params-ecrire|bareme-ecrire|agent|modifier-agent|supprimer-agent|logo|portail-enregistrer|(agenda|salles)-(deployer|mettre-a-jour|parametres|supprimer)|salles-import-teamup)$/;
+  var REGLAGES_BASE = /^(creer|modifier-commune|adresse|commune-(suspendre|supprimer|restaurer)|collecte-params-ecrire|bareme-ecrire|agent|modifier-agent|supprimer-agent|logo|portail-enregistrer|(agenda|salles)-(deployer|mettre-a-jour|parametres|supprimer)|salles-import-teamup|point|modifier-point|supprimer-point|points-importer)$/;
+  /* Points de collecte : la recopie est attendue (environ 1 s) avant de rendre la main, pour que « Publier maintenant » lise la base à jour. */
+  var POINTS_BASE = /^(point|modifier-point|supprimer-point|points-importer)$/;
   function recopierReglages(commune) {
     try {
-      fetch(String(API).replace(/pav-console-api\/?$/, "pav-reglages-base"), { method: "POST", headers: { "Content-Type": "application/json" },
+      return fetch(String(API).replace(/pav-console-api\/?$/, "pav-reglages-base"), { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ commune: String(commune || "") }), keepalive: true }).catch(function () {});
-    } catch (e) {}
+    } catch (e) { return Promise.resolve(); }
   }
 
   function api(action, donnees, adresse) {
@@ -1176,6 +1178,7 @@
           if (!r.ok || !j) throw new Error(r.status >= 500 ? "Échec côté serveur : voir l'exécution dans n8n." : "Réponse inattendue du serveur (" + r.status + ").");
           if (!j.ok) throw new Error(String(j.motif || "Refusé.").replace(/\s*\[line \d+\]/gi, ""));
           if (action === "communes") CODE_COLLECTE = String(j.codeCollecte || "");
+          if (POINTS_BASE.test(action)) return recopierReglages((donnees && donnees.commune) || j.commune || "").then(function () { return j; });
           if (REGLAGES_BASE.test(action)) recopierReglages((donnees && donnees.commune) || j.commune || "");
           return j;
         });
