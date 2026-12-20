@@ -6,4 +6,4 @@ SELECT (donnees - 'lien_photo') || jsonb_build_object(
          'lien_photo', CASE WHEN lien_photo LIKE 'drive:%' THEN 'https://drive.google.com/file/d/' || substr(lien_photo, 7) || '/view' ELSE coalesce(lien_photo, '') END
        ) AS ligne
 FROM pav.releves WHERE commune = lower(btrim($1))
-ORDER BY horodatage NULLS FIRST, uuid_photo, flux;
+ORDER BY horodatage NULLS FIRST, uuid_photo, flux, rang;

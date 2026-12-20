@@ -26,9 +26,11 @@ return $input.all().map((it, i) => {
   });
   const points = objets(brut(1)).filter(p => p.site_code && p.flux).map(p => ({ site_code: p.site_code, flux: p.flux, nom: p.nom || null, lat: num(p.lat), lon: num(p.lon),
     nb_unites: ent(p.nb_unites), actif: p.actif || null, donnees: p }));
-  const vus = new Set();
-  const releves = objets(brut(2)).filter(o => o.uuid_photo && o.flux).filter(o => { const k = o.uuid_photo + '|' + o.flux; if (vus.has(k)) return false; vus.add(k); return true; })
-    .map(o => ({ uuid_photo: o.uuid_photo, flux: o.flux, horodatage: iso(o.horodatage), site_code: o.site_code || null, lien_photo: url(o.lien_photo), donnees: Object.assign({}, o, { lien_photo: undefined }) }));
+  // 20/12 : une photo peut montrer plusieurs conteneurs du même flux (plusieurs lignes) → « rang » 1, 2… dans l'ordre de l'onglet.
+  const rangs = {};
+  const releves = objets(brut(2)).filter(o => o.uuid_photo && o.flux)
+    .map(o => { const k = o.uuid_photo + '|' + o.flux; rangs[k] = (rangs[k] || 0) + 1;
+      return { uuid_photo: o.uuid_photo, flux: o.flux, rang: rangs[k], horodatage: iso(o.horodatage), site_code: o.site_code || null, lien_photo: url(o.lien_photo), donnees: Object.assign({}, o, { lien_photo: undefined }) }; });
   let sig = null, msgs = null;
   if (c.signalements) {
     sig = rows(3).filter(r => txt(r[0])).map(r => ({ id: txt(r[0]), cree_le: iso(r[1]), categorie: txt(r[2]) || null, lat: num(r[3]), lon: num(r[4]),
