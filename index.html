@@ -831,8 +831,24 @@
   /* Mail d'accès mis en forme : icône de l'appli, bouton, étapes, code, signature (réglages communs de la console). */
   function echapH(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
   function iconeModule(mod, com) { var b = mod === "portail" ? portailSite(com) : mod === "agenda" ? (PAV.agendaSite ? PAV.agendaSite(com) : "") : mod === "salles" ? (PAV.sallesSite ? PAV.sallesSite(com) : "") : siteCommune(com); return b ? String(b).replace(/\/+$/, "") + "/icon-192.png" : ""; }
+  /* QR d'accès dans le mail (21/12, sixtine) : même lien que le bouton, dessiné en tableau HTML (cases fusionnées par ligne) pour s'afficher
+     dans tous les logiciels de mail, sans image ni service extérieur. qrm = module qr.js de la commune (encoder). */
+  function qrMailHtml(qrm, texte) {
+    var m = qrm && qrm.encoder ? qrm.encoder(texte) : null; if (!m) return "";
+    var n = m.length, marge = 2, tot = n + 2 * marge, t = Math.max(3, Math.round(180 / tot)), lignes = [];
+    var v = function (y, x) { return y >= 0 && y < n && x >= 0 && x < n ? m[y][x] : 0; };
+    for (var y = -marge; y < n + marge; y++) {
+      var cases = "", x = -marge;
+      while (x < n + marge) { var b = v(y, x), l = 1; while (x + l < n + marge && v(y, x + l) === b) l++;
+        cases += '<td' + (l > 1 ? ' colspan="' + l + '"' : '') + ' style="width:' + (t * l) + 'px;height:' + t + 'px;padding:0;background:' + (b ? '#000000' : '#FFFFFF') + '"></td>'; x += l; }
+      lignes.push("<tr>" + cases + "</tr>");
+    }
+    return '<p style="margin:10px 0 6px">Vous lisez ce mail sur un ordinateur ? Scannez ce QR avec l\'appareil photo de votre téléphone : l\'appli s\'ouvre déjà connectée.</p>'
+      + '<table role="img" aria-label="QR code" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;table-layout:fixed;width:' + (t * tot) + 'px;line-height:0;font-size:0">' + lignes.join("") + '</table>';
+  }
+  var IPHONE_MAIL = '<p style="margin:10px 0 6px;font-size:13px">📱 Sur iPhone : avant d\'ajouter l\'appli à l\'écran d\'accueil, copiez votre code ; l\'appli installée vous le demandera une seule fois (« Coller »).</p>';
   function deNom(n) { return /^[aeiouyhâàéèêëîïôûü]/i.test(n) ? "d'" + n : "de " + n; }
-  function mailPortail(ag, com, sig) {
+  function mailPortail(ag, com, sig, qrm) {
     var m = messageAcces(ag, com, "portail"), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
     var nomP = (PORTAIL[com] && PORTAIL[com].nom) || "Mairie " + deNom(nomC), ico = iconeModule("portail", com), F = "font-family:Arial,Helvetica,sans-serif;";
     var etapes = ["Ouvrez le bouton ci-dessus sur votre téléphone : vous êtes connecté avec votre code.", "Touchez « Installer » en haut de l'appli, puis confirmez : l'icône de la mairie arrive sur l'écran d'accueil.", "Vous pouvez ensuite retirer les anciennes icônes (Collecte, Agenda, Salles)."];
@@ -844,12 +860,13 @@
       + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:#1F3A2E;color:#FFFFFF;padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">🏠 Ouvrir l\'appli de la mairie</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
       + '<p style="margin:0 0 6px">Votre code, si l\'appli vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
+      + qrMailHtml(qrm, m.lien) + IPHONE_MAIL
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
     return { sujet: "Votre accès à l'appli " + nomP, html: h, texte: m.texte + signatureTexte(sig), lien: m.lien };
   }
-  function mailAcces(ag, com, mod, sig) {
-    if (mod === "portail") return mailPortail(ag, com, sig);
+  function mailAcces(ag, com, mod, sig, qrm) {
+    if (mod === "portail") return mailPortail(ag, com, sig, qrm);
     var m = messageAcces(ag, com, mod), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0], nomC = c ? (c.nom || c.commune) : com;
     var sa2 = mod === "salles", ag2 = mod === "agenda" || sa2, ico = iconeModule(mod, com), coul = ag2 ? "#1F3A2E" : "#E8B000", encre = ag2 ? "#FFFFFF" : "#1A1F1C";
     var titre = sa2 ? "Salles " + deNom(nomC) : mod === "agenda" ? "Agenda partagé de l'équipe" : "Collecte — points d'apport volontaire " + deNom(nomC);
@@ -864,6 +881,7 @@
       + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:' + coul + ';color:' + encre + ';padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">' + (sa2 ? "🏛️ Ouvrir l'appli Salles" : ag2 ? "📅 Ouvrir l'agenda" : "♻️ Ouvrir l'appli Collecte") + '</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
       + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 && !sa2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
+      + qrMailHtml(qrm, m.lien) + IPHONE_MAIL
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
     var t = m.texte.replace(/\n\nCe lien est personnel : ne le transfère pas\.$/, "\n\nCe lien est personnel : ne le transfère pas.") + signatureTexte(sig);
@@ -946,8 +964,11 @@
       panneau.style.cssText = "flex-basis:100%;width:100%;padding:10px 0";
       var ligne = b.parentNode; ligne.parentNode.insertBefore(panneau, ligne.nextSibling);
       panneau.innerHTML = '<p class="petit">Préparation du mail…</p>';
-      (window.PAV_SIGNATURE ? window.PAV_SIGNATURE() : Promise.resolve(null)).catch(function () { return null; }).then(function (sig) {
-        var m = mailAcces(ag, com, mod, sig);
+      var siteQr = siteCommune(com);
+      var qrP = siteQr ? (QR_MOD[siteQr] || (QR_MOD[siteQr] = import(siteQr + "/qr.js"))).catch(function () { delete QR_MOD[siteQr]; return null; }) : Promise.resolve(null);
+      Promise.all([(window.PAV_SIGNATURE ? window.PAV_SIGNATURE() : Promise.resolve(null)).catch(function () { return null; }), qrP]).then(function (r2) {
+        var sig = r2[0], qrm = r2[1];
+        var m = mailAcces(ag, com, mod, sig, qrm);
         panneau.innerHTML = '<div class="petit" style="margin:0 0 6px"><b>Mail prêt à envoyer</b> — envoyé d\'ici, il arrive tel quel (icône, bouton, signature), sur téléphone comme sur ordinateur.</div>'
           + '<div class="mail-ed" contenteditable="true" spellcheck="true" title="Cliquez dans le mail pour le corriger" style="border:1px dashed #C9B98F;border-radius:10px;background:#fff;padding:14px;max-height:480px;overflow:auto;outline:none;cursor:text">' + m.html + '</div>'
           + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>'
