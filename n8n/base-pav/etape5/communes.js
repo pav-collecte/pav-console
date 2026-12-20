@@ -19,5 +19,8 @@ const adminPublic = tab(vr[0]).map(r => [txt(r[0]), txt(r[1])]).filter(([k, v]) 
   .map(([k, v]) => [k, PRESENT.test(k) ? '•' : v]);
 const onglets = [['Admin_public', adminPublic], ['Communes', tab(vr[1])], ['Portail_Communes', tab(vr[2])]];
 if (vr.length >= 5) { onglets.push(['Agenda_Communes', tab(vr[3])]); onglets.push(['Salles_Communes', tab(vr[4])]); }
-return [{ json: { communes: JSON.stringify(communes), modele: JSON.stringify(modele), onglets: JSON.stringify(onglets.map(([onglet, lignes]) => ({ onglet, lignes }))),
+// v10 (20/12) : code administrateur de la console, pour que la base en garde l'EMPREINTE (calculée par la requête, jamais stockée en clair).
+const ADMIN_EMPREINTE = ['console.codeAdmin'];
+const admin = tab(vr[0]).map(r => ({ cle: txt(r[0]), code: txt(r[1]) })).filter(p => ADMIN_EMPREINTE.includes(p.cle) && p.code.length >= 8);
+return [{ json: { communes: JSON.stringify(communes), admin: JSON.stringify(admin), modele: JSON.stringify(modele), onglets: JSON.stringify(onglets.map(([onglet, lignes]) => ({ onglet, lignes }))),
   n: { communes: communes.length, modele: modele.length, onglets: onglets.length } } }];
