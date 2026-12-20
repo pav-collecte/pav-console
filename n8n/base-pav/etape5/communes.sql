@@ -1,0 +1,13 @@
+-- Étape 5 (20/12) : communes (onglets Communes + Portail_Communes) et modèle commun (« modele.* » sous « _modele »).
+WITH c AS (SELECT DISTINCT ON (commune) * FROM json_to_recordset($1::json) AS x(commune text, donnees jsonb, portail jsonb)),
+dc AS (DELETE FROM pav.communes t WHERE NOT EXISTS (SELECT 1 FROM c WHERE c.commune = t.commune) RETURNING 1),
+uc AS (INSERT INTO pav.communes (commune, donnees, portail, copie_le) SELECT commune, donnees, portail, now() FROM c
+  ON CONFLICT (commune) DO UPDATE SET donnees = EXCLUDED.donnees, portail = EXCLUDED.portail, copie_le = now() RETURNING 1),
+m AS (SELECT DISTINCT ON (cle) * FROM json_to_recordset($2::json) AS x(cle text, valeur text, description text)),
+dm AS (DELETE FROM pav.parametres t WHERE t.commune = '_modele' AND NOT EXISTS (SELECT 1 FROM m WHERE m.cle = t.cle) RETURNING 1),
+um AS (INSERT INTO pav.parametres (commune, cle, valeur, description, copie_le) SELECT '_modele', cle, valeur, description, now() FROM m
+  ON CONFLICT (commune, cle) DO UPDATE SET valeur = EXCLUDED.valeur, description = EXCLUDED.description, copie_le = now() RETURNING 1)
+INSERT INTO pav.copies (commune, quoi, lignes)
+SELECT '*', 'communes ' || (SELECT count(*) FROM uc) || ', modele ' || (SELECT count(*) FROM um) || ' (retires ' || ((SELECT count(*) FROM dc) + (SELECT count(*) FROM dm)) || ')',
+  (SELECT count(*) FROM uc) + (SELECT count(*) FROM um)
+RETURNING commune, quoi, lignes;
