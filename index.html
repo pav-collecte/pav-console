@@ -1878,7 +1878,15 @@
     $("alertes").value = d.alertes || "";
     if ($("provisoire")) $("provisoire").checked = !!d.provisoire;
     LOGO = d.logo || null;
-    var ap = $("logo-apercu"); if (ap) { if (LOGO) { ap.src = LOGO; ap.style.display = "block"; } else ap.style.display = "none"; }
+    var ap = $("logo-apercu"); if (ap) { if (LOGO && LOGO.indexOf("drive:") !== 0) { ap.src = LOGO; ap.style.display = "block"; } else ap.style.display = "none"; }
+    /* Brouillons en base (20/12) : le logo est un petit fichier Drive (« drive:<id> »), rechargé en image pour l'aperçu et la création. */
+    if (LOGO && LOGO.indexOf("drive:") === 0) {
+      var idLogo = LOGO.slice(6), idBr = b.id;
+      api("logo", { url: idLogo }).then(function (r) {
+        if (BROUILLON_ID !== idBr || LOGO !== "drive:" + idLogo) return;
+        LOGO = r.data; d.logo = r.data; if (ap) { ap.src = r.data; ap.style.display = "block"; }
+      }).catch(function () { if (BROUILLON_ID === idBr && LOGO === "drive:" + idLogo) msg("msg-commune", "Logo du brouillon introuvable sur le Drive : choisissez-le de nouveau.", "ko"); });
+    }
     majBrouillonActif(); dessinerBrouillons();
     var nb = document.querySelector('nav button[data-onglet="commune"]'); if (nb && !nb.classList.contains("actif")) nb.click();
     $("form-commune").scrollIntoView({ behavior: "smooth", block: "start" });
