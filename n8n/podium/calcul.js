@@ -131,12 +131,15 @@ const retardA = (site, t) => { const l = parSite[site] || []; let d = null; for 
 function scores(mois, fin) {
   const s = {}, detail = {}, deja = new Set();
   actifs.forEach(a => { s[a.code] = 0; detail[a.code] = { releves: 0, signaux: 0, rattrapages: 0, semaines: 0 }; });
+  /* Signalement compté si l'un des relevés du jour (même agent, même point) en contient un : ne dépend pas de l'ordre des lignes. */
+  const sigJour = new Set();
+  liste.forEach(o => { if (o.signal && o.t <= fin && moisParis(o.t) === mois) sigJour.add(o.qui + '|' + o.site + '|' + jourParis(o.t)); });
   liste.forEach(o => {
     if (o.t > fin || moisParis(o.t) !== mois || !(o.qui in s)) return;
     const cle = o.qui + '|' + o.site + '|' + jourParis(o.t);
     if (deja.has(cle)) return; deja.add(cle);
     s[o.qui] += BAREME.releve; detail[o.qui].releves++;
-    if (o.signal) { s[o.qui] += BAREME.signal; detail[o.qui].signaux++; }
+    if (sigJour.has(cle)) { s[o.qui] += BAREME.signal; detail[o.qui].signaux++; }
     const avant = retardA(o.site, o.t - 1);
     if (avant !== Infinity && avant >= SEUIL) { s[o.qui] += BAREME.rattrapage; detail[o.qui].rattrapages++; }
   });
