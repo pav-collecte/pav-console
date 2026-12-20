@@ -840,7 +840,7 @@
     for (var y = -marge; y < n + marge; y++) {
       var cases = "", x = -marge;
       while (x < n + marge) { var b = v(y, x), l = 1; while (x + l < n + marge && v(y, x + l) === b) l++;
-        cases += '<td' + (l > 1 ? ' colspan="' + l + '"' : '') + ' style="width:' + (t * l) + 'px;height:' + t + 'px;padding:0;background:' + (b ? '#000000' : '#FFFFFF') + '"></td>'; x += l; }
+        cases += '<td' + (l > 1 ? ' colspan="' + l + '"' : '') + ' style="width:' + (t * l) + 'px;height:' + t + 'px;padding:0;background:' + (b ? '#000000' : '#FFFFFF;background-image:linear-gradient(#FFFFFF,#FFFFFF)') + '"></td>'; x += l; }
       lignes.push("<tr>" + cases + "</tr>");
     }
     return '<p style="margin:10px 0 6px">Vous lisez ce mail sur un ordinateur ? Scannez ce QR avec l\'appareil photo de votre téléphone : l\'appli s\'ouvre déjà connectée.</p>'
