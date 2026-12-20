@@ -18,7 +18,7 @@ return $input.all().map((it, i) => {
   // 0 Releveurs, 1 Referentiel, 2 Observations, puis 3 Signalements, 4 Messages si le module est en service.
   const rel = rows(0).filter(r => txt(r[0]) && !/^code/i.test(txt(r[0])));
   const comptes = rel.map(r => ({ code: txt(r[0]), nom: txt(r[1]).slice(0, 80), actif: !/^non$/i.test(txt(r[2])), role: txt(r[3]) || null, agenda: txt(r[4]) || null,
-    salles: txt(r[8]) || null, email: txt(r[10]).slice(0, 120) || null, pseudo: txt(r[11]).slice(0, 40) || null, podium: oui(r[12]), vue: txt(r[13]) || null, points: txt(r[9]).slice(0, 500) || null }));
+    salles: txt(r[8]) || null, email: txt(r[10]).slice(0, 120) || null, pseudo: txt(r[11]).slice(0, 40) || null, podium: oui(r[12]), vue: txt(r[13]) || null, points: txt(r[9]).slice(0, 500) || null, agenda_id: txt(r[5]).slice(0, 80) || null, groupes: txt(r[6]).slice(0, 500) || null }));
   const refs = rel.filter(r => txt(r[3]).toLowerCase() === 'referent').map(r => {
     let info = {}; try { info = JSON.parse(txt(r[14]) || '{}') || {}; } catch (e) { info = {}; }
     return { code: txt(r[0]), prenom: txt(r[1]).slice(0, 60), actif: oui(r[2]), etat: txt(info.etat) || null, par: txt(info.par) || null,
