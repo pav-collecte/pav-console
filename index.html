@@ -1154,6 +1154,17 @@
   function msg(id, texte, genre) { var m = $(id); m.className = "msg " + (genre || "info"); m.textContent = texte; }
   function cacher(id) { $(id).className = "msg"; $(id).textContent = ""; }
 
+  /* Base pav (étape 5, 20/12) : après un enregistrement réussi qui touche aux réglages, aux communes ou aux agents,
+     la base est remise à jour depuis les classeurs (workflow « PAV — réglages vers la base »). Aucune donnée ni code
+     n'est envoyé : seulement le nom de la commune. Sans réponse attendue ; la copie de nuit rattrape un échec. */
+  var REGLAGES_BASE = /^(creer|modifier-commune|adresse|commune-(suspendre|supprimer|restaurer)|collecte-params-ecrire|bareme-ecrire|agent|modifier-agent|supprimer-agent|logo)$/;
+  function recopierReglages(commune) {
+    try {
+      fetch(String(API).replace(/pav-console-api\/?$/, "pav-reglages-base"), { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commune: String(commune || "") }), keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+
   function api(action, donnees, adresse) {
     var corps = Object.assign({ action: action, codeAdmin: CODE }, donnees || {});
     return fetch(adresse || API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
@@ -1165,6 +1176,7 @@
           if (!r.ok || !j) throw new Error(r.status >= 500 ? "Échec côté serveur : voir l'exécution dans n8n." : "Réponse inattendue du serveur (" + r.status + ").");
           if (!j.ok) throw new Error(String(j.motif || "Refusé.").replace(/\s*\[line \d+\]/gi, ""));
           if (action === "communes") CODE_COLLECTE = String(j.codeCollecte || "");
+          if (REGLAGES_BASE.test(action)) recopierReglages((donnees && donnees.commune) || j.commune || "");
           return j;
         });
       });
