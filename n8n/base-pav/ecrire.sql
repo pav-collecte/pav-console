@@ -7,14 +7,10 @@ r AS (SELECT encode(sha256(convert_to(x.code, 'UTF8')), 'hex') AS code_hash, x.*
 dr AS (DELETE FROM pav.referents t WHERE t.commune = $1 AND NOT EXISTS (SELECT 1 FROM r WHERE r.code_hash = t.code_hash) RETURNING 1),
 ur AS (INSERT INTO pav.referents (commune, code_hash, prenom, actif, etat, par, lat, lon, adresse, jeu, depuis, copie_le)
   SELECT $1, code_hash, prenom, actif, etat, par, lat, lon, adresse, jeu, depuis, now() FROM r
-  ON CONFLICT (commune, code_hash) DO UPDATE SET prenom = EXCLUDED.prenom, actif = EXCLUDED.actif, etat = EXCLUDED.etat, par = EXCLUDED.par, lat = EXCLUDED.lat, lon = EXCLUDED.lon, adresse = EXCLUDED.adresse, jeu = EXCLUDED.jeu, depuis = EXCLUDED.depuis, copie_le = now() RETURNING 1),
-m AS (SELECT * FROM json_to_recordset($4::json) AS x(id text, ref text, date timestamptz, de text, auteur text, texte text, pj_nom text, pj_type text)),
-dm AS (DELETE FROM pav.messages t WHERE t.commune = $1 AND NOT EXISTS (SELECT 1 FROM m WHERE m.id = t.id) RETURNING 1),
-um AS (INSERT INTO pav.messages (commune, id, ref, date, de, auteur, texte, pj_nom, pj_type, copie_le)
-  SELECT $1, id, ref, date, de, auteur, texte, pj_nom, pj_type, now() FROM m
-  ON CONFLICT (commune, id) DO UPDATE SET ref = EXCLUDED.ref, date = EXCLUDED.date, de = EXCLUDED.de, auteur = EXCLUDED.auteur, texte = EXCLUDED.texte, pj_nom = EXCLUDED.pj_nom, pj_type = EXCLUDED.pj_type, copie_le = now() RETURNING 1)
+  ON CONFLICT (commune, code_hash) DO UPDATE SET prenom = EXCLUDED.prenom, actif = EXCLUDED.actif, etat = EXCLUDED.etat, par = EXCLUDED.par, lat = EXCLUDED.lat, lon = EXCLUDED.lon, adresse = EXCLUDED.adresse, jeu = EXCLUDED.jeu, depuis = EXCLUDED.depuis, copie_le = now() RETURNING 1)
+-- 20/12 : les messages ne vivent plus que dans la base (plus aucune copie depuis l'onglet Messages).
 INSERT INTO pav.copies (commune, quoi, lignes)
-SELECT $1, 'signalements ' || (SELECT count(*) FROM us) || ', referents ' || (SELECT count(*) FROM ur) || ', messages ' || (SELECT count(*) FROM um)
-  || ' (retires ' || ((SELECT count(*) FROM dr) + (SELECT count(*) FROM dm)) || ')',
-  (SELECT count(*) FROM us) + (SELECT count(*) FROM ur) + (SELECT count(*) FROM um)
+SELECT $1, 'signalements ' || (SELECT count(*) FROM us) || ', referents ' || (SELECT count(*) FROM ur) 
+  || ' (retires ' || (SELECT count(*) FROM dr) || ')' || CASE WHEN $4::text IS NULL THEN '' ELSE '' END,
+  (SELECT count(*) FROM us) + (SELECT count(*) FROM ur)
 RETURNING commune, quoi, lignes;
