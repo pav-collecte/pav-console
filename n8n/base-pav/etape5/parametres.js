@@ -8,7 +8,9 @@ return $input.all().map((it, i) => {
   const vr = it.json.valueRanges;
   if (it.json.error || !Array.isArray(vr)) return null;
   const rows = ((vr[0] && vr[0].values) || []).filter(r => txt(r[0]) && txt(r[0]).toLowerCase() !== 'cle');
-  const params = rows.map(r => ({ cle: txt(r[0]), valeur: txt(r[1]), description: txt(r[2]) || null })).filter(p => !SECRET.test(p.cle));
+  // v11 : rang = ordre de l'onglet ; masques = lignes écartées (la fiche de la console relit alors Google).
+  const tous = rows.map((r, k) => ({ cle: txt(r[0]), valeur: txt(r[1]), description: txt(r[2]) || null, rang: k + 1 }));
+  const params = tous.filter(p => !SECRET.test(p.cle));
   if (!params.length) return null;
-  return { json: { commune, params: JSON.stringify(params), n: params.length } };
+  return { json: { commune, params: JSON.stringify(params), masques: tous.length - params.length, n: params.length } };
 }).filter(Boolean);
