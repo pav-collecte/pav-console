@@ -1,0 +1,1 @@
+={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.classeur + '/values:batchGet?' + $json.plages + ($json.exact ? '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING' : '') }}
