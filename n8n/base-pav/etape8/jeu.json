@@ -1,0 +1,326 @@
+{
+  "name": "PAV — jeu Collecte (appli de la mairie)",
+  "nodes": [
+    {
+      "name": "API jeu",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "5136f7f0-85fb-5445-ad38-727d9e77736c",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pav-jeu",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "5ae08766-5dc8-537f-aa01-fc5780107b0b",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Base (jeu)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "MO4V8grnuQLmMzWi",
+          "name": "PAV Postgres"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Jeu Collecte dans l'appli de la mairie (21/12) : tout ce qu'il faut, lu dans la base. $1 commune, $2 code saisi.\n-- Le code ne sert qu'à retrouver le compte par son empreinte ; les relevés gardent le code du releveur (copie d'Observations)\n-- mais ne sortent jamais tels quels : seul le calcul du nœud « Jeu » les voit.\nSELECT\n  (SELECT lignes FROM pav.classeur_commun WHERE onglet = 'Communes') AS communes,\n  (SELECT json_build_object('actif', c.actif, 'podium', c.podium, 'pseudo', c.pseudo, 'nom', c.nom, 'role', c.role) FROM pav.comptes c\n     WHERE c.commune = lower(btrim($1)) AND $2 <> '' AND c.code_hash = encode(sha256(convert_to(upper(btrim($2)), 'UTF8')), 'hex') LIMIT 1) AS compte,\n  (SELECT coalesce(json_agg(json_build_object('s', upper(coalesce(r.site_code, '')), 't', r.horodatage, 'q', upper(btrim(coalesce(r.donnees->>'releveur_code', ''))),\n      'n', lower(btrim(coalesce(r.donnees->>'releveur', ''))),\n      'sig', EXISTS (SELECT 1 FROM jsonb_each_text(r.donnees) e WHERE e.key ~ '(plein|depot)' AND e.key NOT LIKE '%agent%' AND lower(btrim(e.value)) IN ('oui', 'true', 'vrai', '1', 'x')))\n      ORDER BY r.horodatage), '[]'::json)\n   FROM pav.releves r WHERE r.commune = lower(btrim($1)) AND r.horodatage IS NOT NULL AND r.horodatage > now() - interval '400 days') AS releves,\n  (SELECT lignes FROM pav.onglets_commune WHERE commune = lower(btrim($1)) AND onglet = 'Referentiel') AS ref;\n",
+        "options": {
+          "queryReplacement": "={{ [String(($json.body || {}).commune || ''), String(($json.body || {}).code || '')] }}"
+        }
+      },
+      "id": "ec7fb6ee-0154-5e90-8eaa-a4b80ed3b426",
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "name": "Demande (jeu)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Jeu Collecte (21/12) : vérifie la demande avant d'interroger le classement de l'appli Collecte (workflow « validation terrain »).\n// Seul un code connu de la base, actif et inscrit au jeu (case « Jeu podium ») est transmis : un code faux ne part jamais\n// (il ne doit pas compter dans l'anti-essais de Collecte ni geler le code administrateur commun).\nconst txt = v => String(v == null ? '' : v).trim();\nconst norm = v => txt(v).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\nconst b = ($('API jeu').first().json || {}).body || {};\nconst B = $('Base (jeu)').first().json || {};\nconst parse = v => { if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } } return v; };\nconst lignes = parse(B.communes) || [];\nconst h = (lignes[0] || []).map(x => txt(x).toLowerCase());\nconst col = k => h.indexOf(k);\nconst c = lignes.slice(1).find(r => norm(r[col('commune')]) === norm(b.commune));\nconst code = txt(b.code).toUpperCase();\nconst fin = (statut, reponse) => [{ json: { appeler: false, statut, reponse } }];\nif (!c || txt(c[col('etat')])) return fin(404, { ok: false, message: 'Commune inconnue.' });\nif (!/^[A-Z0-9-]{3,40}$/.test(code)) return fin(400, { ok: false, message: 'Code manquant.' });\nconst compte = parse(B.compte);\nif (!compte || compte.actif === false) return fin(200, { ok: true, participe: false, raison: 'compte' });\nif (compte.podium !== true) return fin(200, { ok: true, participe: false, raison: 'jeu' });\nconst site = txt(c[col('site')]).toLowerCase(), m = site.match(/^(https?:\\/\\/[^\\/?#]+)/);\nif (!m) return fin(200, { ok: false, message: 'Jeu indisponible pour cette commune (site Collecte non réglé).' });\nreturn [{ json: { appeler: true, origine: m[1], corps: { code, commune: txt(c[col('nom')]) || txt(c[col('commune')]), action: 'podium' } } }];\n"
+      },
+      "onError": "continueErrorOutput",
+      "id": "774c5377-6171-5010-b0fe-9a60a6b7576b",
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "name": "Appeler ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a357ffc4-651e-5f07-a2c2-74e7eff1b5ca",
+              "leftValue": "={{ $json.appeler === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f92ff906-a9fa-5857-84e1-20ff7f69baf5",
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "name": "Classement Collecte",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-terrain",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Origin",
+              "value": "={{ $json.origine }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corps) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "5a5283c5-af46-546b-8bfe-a994a862256c",
+      "position": [
+        880,
+        -80
+      ]
+    },
+    {
+      "name": "Jeu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Jeu Collecte (21/12) : classement renvoyé par l'appli Collecte (même calcul que le podium de la tournée), complété par\n// « mes derniers points » et les tendances, calculés ici sur les relevés de la base avec le même barème :\n// un relevé = une fois par point et par jour ; + signalement (plein ou dépôt signalé) ; + rattrapage (point pas relevé depuis\n// « seuil » jours). Le bonus de la semaine (tous ses points suivis à jour) n'apparaît que dans le total du classement.\nconst txt = v => String(v == null ? '' : v).trim();\nconst r = $input.first().json || {};\nconst P = (r.body && typeof r.body === 'object') ? r.body : r;\nif (!(r.statusCode >= 200 && r.statusCode < 300) || !P || P.ok !== true) return [{ json: { statut: 200, reponse: { ok: false, message: 'Classement indisponible pour le moment. Réessayez dans un instant.' } } }];\nif (!P.participe) return [{ json: { statut: 200, reponse: { ok: true, participe: false, raison: 'jeu' } } }];\nconst B = $('Base (jeu)').first().json || {};\nconst parse = v => { if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } } return v; };\nconst D = $('Demande (jeu)').first().json, MOI = D.corps.code, compte = parse(B.compte) || {};\nconst nomMoi = txt(compte.nom).toLowerCase();\nconst JOUR = 864e5, bar = P.bareme || {}, SEUIL = Number(P.seuil) || 7;\nconst jourParis = t => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));\nconst ref = parse(B.ref) || [], noms = {};\nref.slice(1).forEach(l => { const c = txt((l || [])[0]).toUpperCase(); if (c && !noms[c]) noms[c] = txt(l[1]); });\nconst liste = (parse(B.releves) || []).map(o => ({ s: o.s, t: Date.parse(o.t), q: o.q, n: o.n, sig: !!o.sig })).filter(o => o.s && isFinite(o.t) && o.t <= Date.now()).sort((a, b) => a.t - b.t);\nconst parSite = {}; liste.forEach(o => { (parSite[o.s] = parSite[o.s] || []).push(o.t); });\nconst retard = (site, t) => { let d = null; for (const x of parSite[site] || []) { if (x <= t) d = x; else break; } return d === null ? Infinity : Math.floor((t - d) / JOUR); };\nconst estMoi = o => o.q === MOI || (!o.q && nomMoi && o.n === nomMoi);\nconst deja = new Set(), gains = [];\nliste.forEach(o => {\n  if (!estMoi(o)) return;\n  const cle = o.s + '|' + jourParis(o.t); if (deja.has(cle)) return; deja.add(cle);\n  let pts = Number(bar.releve) || 0; const quoi = ['relevé'];\n  if (o.sig && bar.signal) { pts += Number(bar.signal); quoi.push('signalement'); }\n  const av = retard(o.s, o.t - 1); if (av !== Infinity && av >= SEUIL && bar.rattrapage) { pts += Number(bar.rattrapage); quoi.push('rattrapage'); }\n  gains.push({ t: new Date(o.t).toISOString(), code: o.s, nom: noms[o.s] || o.s, pts, quoi });\n});\nconst derniers = gains.slice(-10).reverse();\n// Mes points par semaine (lundi), 6 dernières semaines ; relevés de la commune et les miens par jour, 14 derniers jours.\nconst lundi = t => { const d = new Date(jourParis(t) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };\nconst semaines = []; { const l0 = lundi(Date.now()); for (let i = 5; i >= 0; i--) { const d = new Date(l0 + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7 * i); semaines.push({ debut: d.toISOString().slice(0, 10), pts: 0, releves: 0 }); } }\ngains.forEach(g => { const s = semaines.find(x => x.debut === lundi(Date.parse(g.t))); if (s) { s.pts += g.pts; s.releves++; } });\nconst jours = []; for (let i = 13; i >= 0; i--) jours.push({ jour: jourParis(Date.now() - i * JOUR), commune: 0, moi: 0 });\nconst vus = new Set();\nliste.forEach(o => { const j = jours.find(x => x.jour === jourParis(o.t)); if (!j) return; const k = (o.q || o.n) + '|' + o.s + '|' + j.jour; if (vus.has(k)) return; vus.add(k); j.commune++; if (estMoi(o)) j.moi++; });\n// Points en retard (à rattraper) : relevé le plus ancien parmi les points actifs, pour donner envie d'y aller.\nconst actifs = new Set(); ref.slice(1).forEach(l => { const c = txt((l || [])[0]).toUpperCase(), a = txt((l || [])[6]).toLowerCase(); if (c && (!a || ['oui', 'true', '1'].includes(a))) actifs.add(c); });\nconst aRattraper = [...actifs].map(c => ({ code: c, nom: noms[c] || c, jours: retard(c, Date.now()) })).filter(x => x.jours >= SEUIL).sort((a, b) => b.jours - a.jours).slice(0, 5)\n  .map(x => ({ code: x.code, nom: x.nom, jours: x.jours === Infinity ? null : x.jours }));\nreturn [{ json: { statut: 200, reponse: Object.assign({}, P, { derniers, semaines, jours, aRattraper }) } }];\n"
+      },
+      "onError": "continueErrorOutput",
+      "id": "68c54101-e288-5879-9f7c-8f35d477eae7",
+      "position": [
+        1100,
+        -80
+      ]
+    },
+    {
+      "name": "Réponse directe (jeu)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Pas d'appel à Collecte (commune inconnue, code non inscrit au jeu…) : réponse préparée par « Demande (jeu) ».\nconst d = $('Demande (jeu)').first().json;\nreturn [{ json: { statut: d.statut, reponse: d.reponse } }];\n"
+      },
+      "id": "1ead44bb-a819-51b0-82b4-86381ef5b923",
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "name": "Formater l'erreur (jeu)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Erreur inattendue : message court, sans détail technique.\nreturn [{ json: { statut: 200, reponse: { ok: false, message: 'Jeu indisponible pour le moment. Réessayez dans un instant.' } } }];\n"
+      },
+      "id": "d134db05-3c9d-567f-ae32-3dcb76f45962",
+      "position": [
+        1100,
+        220
+      ]
+    },
+    {
+      "name": "Répondre (jeu)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.reponse !== undefined ? $json.reponse : $json) }}",
+        "options": {
+          "responseCode": "={{ $json.statut || 200 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a01617be-3883-57c9-965b-d6d4851a490d",
+      "position": [
+        1320,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "API jeu": {
+      "main": [
+        [
+          {
+            "node": "Base (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Base (jeu)": {
+      "main": [
+        [
+          {
+            "node": "Demande (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demande (jeu)": {
+      "main": [
+        [
+          {
+            "node": "Appeler ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formater l'erreur (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Appeler ?": {
+      "main": [
+        [
+          {
+            "node": "Classement Collecte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Réponse directe (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classement Collecte": {
+      "main": [
+        [
+          {
+            "node": "Jeu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jeu": {
+      "main": [
+        [
+          {
+            "node": "Répondre (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formater l'erreur (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Réponse directe (jeu)": {
+      "main": [
+        [
+          {
+            "node": "Répondre (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formater l'erreur (jeu)": {
+      "main": [
+        [
+          {
+            "node": "Répondre (jeu)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "active": false
+}
