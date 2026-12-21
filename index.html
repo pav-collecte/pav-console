@@ -1178,6 +1178,10 @@
   /* Base pav (étape 5, 20/12) : après un enregistrement réussi qui touche aux réglages, aux communes ou aux agents,
      la base est remise à jour depuis les classeurs (workflow « PAV — réglages vers la base »). Aucune donnée ni code
      n'est envoyé : seulement le nom de la commune. Sans réponse attendue ; la copie de nuit rattrape un échec. */
+  /* Refus d'une action sur un point (21/12) : écrit aussi sous le point concerné, le message du haut n'étant pas visible
+     quand on a fait défiler la liste (« j'ai appuyé sur Supprimer, rien ne s'est passé »). */
+  function errLigne(t, texte) { var e = t.querySelector(".err-ligne"); if (!e) { e = document.createElement("small"); e.className = "err-ligne"; e.setAttribute("role", "alert");
+    e.style.cssText = "display:block;margin-top:6px;padding:6px 8px;border-radius:8px;background:#FDECEA;color:var(--ko);font-size:12.5px;line-height:1.35"; t.appendChild(e); } e.textContent = "⚠️ " + texte; e.scrollIntoView({ block: "nearest" }); }
   var REGLAGES_BASE = /^(creer|modifier-commune|adresse|commune-(suspendre|supprimer|restaurer)|collecte-params-ecrire|bareme-ecrire|agent|modifier-agent|supprimer-agent|portail-enregistrer|(agenda|salles)-(deployer|mettre-a-jour|parametres|supprimer)|salles-import-teamup|point|modifier-point|supprimer-point|points-importer)$/;
   /* Points de collecte et communes : la recopie est attendue (environ 1 s) avant de rendre la main, pour que « Publier maintenant »
      et la console elle-même (code et liste des communes lus dans la base depuis le 20/12) lisent la base à jour. */
@@ -2414,7 +2418,7 @@
           api("supprimer-point", { commune: com, code: pt.code }).then(function () {
             if (EDIT_POINT && EDIT_POINT.code === pt.code) modeNouveau();
             msg(mid, "Point " + pt.code + " supprimé.", "ok"); relister();
-          }).catch(function (er) { msg(mid, er.message, "ko"); x.disabled = false; });
+          }).catch(function (er) { msg(mid, er.message, "ko"); errLigne(t, er.message); x.disabled = false; });
         });
         /* Remettre « à vérifier » un point en service : il sort de la tournée et de la météo
            jusqu'à ce qu'un administrateur terrain le revalide sur place (appli de tournée).
@@ -2438,7 +2442,7 @@
             }, function () {
               msg(mid, "Point " + pt.code + " remis « à vérifier ». L'appli suivra à la prochaine publication (15 min au plus).", "ok");
             });
-          }).catch(function (er) { msg(mid, er.message, "ko"); dv.disabled = false; });
+          }).catch(function (er) { msg(mid, er.message, "ko"); errLigne(t, er.message); dv.disabled = false; });
         });
         /* Retirer de la tournée (actif = non) / réactiver : le point garde son code et son historique. */
         var inactif = pt.actif && pt.actif !== "oui" && pt.actif !== "a_verifier";
@@ -2452,7 +2456,7 @@
           rt.disabled = true;
           api("supprimer-point", { commune: com, code: pt.code, mode: inactif ? "reactiver" : "retirer" }).then(function () {
             msg(mid, "Point " + pt.code + (inactif ? " réactivé." : " retiré de la tournée.") + " L'appli et la météo suivent à la prochaine publication (15 min).", "ok"); relister();
-          }).catch(function (er) { msg(mid, er.message, "ko"); rt.disabled = false; });
+          }).catch(function (er) { msg(mid, er.message, "ko"); errLigne(t, er.message); rt.disabled = false; });
         });
         var m = document.createElement("button"); m.type = "button"; m.className = "second"; m.textContent = "Modifier";
         m.style.cssText = "padding:6px 10px;font-size:13px";
