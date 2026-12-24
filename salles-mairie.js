@@ -10,7 +10,20 @@
   var nav = document.querySelector("nav"), main = document.querySelector("main");
   if (!nav || !main) return;
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var SA = null, SA_CHARGE = null, OUVERT = {}, RESULTAT = {}, EN_COURS = {};
+  var SA = null, SA_CHARGE = null, OUVERT = {}, RESULTAT = {}, EN_COURS = {}, URG = {}, URG_CONF = {};
+  /* 🚨 Mode urgence des salles (24/12) : appelé directement sur l'API de l'appli Salles avec le code administrateur commun,
+     sans passer par l'appli (utile si elle est cassée). État lu à l'ouverture de l'onglet. */
+  var URL_SALLES = "https://n8n.srv1040760.hstgr.cloud/webhook/pav-salles";
+  function appliSalles(com, action, d) {
+    return fetch(URL_SALLES, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action, code: PAV.codeCollecte(), commune: com }, d || {})) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.motif) || "Refusé."); return j; });
+  }
+  function lireUrgences() {
+    if (!SA || !PAV.codeCollecte || !PAV.codeCollecte()) return;
+    (SA.communes || []).filter(function (a) { return a.depot; }).forEach(function (a) {
+      appliSalles(a.commune, "secours-liste").then(function (j) { if (URG[a.commune] !== !!j.urgence) { URG[a.commune] = !!j.urgence; dessiner(); } }).catch(function () {});
+    });
+  }
   /* Blocs explicatifs des réglages */
   (function () { var st = document.createElement("style"); st.textContent = ".sal-aide{background:#EEF4FB;border-left:4px solid #2F6DB5;border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13.5px;line-height:1.45}.sal-aide b{font-weight:700}#sal-regl textarea{width:100%;box-sizing:border-box}.sal-ed{border:1px solid var(--trait);border-radius:10px;padding:10px;margin:6px 0 10px}.sal-art{border-top:1px dashed var(--trait);padding:8px 0}.sal-ed input[type=text]{width:100%;box-sizing:border-box}.sal-logo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}"; document.head.appendChild(st); })();
 
@@ -54,7 +67,7 @@
       if (x.dataset.onglet !== "salles") return;
       Array.prototype.forEach.call(nav.querySelectorAll("button"), function (y) { y.classList.toggle("actif", y === x); });
       Array.prototype.forEach.call(document.querySelectorAll("main > section"), function (s) { s.classList.toggle("actif", s.id === "salles"); });
-      charger(false).then(dessiner);
+      charger(false).then(function () { dessiner(); lireUrgences(); });
     });
   });
 
@@ -187,6 +200,7 @@
         + '<div class="agm-bt">'
         + (dep ? '<a href="' + esc(lienAdmin(a)) + '" target="_blank" rel="noopener">🏛️ Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>'
           + (SA.derniere && a.version !== SA.derniere ? '<button class="second" type="button" data-sal="maj" title="Installe la dernière version du moteur Salles sur le site de cette commune (données inchangées)">Mettre à jour</button>' : '')
+          + (PAV.codeCollecte && PAV.codeCollecte() ? '<button class="second" type="button" data-sal="urg" title="Mode urgence (piratage) : l’appli Salles de la commune passe en lecture seule, demandes en ligne suspendues. Indépendant de l’appli." style="' + (URG[c.commune] === true ? 'background:#b00020;color:#fff' : 'color:#b00020') + '">' + (URG[c.commune] === true ? (URG_CONF[c.commune] ? "Confirmer : lever l'urgence" : "🚨 Urgence ACTIVE · lever") : URG_CONF[c.commune] ? "Confirmer : lecture seule" : "🚨 Mode urgence") + '</button>' : '')
           + '<button class="second" type="button" data-sal="tu" title="Reprend les réservations d\'un calendrier Teamup (relançable : met à jour sans doublon)">' + (TU[c.commune] ? "Fermer la reprise Teamup" : "📥 Reprise data Teamup") + '</button>'
           + '<button class="second" type="button" data-sal="retirer" style="color:var(--ko)" title="Met l\'appli Salles de la commune hors service : le site est coupé, plus de mises à jour, les codes sont refusés. Rien n\'est effacé ; « Mettre en service » la remet en route avec ses salles et réservations.">Retirer</button>'
           : '<button class="second" type="button" data-sal="dep" title="Ouvre le formulaire de mise en service de l’appli Salles pour cette commune"' + (SA.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] ? "Fermer" : "Mettre en service") + '</button>')
@@ -489,6 +503,13 @@
     var bt = e.target.closest("[data-sal]"); if (!bt) return;
     var act = bt.dataset.sal, ligne = bt.closest("[data-com]"), com = ligne ? ligne.dataset.com : "";
     if (act === "dep") { OUVERT[com] = !OUVERT[com]; dessiner(); return; }
+    if (act === "urg") {
+      if (!URG_CONF[com]) { URG_CONF[com] = true; dessiner(); setTimeout(function () { if (URG_CONF[com]) { delete URG_CONF[com]; dessiner(); } }, 6000); return; }
+      delete URG_CONF[com]; var on = URG[com] !== true; bt.disabled = true;
+      appliSalles(com, "urgence", { actif: on }).then(function () { URG[com] = on; dire(on ? "🚨 Mode urgence activé pour " + com + " : appli Salles en lecture seule, demandes en ligne suspendues." : "✅ Mode urgence levé pour " + com + ".", "ok"); dessiner(); })
+        .catch(function (e) { dire("Mode urgence : " + e.message, "ko"); dessiner(); });
+      return;
+    }
     if (act === "fermer-res") { delete RESULTAT[com]; dessiner(); return; }
     if (act === "tu") { if (TU[com]) delete TU[com]; else TU[com] = {}; dessiner(); return; }
     if (act === "tu-apercu") { lancerTeamup(com, ligne, false); return; }
