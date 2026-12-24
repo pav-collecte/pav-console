@@ -14,6 +14,18 @@
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
   /* État : null = pas encore chargé ; { indisponible: motif } si n8n ne gère pas l'agenda. */
+  var URG = {}, URG_CONF = {};
+  /* 🚨 Mode urgence de l'agenda (24/12) : appel direct de l'API de l'agenda avec le code administrateur commun, sans passer par l'appli. */
+  function appliAgenda(com, action, d) {
+    return fetch("https://n8n.srv1040760.hstgr.cloud/webhook/pav-agenda", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action, code: PAV.codeCollecte(), commune: com }, d || {})) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.motif) || "Refusé."); return j; });
+  }
+  function lireUrgences() {
+    if (!AG || !PAV.codeCollecte || !PAV.codeCollecte()) return;
+    (AG.communes || []).filter(function (a) { return a.depot && a.actif !== "non"; }).forEach(function (a) {
+      appliAgenda(a.commune, "secours-liste").then(function (j) { if (URG[a.commune] !== !!j.urgence) { URG[a.commune] = !!j.urgence; dessiner(); } }).catch(function () {});
+    });
+  }
   var AG = null, AG_CHARGE = null, OUVERT = {}, REGL = "*"; // REGL : « * » = réglages communs, sinon une commune
 
   /* Réglages : mêmes clés dans Agenda_Defauts (commun) et Agenda_Parametres (commune). */
@@ -68,7 +80,7 @@
       if (x.dataset.onglet !== "agmairie") return;
       Array.prototype.forEach.call(nav.querySelectorAll("button"), function (y) { y.classList.toggle("actif", y === x); });
       Array.prototype.forEach.call(document.querySelectorAll("main > section"), function (s) { s.classList.toggle("actif", s.id === "agmairie"); });
-      charger(false).then(dessiner);
+      charger(false).then(function () { dessiner(); lireUrgences(); });
     });
   });
 
@@ -145,6 +157,7 @@
         + '<div class="agm-bt">'
         + (dep ? (lien ? '<a href="' + esc(lien) + '" target="_blank" rel="noopener" title="Ouvre l\'agenda de la commune, connecté avec le code administrateur commun">📅 Ouvrir' + (PAV.codeCollecte && PAV.codeCollecte() ? " 🔑" : "") + '</a>' : '')
           + (AG.derniere && a.version !== AG.derniere ? '<button class="second" type="button" data-agm="maj">Mettre à jour</button>' : '')
+          + (PAV.codeCollecte && PAV.codeCollecte() ? '<button class="second" type="button" data-agm="urg" title="Mode urgence (piratage) : l’agenda de la commune passe en lecture seule. Indépendant de l’appli." style="' + (URG[c.commune] === true ? 'background:#b00020;color:#fff' : 'color:#b00020') + '">' + (URG[c.commune] === true ? (URG_CONF[c.commune] ? "Confirmer : lever l'urgence" : "🚨 Urgence ACTIVE · lever") : URG_CONF[c.commune] ? "Confirmer : lecture seule" : "🚨 Mode urgence") + '</button>' : '')
           + '<button class="second" type="button" data-agm="regl">Réglages</button>'
           + '<button class="second" type="button" data-agm="retirer" style="color:var(--ko)" title="Coupe le site de l\'agenda ; les événements restent dans le classeur">Retirer</button>'
           : '<button class="second" type="button" data-agm="dep"' + (AG.indisponible ? " disabled" : "") + '>' + (OUVERT[c.commune] === "dep" ? "Fermer" : "Déployer l'agenda") + '</button>')
@@ -377,6 +390,15 @@
   $("agm-liste").addEventListener("click", function (e) {
     var bt = e.target.closest("[data-agm]"); if (!bt) return;
     var act = bt.dataset.agm;
+    if (act === "urg") {
+      var comU = (bt.closest("[data-com]") || {}).dataset ? bt.closest("[data-com]").dataset.com : "";
+      if (!comU) return;
+      if (!URG_CONF[comU]) { URG_CONF[comU] = true; dessiner(); setTimeout(function () { if (URG_CONF[comU]) { delete URG_CONF[comU]; dessiner(); } }, 6000); return; }
+      delete URG_CONF[comU]; var on = URG[comU] !== true; bt.disabled = true;
+      appliAgenda(comU, "urgence", { actif: on }).then(function () { URG[comU] = on; dire(on ? "🚨 Mode urgence activé pour " + comU + " : agenda en lecture seule." : "✅ Mode urgence levé pour " + comU + ".", "ok"); dessiner(); })
+        .catch(function (er) { dire("Mode urgence : " + er.message, "ko"); dessiner(); });
+      return;
+    }
     if (act === "maj-tout") {
       bt.disabled = true; dire("Mise à jour des communes en retard…");
       api("agenda-mettre-a-jour", { commune: "*", version: AG.derniere }).then(function (r) {
