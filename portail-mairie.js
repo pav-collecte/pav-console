@@ -61,6 +61,40 @@
       + '<label class="petit">Nom affiché (vide = « ' + esc(m[1]) + ' »)</label><input type="text" maxlength="40" data-tu-titre="' + id + '" placeholder="' + esc(m[1]) + '" value="' + esc(o.titre || "") + '">'
       + '<label class="petit">Icône</label><select data-tu-icone="' + id + '">' + ICONES.map(function (x) { return '<option value="' + x[0] + '"' + ((o.icone || "") === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select></details>";
   }
+  /* Page de secours du site (31/12, demande de LAURENT) : si le site est en panne, l'appli ouvre cette page à sa place.
+     Gardée avec la tuile « site » (tuiles.site.secours). Le bloc ne s'affiche que si le serveur sait l'enregistrer (page_secours). */
+  function blocSecours(r) {
+    var s = (r && r.tuiles && r.tuiles.site && r.tuiles.site.secours) || {}, m = s.mode || "auto";
+    return '<div class="po-bloc" data-bloc="site-secours"><p class="petit" style="margin:0 0 6px"><b>Page de secours</b> : si le site de la mairie est en panne, l\'appli ouvre cette page à sa place (tuile, actualités, alertes, événements), puis revient toute seule au site.</p>'
+      + '<label class="petit">Adresse de la page de secours (vide = le dossier « secours » de l\'appli s\'il existe, sinon rien ne change)</label><input type="url" data-se-url placeholder="https://…" value="' + esc(s.url || "") + '">'
+      + '<label class="petit">Bascule</label><select data-se-mode>' + [["auto", "Automatique : quand le site ne répond plus"], ["maintenant", "Maintenant : même si le site répond (site piraté, travaux)"], ["jamais", "Jamais"]].map(function (x) {
+        return '<option value="' + x[0] + '"' + (m === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + '</select>'
+      + '<button type="button" class="second" data-se-tester data-wp="' + (!s.mode ? "" : s.wordpress === false ? "non" : "oui") + '">Tester</button><div data-se-resultat class="petit"></div></div>';
+  }
+  /* Tester : depuis ce navigateur, sans passer par n8n. L'adresse du site est celle de l'appli de la commune (config.json). */
+  function brancherSecours(d, c, pj) {
+    var bt = d.querySelector("[data-se-tester]"); if (!bt) return;
+    var ch = d.querySelector("[data-se-url]"), res = d.querySelector("[data-se-resultat]"), app = String((pj && pj.adresse) || "").replace(/\/?$/, "/");
+    var lire = function (u, o) { var k = new AbortController(), t = setTimeout(function () { k.abort(); }, 10000); return fetch(u, Object.assign({ cache: "no-store", signal: k.signal }, o || {})).then(function (x) { clearTimeout(t); return x; }, function () { clearTimeout(t); return null; }); };
+    bt.onclick = function () {
+      var u = ch.value.trim(); if (u && !/^https:\/\//.test(u)) { res.textContent = "L'adresse doit commencer par https://"; return; }
+      var p = u || app + "secours/", l = []; bt.disabled = true; res.textContent = "Vérification…";
+      lire(p).then(function (x) { return x || lire(p, { mode: "no-cors" }); }).then(function (x) {
+        l.push(x && (x.ok || x.type === "opaque") ? '<span class="po-ok">Page de secours trouvée</span> : ' + esc(p) : "Page de secours introuvable : " + esc(p));
+        return lire(app + "config.json").then(function (y) { return y && y.ok ? y.json() : null; });
+      }).then(function (cf) {
+        var s = cf && cf.habitants && cf.habitants.site; if (!s) { l.push("L'appli de cette commune n'a pas d'adresse de site : la bascule ne sert à rien pour le moment."); return; }
+        return lire(new URL("wp-json/?_fields=name", s).href).then(function (y) {
+          if (y && y.ok) { bt.dataset.wp = "oui"; l.push('<span class="po-ok">Site WordPress</span> (' + esc(s) + ") : une page d'erreur et un arrêt complet seront vus."); return; }
+          return lire(s, { mode: "no-cors" }).then(function (z) {
+            if (z && bt.dataset.wp === "oui" && !confirm("Ce site était reconnu comme un site WordPress, et il ne répond plus comme tel.\n\nS'il est en panne en ce moment, touchez Annuler : rien ne change.\nS'il a été remplacé par un autre type de site, touchez OK.")) l.push("Site WordPress en erreur (" + esc(s) + ") : le réglage est gardé.");
+            else if (z) { bt.dataset.wp = "non"; l.push("Site d'un autre type, ou WordPress en erreur (" + esc(s) + ") : seul un arrêt complet du site sera vu. Refaites « Tester » quand le site marche."); }
+            else l.push("Le site ne répond pas en ce moment (" + esc(s) + ") : refaites « Tester » quand il marche.");
+          });
+        });
+      }).then(function () { res.innerHTML = l.join("<br>"); }, function () { res.textContent = "Vérification impossible pour le moment."; }).then(function () { bt.disabled = false; });
+    };
+  }
   var RESEAUX = [["facebook", "Facebook"], ["instagram", "Instagram"], ["panneaupocket", "PanneauPocket"]];
   var TYPES = { wordpress: "site WordPress", rss: "flux RSS", page: "lecture de la page du site", tribe: "agenda WordPress (The Events Calendar)", ical: "flux iCal" };
   var PO = null, PO_CHARGE = null, PJ = {}, OUVERT = "", TEST = {}, TESTAG = {}, TESTAL = {};
@@ -106,7 +140,7 @@
   function communes() { return (PAV.communes ? PAV.communes() : []).slice().sort(function (a, c) { return String(a.nom || a.commune).localeCompare(String(c.nom || c.commune), "fr"); }); }
   function charger(force) {
     if (PO_CHARGE && !force) return PO_CHARGE;
-    PO_CHARGE = api("portail-liste", {}).then(function (j) { PO = { portails: j.portails || [] }; return PO; })
+    PO_CHARGE = api("portail-liste", {}).then(function (j) { PO = { portails: j.portails || [], secours: j.page_secours === true }; return PO; })
       .catch(function (er) { PO = { indisponible: /inattendue|404|inconnue/i.test(er.message || "") ? "Le serveur n8n ne gère pas encore l'appli de la mairie : importez et publiez le workflow « PAV — appli mairie (console et actualités) »." : er.message, portails: [] }; PO_CHARGE = null; return PO; });
     return PO_CHARGE;
   }
@@ -574,6 +608,7 @@
         return '<label class="po-mod"><input type="checkbox" data-mod="' + m[0] + '"' + (on ? " checked" : "") + '><span>' + esc(m[1]) + '<small>' + esc(m[2])
           + (on && dates[m[0]] ? " · activé le " + dateFR(dates[m[0]]) : "") + '</small></span></label>'
           + (TUILES.indexOf(m[0]) >= 0 ? blocTuile(m, r) : "")
+          + (m[0] === "site" && PO && PO.secours ? blocSecours(r) : "")
           + (m[0] === "actualites" ? '<div class="po-bloc" data-bloc="actualites"><label class="petit">Adresse du site, ou de sa page « Actualités », ou de son flux RSS</label>'
             + '<input type="url" data-actus placeholder="https://www.mairie-exemple.fr/actualites" value="' + esc((t && t.url) || "") + '"><button type="button" class="second" data-tester>Tester</button>'
             + '<div data-resultat class="petit">' + (t && t.type ? '<span class="po-ok">Source : ' + esc(TYPES[t.type] || t.type) + '</span>' : "") + '</div>'
@@ -602,13 +637,14 @@
     brancherMails(d, c.commune);
     dessinerAgents(d, c.commune, ((r && r.signalements && r.signalements.agents) || []).map(function (x) { return String(x).toUpperCase(); }));
     brancherBlocMails(d);
+    brancherSecours(d, c, pj);
     brancherChatbot(d, c.commune, r && r.chatbot);
     dessinerOutils(d, c.commune, r);
     brancherCouleurs(d, c.commune);
     var majOutils = function () { dessinerOutils(d, c.commune, r); };
     var cbMode = d.querySelector('[data-cb="mode"]'); if (cbMode) cbMode.addEventListener("change", majOutils);
     var cbRef = d.querySelector('[data-cb="referent"]'); if (cbRef) cbRef.addEventListener("change", majOutils);
-    var maj = function () { ["signalements", "alertes", "actualites", "suivre", "question", "mails"].concat(TUILES.map(function (k) { return k + "-tuile"; })).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace("-tuile", "") + '"]').checked; }); };
+    var maj = function () { ["signalements", "alertes", "actualites", "suivre", "question", "mails"].concat(TUILES.map(function (k) { return k + "-tuile"; }), ["site-secours"]).forEach(function (k) { var bl = d.querySelector('[data-bloc="' + k + '"]'); if (bl) bl.hidden = !d.querySelector('[data-mod="' + k.replace(/-(tuile|secours)$/, "") + '"]').checked; }); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-mod]"), function (x) { x.onchange = function () { maj(); majOutils(); }; }); maj();
     d.querySelector("[data-tester]").onclick = function () {
       var u = d.querySelector("[data-actus]").value.trim(), res = d.querySelector("[data-resultat]"), btn = this;
@@ -652,6 +688,13 @@
       RESEAUX.forEach(function (x) { corps[x[0]] = d.querySelector('[data-res="' + x[0] + '"]').value.trim(); });
       corps.tuiles = {}; Array.prototype.forEach.call(d.querySelectorAll("[data-tu-titre]"), function (x) { var id = x.dataset.tuTitre, ic = d.querySelector('[data-tu-icone="' + id + '"]').value, ti = x.value.trim();
         if (ti || ic) corps.tuiles[id] = { titre: ti, icone: ic }; });
+      var seU = d.querySelector("[data-se-url]");
+      if (seU) {
+        var se = { url: seU.value.trim(), mode: d.querySelector("[data-se-mode]").value, wordpress: d.querySelector("[data-se-tester]").dataset.wp !== "non" };
+        if (se.url && !/^https:\/\//.test(se.url)) { dire("Page de secours : l'adresse doit commencer par https://", "ko"); return; }
+        if (se.mode !== "maintenant" && (se.url || se.mode !== "auto") && !d.querySelector("[data-se-tester]").dataset.wp) { dire("Page de secours : touchez « Tester » avant d'enregistrer, pendant que le site marche.", "ko"); return; }
+        corps.tuiles.site = Object.assign(corps.tuiles.site || {}, { secours: se });
+      }
       if (choisis.indexOf("alertes") >= 0) {
         var al = TESTAL[c.commune], ident = d.querySelector("[data-al-ident]").value.trim(), mdp = d.querySelector("[data-al-mdp]").value, sit = d.querySelector("[data-al-site]").value.trim();
         var change = mdp || ident !== ((r && r.alertes_identifiant) || "") || sit !== ((r && r.alertes_site) || "");
