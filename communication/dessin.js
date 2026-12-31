@@ -149,7 +149,8 @@ async function telephone(c, k, x, y, w, bas) {
 }
 
 /* ── En-tête avec photo ── */
-function enTete(c, k, W, h) {
+/* basTitre : le voile bleu reste dense jusque-là, pour que le titre blanc se lise même sur une photo très claire. */
+function enTete(c, k, W, h, basTitre) {
   c.fillStyle = k.couleur; c.fillRect(0, 0, W, h); const p = k.photo;
   if (!p) return encre(k.couleur);
   /* Bandeau très haut (story) : la photo commence plus bas, sous le titre ; au-dessus, la couleur du haut de la photo la prolonge. */
@@ -160,14 +161,14 @@ function enTete(c, k, W, h) {
     const q = [...x.getImageData(0, 0, 1, 1).data].slice(0, 3).join(), f = c.createLinearGradient(0, y0, 0, y0 + 170); f.addColorStop(0, `rgb(${q})`); f.addColorStop(1, `rgba(${q},0)`);
     c.fillStyle = `rgb(${q})`; c.fillRect(0, 0, W, y0 + 1); c.fillStyle = f; c.fillRect(0, y0, W, 170);
   }
-  const d = c.createLinearGradient(0, 0, 0, h); d.addColorStop(0, "rgba(10,30,58,.74)"); d.addColorStop(.45, "rgba(10,30,58,.5)"); d.addColorStop(.72, "rgba(10,30,58,0)"); c.fillStyle = d; c.fillRect(0, 0, W, h);
+  const d = c.createLinearGradient(0, 0, 0, h); const b = Math.min(.8, basTitre / h); d.addColorStop(0, "rgba(24,78,148,.8)"); d.addColorStop(b, "rgba(24,78,148,.66)"); d.addColorStop(Math.min(1, b + .2), "rgba(24,78,148,0)"); c.fillStyle = d; c.fillRect(0, 0, W, h);
   return "#FFFFFF";
 }
 
 async function pageTelephone(c, k, im, f, g, W, H) {
   const bas = H - g.pied, tx = W - g.m - g.telW;
-  const enc = enTete(c, k, W, g.haut);
-  ecrire(c, im.titre, g.m, g.titreY, { taille: g.titre, famille: JOST, gras: 700, larg: W - 2 * g.m, lignes: 3, haut: g.telY - g.titreY - 20, inter: 1.03, equilibre: true, couleur: enc });
+  const oT = { taille: g.titre, famille: JOST, gras: 700, larg: W - 2 * g.m, lignes: 3, haut: g.telY - g.titreY - 20, inter: 1.03, equilibre: true };
+  oT.couleur = enTete(c, k, W, g.haut, g.titreY + ecrire(c, im.titre, 0, 0, { ...oT, mesure: true }).h); ecrire(c, im.titre, g.m, g.titreY, oT);
   await telephone(c, k, tx, g.telY, g.telW, bas);
   /* Liste : les lignes se répartissent dans la hauteur libre, à la même taille de texte. */
   const n = im.fonctions.length, dispo = bas - g.liste - 24, pas = Math.min(dispo / Math.max(n, 1), g.titre * 1.05), ic = Math.min(pas * .84, g.titre * .62), x = g.m + ic + ic * .33, larg = tx - x - 22;
