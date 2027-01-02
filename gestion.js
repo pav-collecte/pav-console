@@ -65,6 +65,8 @@
      (comme les envois de devis), lisible dans la fiche client. Le résumé suit toujours le format
      « Accès <Module> envoyé à <nom> [<code>] … » : c'est lui qui est relu par l'onglet Agents. */
   var RX_TRACE = /^Accès (Collecte|Agenda|Salles|Portail) (?:envoyé|remis|noté envoyé)[^\[]*\[([^\]]+)\](.*)$/;
+  /* L'empreinte d'un code (étape 21) relie la trace à la personne ; elle n'est pas montrée. */
+  function gSansEmpreinte(s) { return String(s || "").replace(/ \[sha256:[0-9a-f]{64}\]/i, ""); }
   PAV.tracesAcces = function (com) {
     return (G_CHARGE ? Promise.resolve() : api("gestion", { op: "lire" }).then(function (j) { G = j.donnees || {}; G_CHARGE = true; }))
       .then(function () {
@@ -80,8 +82,8 @@
       });
   };
   PAV.noterAcces = function (o) {
-    var v = { id: "", commune: o.commune, date: new Date().toISOString().slice(0, 10), type: o.type || "email", contact: o.nom || o.code,
-      resume: "Accès " + o.module + " " + (o.type === "email" ? "envoyé" : "noté envoyé") + " à " + (o.nom || o.code) + " [" + o.code + "]" + (o.a ? " — " + o.a : "") + (o.via ? " (" + o.via + ")" : "") + ".", fait: "oui" };
+    var v = { id: "", commune: o.commune, date: new Date().toISOString().slice(0, 10), type: o.type || "email", contact: o.nom || (/^SHA256:/i.test(o.code) ? "(sans nom)" : o.code),
+      resume: "Accès " + o.module + " " + (o.type === "email" ? "envoyé" : "noté envoyé") + " à " + (o.nom || (/^SHA256:/i.test(o.code) ? "(sans nom)" : o.code)) + " [" + o.code + "]" + (o.a ? " — " + o.a : "") + (o.via ? " (" + o.via + ")" : "") + ".", fait: "oui" };
     return api("gestion", { op: "enregistrer", onglet: "Echanges", valeurs: v }).then(function (j) {
       if (G_CHARGE) { (G.Echanges || (G.Echanges = [])).push(v); try { dessinerEchanges(); } catch (e) {} }
       return j;
@@ -412,7 +414,7 @@
     $("g-echanges").innerHTML = l.length ? l.map(function (x) {
       var afaire = x.fait !== "oui" && (x.prochaine_action || x.echeance);
       return '<div style="padding:6px 0;border-bottom:1px solid var(--trait)"><b>' + gDateFR(x.date) + ' · ' + gEsc(gLib(G_TYPES_ECH, x.type)) + '</b>' + (x.contact ? ' avec ' + gEsc(x.contact) : '')
-        + '<br>' + gEsc(x.resume)
+        + '<br>' + gEsc(gSansEmpreinte(x.resume))
         + (x.prochaine_action || x.echeance ? '<br>→ ' + gEsc(x.prochaine_action || "") + (x.echeance ? ' (pour le ' + gDateFR(x.echeance) + ')' : '') + (afaire ? '' : ' <span style="color:var(--ok)">fait</span>') : '')
         + '<span style="float:right;display:flex;gap:4px">' + (afaire ? '<button class="second" type="button" data-gfait="' + gEsc(x.id) + '" style="padding:3px 8px;font-size:12px">Fait</button>' : '')
         + '<button class="second" type="button" data-gechange="' + gEsc(x.id) + '" style="padding:3px 8px;font-size:12px">Modifier</button></span></div>';
@@ -946,7 +948,7 @@
     var auj = new Date().toISOString().slice(0, 10);
     (G.Echanges || []).forEach(function (e) {
       if (e.echeance && e.fait !== "oui") ev.push({ date: e.echeance, type: "action", couleur: "#E08A00", titre: e.prochaine_action || e.resume, commune: e.commune, retard: e.echeance < auj, id: e.id, ech: e.id });
-      if (e.date) ev.push({ date: e.date, type: "echange", couleur: "#2F6EA8", titre: gLib(G_TYPES_ECH, e.type) + (e.contact ? " avec " + e.contact : "") + " : " + e.resume, commune: e.commune, passe: true, ech: e.id });
+      if (e.date) ev.push({ date: e.date, type: "echange", couleur: "#2F6EA8", titre: gLib(G_TYPES_ECH, e.type) + (e.contact ? " avec " + e.contact : "") + " : " + gSansEmpreinte(e.resume), commune: e.commune, passe: true, ech: e.id });
       if (e.echeance && e.fait === "oui") ev.push({ date: e.echeance, type: "fait", couleur: "#2E7D4F", titre: "✓ " + (e.prochaine_action || e.resume), commune: e.commune, passe: true, ech: e.id });
     });
     (G.Devis || []).forEach(function (d) { if (d.validite && (d.statut === "envoye" || d.statut === "brouillon")) ev.push({ date: d.validite, type: "devis", couleur: "#7B4FA3", titre: "Fin de validité du devis " + d.numero + (d.statut === "envoye" ? " — relancer" : " (brouillon)"), commune: d.commune, retard: d.validite < auj && d.statut === "envoye", doc: ["devis", d.numero] }); });
@@ -2567,7 +2569,7 @@
     var opts = src.filter(function (d) { return !com || d.commune === com || ty + ":" + (d.numero || d.id) === lien; })
       .slice().sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); })
       .map(function (d) {
-        if (ty === "echange") return ["echange:" + d.id, (d.date ? gDateFR(d.date).slice(0, 5) + " · " : "") + gLib(G_TYPES_ECH, d.type) + " : " + String(d.resume || "").slice(0, 50) + (com ? "" : " (" + gNomCommune(d.commune) + ")")];
+        if (ty === "echange") return ["echange:" + d.id, (d.date ? gDateFR(d.date).slice(0, 5) + " · " : "") + gLib(G_TYPES_ECH, d.type) + " : " + gSansEmpreinte(d.resume).slice(0, 50) + (com ? "" : " (" + gNomCommune(d.commune) + ")")];
         return [ty + ":" + d.numero, d.numero + (com ? "" : " — " + gNomCommune(d.commune)) + (d.total_ttc ? " · " + gEuros(d.total_ttc) : "") + (d.statut ? " (" + d.statut + ")" : "")];
       });
     var lib = { devis: "Devis lié", facture: "Facture liée", echange: "Échange lié (fiche client)" }[ty];

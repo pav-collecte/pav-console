@@ -739,6 +739,18 @@
       .then(function (t) { if (t.indexOf('name="pav-code-fragment"') >= 0) { FRAGMENT[site] = true; dessinerAcces(); } })
       .catch(function () {});
   }
+  /* Codes d'accès (étape 21, 01/01/2027) : le serveur ne garde plus que l'empreinte d'un code (« SHA256:… »), qui sert ici à désigner la personne.
+     Le code lisible n'est connu que juste après sa création : il reste dans cette page jusqu'à sa fermeture, le temps d'envoyer l'accès. Jamais enregistré.
+     Serveur d'avant (codes encore lisibles) : tout fonctionne comme avant. */
+  var CLAIRS = {};
+  function estEmpreinte(c) { return /^SHA256:[0-9A-F]{64}$/i.test(String(c || "")); }
+  function codeClair(c) { return estEmpreinte(c) ? CLAIRS[String(c).toUpperCase()] || "" : String(c || ""); }
+  function retenirCode(code) {
+    code = String(code || "").trim().toUpperCase(); if (!code || estEmpreinte(code) || !window.crypto || !crypto.subtle) return Promise.resolve(code);
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)).then(function (h) {
+      var k = "SHA256:" + Array.prototype.map.call(new Uint8Array(h), function (o) { return ("0" + o.toString(16)).slice(-2); }).join("").toUpperCase(); CLAIRS[k] = code; return k; }).catch(function () { return code; });
+  }
+  function nomAg(ag) { return ag.nom || codeClair(ag.code) || "(sans nom)"; }
   function lienCode(site, code) {
     testerFragment(site);
     return site + "/" + (FRAGMENT[site] ? "#code=" : "?code=") + encodeURIComponent(code);
@@ -814,18 +826,18 @@
   /* Message prêt à envoyer à un agent : lien personnel (le code est dedans) + mode d'emploi. */
   function messageAcces(ag, com, mod) {
     var site = siteCommune(com), c = (LISTE_COMMUNES || []).filter(function (x) { return x.commune === com; })[0];
-    var nomC = c ? (c.nom || c.commune) : com, lien = mod === "collecte" || !mod ? lienCode(site, ag.code) : lienModule(mod, com, ag.code);
+    var nomC = c ? (c.nom || c.commune) : com, lien = mod === "collecte" || !mod ? lienCode(site, codeClair(ag.code)) : lienModule(mod, com, codeClair(ag.code));
     if (mod === "portail") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'appli de la mairie (" + ((PORTAIL[com] && PORTAIL[com].nom) || "Mairie " + deNom(nomC)) + ") : tous tes outils au même endroit.\n" + lien
-      + "\n\n1. Ouvre ce lien sur ton téléphone : tu es connecté avec ton code.\n2. Touche « Installer » en haut de l'appli, puis confirme : l'icône de la mairie arrive sur l'écran d'accueil.\n3. Tu peux ensuite retirer les anciennes icônes (Collecte, Agenda, Salles).\n\nTon code, si l'appli te le redemande : " + ag.code
+      + "\n\n1. Ouvre ce lien sur ton téléphone : tu es connecté avec ton code.\n2. Touche « Installer » en haut de l'appli, puis confirme : l'icône de la mairie arrive sur l'écran d'accueil.\n3. Tu peux ensuite retirer les anciennes icônes (Collecte, Agenda, Salles).\n\nTon code, si l'appli te le redemande : " + codeClair(ag.code)
       + "\n\nCe lien est personnel : ne le transfère pas." };
     if (mod === "salles") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'appli de gestion des salles " + deNom(nomC) + " :\n" + lien
-      + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'appli te le redemande : " + ag.code
+      + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'appli te le redemande : " + codeClair(ag.code)
       + "\n\nCe lien est personnel : ne le transfère pas." };
     if (mod === "agenda") return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'agenda partagé de l'équipe :\n" + lien
-      + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'agenda à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'agenda te le redemande : " + ag.code
+      + "\n\n1. Ouvre ce lien (téléphone ou ordinateur) : ton code est déjà enregistré.\n2. Sur téléphone, ajoute l'agenda à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n\nTon code, si l'agenda te le redemande : " + codeClair(ag.code)
       + "\n\nCe lien est personnel : ne le transfère pas." };
     return { lien: lien, texte: "Bonjour" + (ag.nom ? " " + ag.nom : "") + ",\n\nVoici ton accès personnel à l'application de tournée des points de collecte de " + nomC + " :\n" + lien
-      + "\n\n1. Ouvre ce lien sur ton téléphone : ton code est déjà enregistré.\n2. Ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n3. Autorise la localisation et l'appareil photo quand l'appli le demande.\n\nTon code, si l'appli te le redemande (sur iPhone, l'appli posée sur l'écran d'accueil ne reprend pas toujours celui du lien) : " + ag.code
+      + "\n\n1. Ouvre ce lien sur ton téléphone : ton code est déjà enregistré.\n2. Ajoute l'appli à l'écran d'accueil (menu du navigateur → « Ajouter à l'écran d'accueil » / « Installer »).\n3. Autorise la localisation et l'appareil photo quand l'appli le demande.\n\nTon code, si l'appli te le redemande (sur iPhone, l'appli posée sur l'écran d'accueil ne reprend pas toujours celui du lien) : " + codeClair(ag.code)
       + "\n\nCe lien est personnel : ne le transfère pas." };
   }
   /* Mail d'accès mis en forme : icône de l'appli, bouton, étapes, code, signature (réglages communs de la console). */
@@ -859,7 +871,7 @@
       + '<p style="margin:0 0 14px">Voici votre accès personnel à l\'appli de la mairie : tous vos outils au même endroit.</p>'
       + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:#1F3A2E;color:#FFFFFF;padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">🏠 Ouvrir l\'appli de la mairie</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
-      + '<p style="margin:0 0 6px">Votre code, si l\'appli vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
+      + '<p style="margin:0 0 6px">Votre code, si l\'appli vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(codeClair(ag.code)) + '</b></p>'
       + qrMailHtml(qrm, m.lien) + IPHONE_MAIL
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
@@ -880,7 +892,7 @@
       + '<p style="margin:0 0 14px">Voici votre accès personnel ' + (sa2 ? "à l'appli de gestion des salles " + echapH(deNom(nomC)) : ag2 ? "à l'agenda partagé de l'équipe" : "à l'application de tournée des points de collecte " + echapH(deNom(nomC))) + ' :</p>'
       + '<p style="margin:0 0 16px"><a href="' + echapH(m.lien) + '" style="display:inline-block;background:' + coul + ';color:' + encre + ';padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:bold;' + F + '">' + (sa2 ? "🏛️ Ouvrir l'appli Salles" : ag2 ? "📅 Ouvrir l'agenda" : "♻️ Ouvrir l'appli Collecte") + '</a></p>'
       + '<ol style="margin:0 0 14px 18px;padding:0">' + etapes.map(function (e) { return '<li style="margin:0 0 4px">' + echapH(e) + '</li>'; }).join("") + '</ol>'
-      + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 && !sa2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(ag.code) + '</b></p>'
+      + '<p style="margin:0 0 6px">Votre code, si ' + (ag2 && !sa2 ? "l'agenda" : "l'appli") + ' vous le redemande : <b style="font-family:Consolas,Menlo,monospace;font-size:15px">' + echapH(codeClair(ag.code)) + '</b></p>'
       + qrMailHtml(qrm, m.lien) + IPHONE_MAIL
       + '<p style="margin:0 0 18px;font-size:12px;color:#6A716B">Ce lien est personnel : ne le transférez pas. Si le bouton ne fonctionne pas, copiez cette adresse : ' + echapH(m.lien) + '</p>'
       + signatureHtml(sig) + '</div>';
@@ -934,7 +946,7 @@
         el.style.color = "var(--vert)";
         var dern = l[0], reste = /\]\s*—\s*([^\s(]+@[^\s(]+)/.exec(dern.resume || "");
         el.textContent = "✉️ Accès " + NOM_MODULE[mod] + " envoyé le " + dateFR(dern.date) + (reste ? " à " + reste[1].replace(/\.$/, "") : dern.type !== "email" ? " (autre moyen)" : "") + (l.length > 1 ? " · " + l.length + " envois" : "");
-        el.title = l.map(function (x) { return dateFR(x.date) + " : " + x.resume; }).join("\n");
+        el.title = l.map(function (x) { return dateFR(x.date) + " : " + String(x.resume).replace(/ \[sha256:[0-9a-f]{64}\]/i, ""); }).join("\n");
       }
     });
   }
@@ -959,7 +971,7 @@
     b.addEventListener("click", function (e) {
       e.preventDefault();
       if (panneau) { panneau.remove(); panneau = null; return; }
-      if (!lienModule(mod, com, ag.code)) { alert(nonDeploye(mod)); return; }
+      if (!lienModule(mod, com, codeClair(ag.code))) { alert(nonDeploye(mod)); return; }
       panneau = document.createElement("div");
       panneau.style.cssText = "flex-basis:100%;width:100%;padding:10px 0";
       var ligne = b.parentNode; ligne.parentNode.insertBefore(panneau, ligne.nextSibling);
@@ -1000,7 +1012,7 @@
           if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(a)) { me.style.color = "var(--ko)"; me.textContent = "Indiquez une adresse e-mail valide."; ia.focus(); return; }
           be.disabled = true; me.style.color = ""; me.textContent = "Envoi…";
           var cur = actuel();
-          api("envoyer-mail", { type: "acces", a: a, objet: io.value.trim() || m.sujet, message: cur.texte, html: cur.html, expediteur: (sig && sig.nom) || "", noteRecap: "Accès " + NOM_MODULE[mod] + " de " + (ag.nom || ag.code) })
+          api("envoyer-mail", { type: "acces", a: a, objet: io.value.trim() || m.sujet, message: cur.texte, html: cur.html, expediteur: (sig && sig.nom) || "", noteRecap: "Accès " + NOM_MODULE[mod] + " de " + nomAg(ag) })
             .then(function (j) {
               me.style.color = "var(--ok, #2E7D4F)"; me.textContent = "✓ Mail envoyé à " + a + (j && j.compte ? " (depuis " + j.compte + ")" : "") + ". Noté dans le journal…"; be.textContent = "Renvoyer"; be.disabled = false;
               noterEnvoi(ag, com, mod, { type: "email", a: a })
@@ -1050,6 +1062,10 @@
     mod = mod || "collecte"; var TX = TXT_MODULE[mod];
     var actifs = agents.filter(function (a) { return (!a.actif || a.actif === "oui") && (mod !== "agenda" || a.agenda === "oui" || a.agenda === "admin"); });
     if (!actifs.length) return;
+    /* Codes gardés en empreinte : un envoi groupé ne peut porter que sur les codes créés depuis l'ouverture de cette page. */
+    var sansCode = actifs.filter(function (a) { return !codeClair(a.code); }).length; actifs = actifs.filter(function (a) { return codeClair(a.code); });
+    if (sansCode && mod === "collecte") { var nc = document.createElement("p"); nc.className = "petit"; nc.textContent = "🔒 Les codes ne sont gardés nulle part : un envoi groupé ne comprend que les personnes dont le code vient d'être créé ici" + (actifs.length ? " (" + actifs.length + ")" : " (aucune pour le moment)") + ". Code perdu : ouvrez la fiche de la personne, « 🔑 Nouveau code »."; box.appendChild(nc); }
+    if (!actifs.length) return;
     if (!lienModule(mod, com, "X")) return;   // agenda pas déployé (ou pas encore chargé) : pas d'envoi groupé
     var bar = document.createElement("div");
     bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin-bottom:8px;border:1px solid var(--trait);border-radius:9px;background:#FAF8F3";
@@ -1060,7 +1076,7 @@
     tout.style.cssText = "padding:6px 12px;font-size:13px"; tout.dataset.l = tout.textContent;
     tout.addEventListener("click", function () {
       if (!lienModule(mod, com, "X")) { alert("Adresse du site inconnue."); return; }
-      copier(actifs.map(function (a) { return "— " + (a.nom || a.code) + " —\n" + messageAcces(a, com, mod).texte; }).join("\n\n\n"), tout);
+      copier(actifs.map(function (a) { return "— " + nomAg(a) + " —\n" + messageAcces(a, com, mod).texte; }).join("\n\n\n"), tout);
     });
     imp.addEventListener("click", function () {
       var site = siteCommune(com); if (!site) { alert("Adresse du site de la commune inconnue."); return; }
@@ -1072,7 +1088,7 @@
           var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
           qrm.dessiner(svg, messageAcces(a, com, mod).lien);
           var e = function (v) { return String(v || "").replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); };
-          return "<div class=c><h2>" + e(a.nom || "Agent") + "</h2>" + svg.outerHTML + "<p class=k>Code : <b>" + e(a.code) + "</b></p>"
+          return "<div class=c><h2>" + e(a.nom || "Agent") + "</h2>" + svg.outerHTML + "<p class=k>Code : <b>" + e(codeClair(a.code)) + "</b></p>"
             + "<ol><li>" + TX.etapes.join("</li><li>") + "</li></ol>"
             + "<p class=s>Accès personnel — à remettre en main propre.</p></div>";
         }).join("");
@@ -1122,7 +1138,7 @@
         var majMsg = function () { zmp.style.display = cbm.checked ? "flex" : "none"; var m = zm.value.split(LIGNE_MDP).join(""); if (cbm.checked) { var k = m.lastIndexOf("\n\nBien cordialement"); m = k >= 0 ? m.slice(0, k) + LIGNE_MDP + m.slice(k) : m + LIGNE_MDP; } zm.value = m; };
         cbm.addEventListener("change", majMsg);
         (PAV.qrReglages ? PAV.qrReglages() : Promise.resolve({ motDePasse: true })).then(function (rg) { cbm.checked = !!rg.motDePasse; majMsg(); });
-        var agentsPdf = function () { return actifs.map(function (a) { return { nom: a.nom, code: a.code, lien: messageAcces(a, com, mod).lien }; }); };
+        var agentsPdf = function () { return actifs.map(function (a) { return { nom: a.nom, code: codeClair(a.code), lien: messageAcces(a, com, mod).lien }; }); };
         pan.querySelector(".qm-apercu").addEventListener("click", function () {
           var bt = this, etat = pan.querySelector(".qm-etat"), w = window.open("", "_blank");
           if (!w) { etat.className = "msg qm-etat ko"; etat.textContent = "Autorisez l'ouverture de fenêtre pour voir l'aperçu."; return; }
@@ -2031,7 +2047,7 @@
       p = p.then(function () {
         msg("msg-commune", "Création des codes d'agents… " + (i + 1) + " / " + ags.length);
         progres("jauge-creer", 80 + 18 * i / ags.length, "Création des codes d'agents " + (i + 1) + " / " + ags.length, 80 + 18 * (i + 1) / ags.length);
-        return api("agent", { commune: c.commune, nom: nom }).then(function (j) { lignes.push("Agent " + j.nom + " : " + j.code); });
+        return api("agent", { commune: c.commune, nom: nom }).then(function (j) { lignes.push("Agent " + j.nom + " : " + j.code); return retenirCode(j.code); });
       });
     });
     return p.then(function () { return api("brouillon-supprimer", { id: br.id }); }).then(function () {
@@ -2535,7 +2551,7 @@
   var MAILS_CACHE = {};
   function mailsAgents(com) {
     if (!MAILS_CACHE[com]) MAILS_CACHE[com] = api("agents", { commune: com }).then(function (j) {
-      var l = (j.agents || []).filter(function (a) { return a.email; }).map(function (a) { return { email: a.email, nom: a.nom || a.code }; });
+      var l = (j.agents || []).filter(function (a) { return a.email; }).map(function (a) { return { email: a.email, nom: nomAg(a) }; });
       MAILS_RES[com] = l; return l;
     }).catch(function () { delete MAILS_CACHE[com]; return []; });
     return MAILS_CACHE[com];
@@ -2683,7 +2699,7 @@
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !f.hidden) fermerFiche(); });
       window.addEventListener("popstate", function () { if (!f.hidden) { FICHE_HIST = false; fermerFiche(true); } });
     }
-    f.querySelector("#ag-fiche-t").textContent = (ag.referent ? "⭐ " : "") + (ag.nom || ag.code);
+    f.querySelector("#ag-fiche-t").textContent = (ag.referent ? "⭐ " : "") + nomAg(ag);
     var zm = f.querySelector(".ag-fiche-m"), mg = $("msg-agents"); if (mg && mg.parentNode !== zm) { if (!mg._maison) mg._maison = mg.parentNode; zm.appendChild(mg); }
     if (FICHE_OUVERTE !== ag.code || f.hidden) cacher("msg-agents");
     var zb = f.querySelector(".ag-fiche-b"); zb.innerHTML = ""; zb.appendChild(bloc);
@@ -2842,11 +2858,11 @@
       rq.addEventListener("keydown", function (e) { if (e.key === "Enter") { var r = zl.querySelector(".ag-ligne:not([hidden])"); if (r && !document.querySelector(".compl:not([hidden]) .sel")) { e.preventDefault(); r.click(); } } });
       completion(rq, function (q) {
         var t = sansAccent(q).trim(); if (!t) return [];
-        return j.agents.filter(function (a) { return sansAccent([a.nom, a.code, a.email].join(" ")).indexOf(t) >= 0; })
-          .map(function (a) { return { v: a.code, lib: (a.referent ? "⭐ " : "") + (a.nom || "(sans nom)"), sous: a.code + (a.email ? " · " + a.email : "") + (a.actif && a.actif !== "oui" ? " · suspendu" : "") }; });
+        return j.agents.filter(function (a) { return sansAccent([a.nom, codeClair(a.code), a.email].join(" ")).indexOf(t) >= 0; })
+          .map(function (a) { return { v: a.code, lib: (a.referent ? "⭐ " : "") + (a.nom || "(sans nom)"), sous: [codeClair(a.code), a.email].filter(Boolean).join(" · ") + (a.actif && a.actif !== "oui" ? " · suspendu" : "") }; });
       }, function (x) {
         var ag = j.agents.find(function (a) { return a.code === x.v; });
-        rq.value = ag ? (ag.nom || ag.code) : x.v; filtrer();
+        rq.value = ag ? nomAg(ag) : x.v; filtrer();
         if (FICHES[x.v]) FICHES[x.v]();
       });
       var choisirVue = function (v) {
@@ -2902,12 +2918,12 @@
         /* Ligne de la liste. */
         var r = document.createElement("div"); r.className = "ag-ligne" + (inactif ? " ag-off" : "") + (ag.referent ? " ag-ref" : "");
         r.tabIndex = 0; r.setAttribute("role", "button");
-        r.dataset.agCode = ag.code; r.dataset.agRef = ag.referent ? "1" : ""; r.dataset.agOff = inactif ? "1" : ""; r.dataset.agCle = sansAccent([ag.nom, ag.code, ag.email, ag.quartier].join(" "));
+        r.dataset.agCode = ag.code; r.dataset.agRef = ag.referent ? "1" : ""; r.dataset.agOff = inactif ? "1" : ""; r.dataset.agCle = sansAccent([ag.nom, codeClair(ag.code), ag.email, ag.quartier].join(" "));
         var sous = ag.referent ? (ag.demande ? "⏳ veut devenir référent (à accepter dans l’appli)" : (ag.quartier ? String(ag.quartier).replace(/\s+\d{5}\s.*$/, "") : "quartier à indiquer")) : (ag.admin ? "Administrateur terrain" : (ag.email || ""));
         var pas = ['<span class="ag-p">♻️ Collecte</span>'];
         if (ag.agenda === "oui" || ag.agenda === "admin") pas.push('<span class="ag-p">📅 Agenda' + (ag.agenda === "admin" ? " admin" : "") + '</span>');
         if (ag.salles === "oui" || ag.salles === "gestion") pas.push('<span class="ag-p">🏛️ Salles' + (ag.salles === "gestion" ? " gestion" : "") + '</span>');
-        r.innerHTML = '<span class="ag-av">' + echapH(initiales(ag.nom || ag.code)) + '</span>'
+        r.innerHTML = '<span class="ag-av">' + echapH(initiales(nomAg(ag))) + '</span>'
           + '<span class="ag-t"><b>' + (ag.referent ? "⭐ " : "") + echapH(ag.nom || "(sans nom)") + (inactif ? ' <span class="ag-susp">⏸ suspendu</span>' : "") + '</b>'
           + (sous ? '<small>' + echapH(sous) + '</small>' : "") + '<span class="ag-ps">' + pas.join("") + '</span></span>'
           + '<span class="ag-env-b" hidden>à envoyer</span><span class="ag-chev" aria-hidden="true">›</span>';
@@ -2923,15 +2939,19 @@
         function construire() {
         var ptsAg = String(ag.points || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
         /* 1. En-tête : qui, Modifier, accès à envoyer, un seul bouton d'envoi. */
+        var clair = codeClair(ag.code);
+        /* Code perdu : même chemin que « Modifier → Générer un nouveau code ». */
+        var boutonNeuf = function (texte) { var bk = document.createElement("button"); bk.type = "button"; bk.className = "second ag-neuf"; bk.textContent = texte || "🔑 Nouveau code"; bk.title = "L’ancien code cesse de fonctionner ; le nouveau s’affiche ici, à envoyer tout de suite";
+          bk.addEventListener("click", function () { ed.querySelector(".ag-code").checked = true; ed.querySelector(".ag-ok").click(); }); return bk; };
         var hd = document.createElement("div"); hd.className = "ag-carte";
-        hd.innerHTML = '<div class="ag-hd"><span class="ag-av ag-av-g">' + echapH(initiales(ag.nom || ag.code)) + '</span><div class="ag-hd-t"><b>' + (ag.referent ? "⭐ " : "") + echapH(ag.nom || "(sans nom)") + '</b>'
+        hd.innerHTML = '<div class="ag-hd"><span class="ag-av ag-av-g">' + echapH(initiales(nomAg(ag))) + '</span><div class="ag-hd-t"><b>' + (ag.referent ? "⭐ " : "") + echapH(ag.nom || "(sans nom)") + '</b>'
           + '<small>' + echapH(ag.referent ? "Référent de quartier" + (ag.quartier ? " · " + ag.quartier : "") : ag.admin ? "Agent · administrateur terrain" : "Élu ou agent") + '</small>'
-          + '<small>Code : <span class="ag-code">' + echapH(ag.code) + '</span></small></div></div>'
+          + (clair ? '<small>Code : <span class="ag-code">' + echapH(clair) + '</span></small>' : '<small class="ag-code-perdu">🔒 Son code n’est gardé nulle part : la personne est seule à le connaître.</small>') + '</div></div>'
           + (inactif ? '<div class="ag-alerte ag-alerte-off">⏸ Suspendu : aucune appli ne s’ouvre avec son code (le code est gardé).</div>' : "")
           + '<div class="ag-alerte" hidden></div><div class="ag-envoi"></div><p class="petit ag-envoi-n"></p>';
         var m = document.createElement("button"); m.type = "button"; m.className = "second ag-modif"; m.textContent = "Modifier";
         hd.querySelector(".ag-hd").appendChild(m);
-        var bcp = boutonCopier(ag.code, "📋 Copier"); bcp.classList.add("ag-copier"); hd.querySelector(".ag-code").insertAdjacentElement("afterend", bcp);
+        if (clair) { var bcp = boutonCopier(clair, "📋 Copier"); bcp.classList.add("ag-copier"); hd.querySelector(".ag-code").insertAdjacentElement("afterend", bcp); }
         bloc.appendChild(hd);
         var zEnv = hd.querySelector(".ag-envoi"), nEnv = hd.querySelector(".ag-envoi-n"), alerteEnv = hd.querySelector(".ag-alerte:not(.ag-alerte-off)");
         MAJ_FICHE[ag.code] = function () {
@@ -2942,6 +2962,8 @@
         };
         MAJ_FICHE[ag.code]();
         if (!inactif) portailCommune(com).then(function (p) {
+          if (!clair) { var bk = boutonNeuf("🔑 Créer un nouveau code pour envoyer ses accès"); bk.className = "principal ag-neuf"; bk.style.cssText = "margin-top:10px"; zEnv.appendChild(bk);
+            nEnv.textContent = "Seulement si le code est perdu ou n’a jamais été envoyé : sinon, rien à faire. L’ancien code cesse de fonctionner."; return; }
           var mod = p && p.adresse ? "portail" : "collecte", be = boutonPartager(ag, com, mod);
           be.className = "principal"; be.textContent = "✉️ Envoyer ses accès"; be.style.cssText = "margin-top:10px";
           zEnv.appendChild(be);
@@ -2963,11 +2985,12 @@
           w.appendChild(top);
           if (etat === "ok") {
             if (!inactif) tt.appendChild(elTrace(ag, com, mod));
-            var bm = document.createElement("button"); bm.type = "button"; bm.className = "ag-plus"; bm.textContent = "⋯"; bm.title = "Lancer, envoyer cette appli seule, QR, copier le code"; bm.setAttribute("aria-label", "Actions " + nom);
+            var bm = document.createElement("button"); bm.type = "button"; bm.className = "ag-plus"; bm.textContent = "⋯"; bm.title = clair ? "Lancer, envoyer cette appli seule, QR, copier le code" : "Nouveau code"; bm.setAttribute("aria-label", "Actions " + nom);
             top.appendChild(bm);
             var act = document.createElement("div"); act.className = "ag-app-a"; act.hidden = true;
-            if (!inactif) { act.appendChild(boutonLancer(ag.code, com, mod)); var bp = boutonPartager(ag, com, mod); bp.textContent = "✉️ Envoyer cette appli seule"; act.appendChild(bp); }
-            act.appendChild(boutonQR(ag.code, ag.nom, com, mod)); act.appendChild(boutonCopier(ag.code, "Copier le code"));
+            if (!clair) act.appendChild(boutonNeuf()); else {
+            if (!inactif) { act.appendChild(boutonLancer(clair, com, mod)); var bp = boutonPartager(ag, com, mod); bp.textContent = "✉️ Envoyer cette appli seule"; act.appendChild(bp); }
+            act.appendChild(boutonQR(clair, ag.nom, com, mod)); act.appendChild(boutonCopier(clair, "Copier le code")); }
             w.appendChild(act);
             bm.addEventListener("click", function () { act.hidden = !act.hidden; bm.classList.toggle("actif", !act.hidden); });
           } else if (etat) { var n = document.createElement("small"); n.textContent = etat; tt.appendChild(n); }
@@ -3002,7 +3025,7 @@
                 var v = ck.checked; ck.disabled = true;
                 PAV.portailOutilBasculer(com, ag.code, o.id, v).then(function (on) {
                   o.on = on; if (o.id === "signalements") { SIG_ON = on; var cs2 = ed.querySelector(".ag-sig"); if (cs2) cs2.checked = on; }
-                  msg("msg-agents", (ag.nom || ag.code) + (on ? " a maintenant" : " n’a plus") + " la tuile « " + o.nom + " » (rouvrir l’appli de la mairie).", "ok");
+                  msg("msg-agents", nomAg(ag) + (on ? " a maintenant" : " n’a plus") + " la tuile « " + o.nom + " » (rouvrir l’appli de la mairie).", "ok");
                 }).catch(function (er) { ck.checked = !v; msg("msg-agents", er.message, "ko"); }).then(function () { ck.disabled = !!o.fixe; });
               });
               zo.appendChild(li);
@@ -3014,13 +3037,13 @@
         var sp = document.createElement("div");
         var pl = function (k, v) { return '<div class="ag-pl"><span>' + echapH(k) + '</span><span>' + echapH(v) + '</span></div>'; };
         sp.innerHTML = '<div class="ag-sec">Profil</div><div class="ag-carte ag-profil">'
-          + '<div class="ag-pl"><span>Code</span><span class="ag-pl-code"><span class="ag-code">' + echapH(ag.code) + '</span></span></div>'
+          + '<div class="ag-pl"><span>Code</span><span class="ag-pl-code">' + (clair ? '<span class="ag-code">' + echapH(clair) + '</span>' : "non gardé ") + '</span></div>'
           + pl("E-mail", ag.email || "pas d’e-mail")
           + pl("Points suivis", ptsAg.length ? ptsAg.map(nomPoint).join(", ") : "aucun")
           + pl("Podium et alertes", ag.podium === "oui" ? "🏆 joue au podium" : "non")
           + pl("Points visibles", texteVue(ag, com, ptsAg).replace(/^📱\s*/, "")) + '</div>';
         bloc.appendChild(sp);
-        var bcp2 = boutonCopier(ag.code, "📋 Copier"); bcp2.classList.add("ag-copier"); sp.querySelector(".ag-pl-code").appendChild(bcp2);
+        var bcp2 = clair ? boutonCopier(clair, "📋 Copier") : boutonNeuf(); bcp2.classList.add("ag-copier"); sp.querySelector(".ag-pl-code").appendChild(bcp2);
         /* 5. En bas, à l'écart : Suspendre, Supprimer. */
         var bas = document.createElement("div"); bas.className = "ag-bas";
         var su = document.createElement("button"); su.type = "button"; su.className = "second";
@@ -3028,18 +3051,18 @@
         su.title = inactif ? "Rétablit l'accès, avec le même code" : "Bloque momentanément toutes ses applis sans effacer son code";
         if (inactif) su.style.cssText = "color:var(--ok);font-weight:700";
         su.addEventListener("click", function () {
-          if (!inactif && !confirm("Suspendre " + (ag.nom || ag.code) + " ? Plus aucune appli ne s’ouvrira avec son code, mais son code reste le même : il suffira de le réactiver.")) return;
+          if (!inactif && !confirm("Suspendre " + nomAg(ag) + " ? Plus aucune appli ne s’ouvrira avec son code, mais son code reste le même : il suffira de le réactiver.")) return;
           su.disabled = true;
           api("modifier-agent", { commune: com, code: ag.code, nom: ag.nom || "", actif: inactif, nouveauCode: false, admin: !!ag.admin, agenda: ag.agenda || "non", salles: ag.salles || "non", email: ag.email || "", points: ag.points || "", podium: ag.podium === "oui" ? "oui" : "non" }).then(function () {
-            listerAgents(); msg("msg-agents", (ag.nom || ag.code) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok");
+            listerAgents(); msg("msg-agents", nomAg(ag) + (inactif ? " est réactivé." : " est suspendu (son code est conservé)."), "ok");
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); su.disabled = false; });
         });
         var x = document.createElement("button"); x.type = "button"; x.className = "second"; x.textContent = "Supprimer"; x.style.color = "var(--ko)";
         x.addEventListener("click", function () {
-          if (!confirm("Supprimer le code " + ag.code + " (" + (ag.nom || "") + ") ? Plus aucune appli ne s’ouvrira avec ce code. Ses relevés déjà faits restent dans l'onglet Observations.")) return;
+          if (!confirm("Supprimer l’accès de " + nomAg(ag) + " ? Plus aucune appli ne s’ouvrira avec son code. Ses relevés déjà faits restent dans l'onglet Observations.")) return;
           x.disabled = true;
           api("supprimer-agent", { commune: com, code: ag.code }).then(function () {
-            fermerFiche(); listerAgents(); msg("msg-agents", "Code " + ag.code + " supprimé.", "ok");
+            fermerFiche(); listerAgents(); msg("msg-agents", "Accès de " + nomAg(ag) + " supprimé.", "ok");
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); x.disabled = false; });
         });
         bas.appendChild(su); bas.appendChild(x);
@@ -3142,8 +3165,8 @@
         ed.querySelector(".ag-ok").addEventListener("click", function () {
           var bt = this, neuf = ed.querySelector(".ag-code").checked, em = ed.querySelector(".ag-email").value.trim();
           if (em && !/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(em)) { msg("msg-agents", "E-mail invalide : " + em, "ko"); ed.querySelector(".ag-email").focus(); return; }
-          if (ed.querySelector(".ag-ref").checked && !QUARTIER && !ag.quartier) { msg("msg-agents", "Référent de quartier : indiquez l’adresse de son quartier puis touchez « 📍 Trouver ».", "ko"); ed.querySelector(".ag-ref-adr").focus(); return; }
-          if (neuf && !confirm("Remplacer le code " + ag.code + " ? L’agent devra saisir le nouveau code dans l’application.")) return;
+          if (ed.querySelector(".ag-ref").checked && !QUARTIER && !ag.quartier) { if (ed.style.display === "none") m.click(); msg("msg-agents", "Référent de quartier : indiquez l’adresse de son quartier puis touchez « 📍 Trouver ».", "ko"); ed.querySelector(".ag-ref-adr").focus(); return; }
+          if (neuf && !confirm("Créer un nouveau code pour " + nomAg(ag) + " ? L’ancien cesse de fonctionner : envoyez-lui le nouveau tout de suite, il ne sera plus affiché ensuite.")) { ed.querySelector(".ag-code").checked = false; return; }
           bt.disabled = true;
           api("modifier-agent", {
             commune: com, code: ag.code, nom: ed.querySelector(".ag-nom").value.trim(),
@@ -3151,28 +3174,28 @@
             referent: ed.querySelector(".ag-ref").checked, quartier: QUARTIER || undefined,
             rayon: ed.querySelector(".ag-ref").checked && rayRef.value !== rayAvant ? +rayRef.value : undefined,   /* cercle de couverture (17/12) ; 0 = celui de la commune */
             agenda: valAg(), salles: valSa(), email: ed.querySelector(".ag-email").value.trim(), points: valPts(), podium: ed.querySelector(".ag-podium").checked ? "oui" : "non", vue: ed.querySelector(".ag-vue").value
-          }).then(function (r) {
+          }).then(function (r) { return retenirCode(r.code).then(function (k) { r.cle = estEmpreinte(ag.code) ? k : r.code; return r; }); }).then(function (r) {
             var ckS = ed.querySelector(".ag-sig"), veut = ckS && SIG_ON !== null ? ckS.checked : null;   /* signalements : réglés par l'interrupteur de la fiche ; suivent un nouveau code */
             if (veut !== null && SIG_ON !== null && PAV.portailSignalBasculer) {
               var nv = String(r.code || ag.code).toUpperCase();
               var sigP = null;
-              if (nv !== String(ag.code).toUpperCase() && SIG_ON) sigP = PAV.portailSignalBasculer(com, ag.code, false).then(function () { return veut ? PAV.portailSignalBasculer(com, nv, true) : null; });
+              if (String(r.cle || ag.code).toUpperCase() !== String(ag.code).toUpperCase() && SIG_ON) sigP = PAV.portailSignalBasculer(com, ag.code, false).then(function () { return veut ? PAV.portailSignalBasculer(com, nv, true) : null; });
               else if (veut !== SIG_ON) sigP = PAV.portailSignalBasculer(com, nv, veut);
               if (sigP) sigP.then(function () { listerAgents(); msg("msg-agents", (r.nom || ag.nom) + (veut ? " voit maintenant" : " ne voit plus") + " les signalements (rouvrir l’appli de la mairie).", "ok"); })
                 .catch(function (e) { msg("msg-agents", "Signalements : " + e.message, "ko"); });
             }
             /* Code changé : les droits Alertes, Mes mails et Chatbot suivent le nouveau code (après les signalements, pour ne pas croiser deux enregistrements). */
-            if (PAV.portailOutilsRenommer && r.code && String(r.code).toUpperCase() !== String(ag.code).toUpperCase())
+            if (PAV.portailOutilsRenommer && r.code && String(r.cle).toUpperCase() !== String(ag.code).toUpperCase())
               Promise.resolve(typeof sigP !== "undefined" && sigP ? sigP.catch(function () {}) : null).then(function () { return PAV.portailOutilsRenommer(com, ag.code, r.code); })
                 .catch(function (e) { msg("msg-agents", "Appli mairie : " + e.message, "ko"); });
             var agv = valAg(), sav = valSa();
             /* Serveur pas encore à jour : il ne renvoie pas le droit Agenda, on le signale plutôt que de laisser croire qu'il est enregistré. */
             var agNote = (r.agenda === undefined && agv !== (ag.agenda || "non") ? " Attention : le droit Agenda n’a pas été enregistré (serveur n8n à mettre à jour)." : "")
               + (r.salles === undefined && sav !== (ag.salles || "non") ? " Attention : le droit Salles n’a pas été enregistré (serveur n8n à mettre à jour)." : "");
-            if (FICHE_OUVERTE) FICHE_OUVERTE = r.code || ag.code;
+            if (FICHE_OUVERTE) FICHE_OUVERTE = r.cle || ag.code;
             listerAgents(); // avant le message : la liste efface le message en se rechargeant
             msg("msg-agents", neuf
-              ? "Nouveau code pour " + r.nom + " : " + r.code + " (l’ancien ne fonctionne plus)." + agNote
+              ? "Nouveau code pour " + r.nom + " : " + r.code + " (l’ancien ne fonctionne plus). Envoyez-le tout de suite : il ne sera plus affiché une fois cette page fermée." + agNote
               : "Agent " + r.nom + " mis à jour" + (r.actif === "non" ? " : inactif" : "") + (r.admin ? " — administrateur terrain (il doit rouvrir l’appli)." : ".") + agNote, agNote ? "ko" : "ok");
           }).catch(function (er) { msg("msg-agents", er.message, "ko"); bt.disabled = false; });
         });
@@ -3212,13 +3235,13 @@
       /* Serveur pas encore à jour pour l'agenda : il ne renvoie pas le droit, on le dit. */
       var agNote = (agv !== "non" && j.agenda === undefined ? " Attention : le droit Agenda n'a pas été enregistré (serveur n8n à mettre à jour)." : "")
         + (sav !== "non" && j.salles === undefined ? " Attention : le droit Salles n'a pas été enregistré (serveur n8n à mettre à jour)." : "");
-      msg("msg-agent", "Code créé pour " + j.nom + ". Transmettez-le à l'agent : il le saisit une fois dans l'application." + agNote, agNote ? "ko" : "ok");
+      msg("msg-agent", "Code créé pour " + j.nom + ". Transmettez-le à l'agent tout de suite : il le saisit une fois dans l'application, et il ne sera plus affiché une fois cette page fermée." + agNote, agNote ? "ko" : "ok");
       var d = document.createElement("div"); d.className = "code"; d.textContent = j.code;
       $("resultat-agent").appendChild(d);
       if (j.code) $("resultat-agent").appendChild(boutonQR(j.code, j.nom, $("commune-agent").value));
       var cp = boutonCopier(j.code, "Copier le code"); cp.style.width = "100%"; $("resultat-agent").appendChild(cp);
       $("nom-agent").value = ""; $("agenda-agent").value = "non"; $("salles-agent").value = "non"; $("email-agent").value = ""; $("podium-agent").checked = false;
-      listerAgents();
+      retenirCode(j.code).then(listerAgents);
     }).catch(function (er) { msg("msg-agent", er.message, "ko"); })
       .then(function () { b.disabled = false; });
   });
@@ -3265,7 +3288,7 @@
     noms.reduce(function (p, nom) {
       return p.then(function () {
         msg("msg-agent", "Création des codes… " + (faits.length + 1) + " / " + noms.length);
-        return api("agent", { commune: com, nom: nom }).then(function (j) { faits.push(j.nom + " : " + j.code); });
+        return api("agent", { commune: com, nom: nom }).then(function (j) { faits.push(j.nom + " : " + j.code); return retenirCode(j.code); });
       });
     }, Promise.resolve()).then(function () {
       msg("msg-agent", noms.length + " code(s) créé(s). Renommez les agents avec « Modifier » dans la liste ci-dessous.", "ok");
@@ -4671,7 +4694,7 @@ input.rg-num{-moz-appearance:textfield;appearance:textfield;text-align:center}in
   new MutationObserver(function(ms){ ms.forEach(function(x){ x.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();</script>
-<script src="gestion.js?v=116" defer></script>
+<script src="gestion.js?v=117" defer></script>
 <script src="agenda-mairie.js?v=11" defer></script>
 <script src="salles-mairie.js?v=17" defer></script>
 <script src="portail-mairie.js?v=29" defer></script>
